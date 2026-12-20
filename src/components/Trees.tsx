@@ -2,8 +2,8 @@ import { useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { Tree } from '@dgreenheck/ez-tree'
-import { IS_MOBILE, SEED } from '../game/config'
-import { FIELD_HALF_D, FIELD_HALF_W, getHeight, mulberry32, roadDistance } from '../game/terrain'
+import { FLAT_RADIUS, IS_MOBILE, PLAY_RADIUS, SEED, WATER_LEVEL } from '../game/config'
+import { FENCE_HALF_D, FENCE_HALF_W, getHeight, mulberry32, pathDistance } from '../game/terrain'
 
 /** Các mẫu cây sinh bằng ez-tree (cây thật theo thủ tục, có vỏ cây và lá PBR) */
 type Variant = { preset: string; seed: number; height: [number, number]; count: number; radius: number }
@@ -83,12 +83,13 @@ function placeTrees(templates: Template[]) {
     while (list.length < count && tries < 4000) {
       tries++
       const angle = rand() * Math.PI * 2
-      const dist = 16 + rand() * 120
+      const dist = FLAT_RADIUS + 2 + rand() * (PLAY_RADIUS - 8 - FLAT_RADIUS)
       const x = Math.cos(angle) * dist
       const z = Math.sin(angle) * dist
-      if (Math.abs(x) < FIELD_HALF_W + 3 && Math.abs(z) < FIELD_HALF_D + 3) continue
-      if (roadDistance(x, z) < 3) continue
+      if (Math.abs(x) < FENCE_HALF_W + 3 && Math.abs(z) < FENCE_HALF_D + 3) continue
+      if (pathDistance(x, z) < 2.5) continue
       const y = getHeight(x, z)
+      if (y < WATER_LEVEL + 0.8) continue
       if (taken.some(([tx, tz, tr]) => Math.hypot(tx - x, tz - z) < tr + v.radius)) continue
       taken.push([x, z, v.radius])
 

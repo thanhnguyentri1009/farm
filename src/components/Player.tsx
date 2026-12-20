@@ -1,22 +1,26 @@
 import { useEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { useAnimations, useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
-import { IS_MOBILE, PLAYER, PLOT_COLS, PLOT_ROWS, SUN_DIRECTION, TILE_SIZE } from '../game/config'
+import {
+  IS_MOBILE,
+  PLAYER,
+  SHOP_REACH,
+  SUN_COLOR,
+  SUN_DIRECTION,
+  SUN_INTENSITY,
+  TILE_SIZE,
+  WORLD_LIMIT,
+} from '../game/config'
 import { attachDesktopInput, input } from '../game/input'
 import { getHeight } from '../game/terrain'
-import { useFarm } from '../game/store'
+import { resolveCollisions } from '../game/colliders'
+import { gridIndex, tileCenter, useFarm, type ShopKind } from '../game/store'
+import { ANIMALS, type Animal } from '../game/animals'
+import { motions } from '../game/animalMotion'
+import { allIds, areaRect, canPlace, defOf, distToRect, dropOrWarn, live, usePlacement, type BuildingId } from '../game/placement'
+import { ChibiFarmer, WORK_TIME } from './ChibiFarmer'
 
-const MODEL_URL = '/assets/models/character.glb'
-const MODEL_YAW_OFFSET = 0 // model gốc quay mặt về +z
-const MODEL_SCALE = 0.72 // nhân vật chibi cao khoảng 1.6m
-// Tên hoạt ảnh trong model KayKit
-const ANIM = { idle: 'Idle', walk: 'Walking_A', run: 'Running_A', work: 'Interact' }
-// Bỏ vũ khí đi kèm model gốc, chỉ giữ người
-const HIDDEN_PARTS = ['Knife', 'Knife_Offhand', '1H_Crossbow', '2H_Crossbow', 'Throwable']
-const WORLD_LIMIT = 330 // không cho đi quá chân núi
-const WIDTH = PLOT_COLS * TILE_SIZE
-const DEPTH = PLOT_ROWS * TILE_SIZE
+const PLAYER_RADIUS = 0.3 // bề ngang nhân vật khi va chạm
 const CAMERA_TARGET_HEIGHT = 1.1 // camera nhìn vào khoảng vai nhân vật
 
 // Vị trí bắt đầu; có thể ghi đè bằng ?pos=x,z&yaw=độ&pitch=độ trên URL (tiện khi kiểm tra)
@@ -25,17 +29,75 @@ const posParam = params.get('pos')?.split(',').map(Number)
 const validPos = posParam?.length === 2 && posParam.every(Number.isFinite)
 const START = { x: validPos ? posParam![0] : PLAYER.start.x, z: validPos ? posParam![1] : PLAYER.start.z }
 if (params.has('yaw')) input.yaw = (Number(params.get('yaw')) * Math.PI) / 180 || 0
+if (params.has('dist')) input.distance = Number(params.get('dist')) || input.distance
 if (params.has('pitch')) input.pitch = (Number(params.get('pitch')) * Math.PI) / 180 || input.pitch
-
-/** Ô ruộng ngay trước mặt nhân vật, hoặc null nếu không đứng cạnh ruộng */
-function tileInFront(x: number, z: number, facing: number): number | null {
-  const fx = x + Math.sin(facing) * 0.9
-  const fz = z + Math.cos(facing) * 0.9
-  const col = Math.floor((fx + WIDTH / 2) / TILE_SIZE)
-  const row = Math.floor((fz + DEPTH / 2) / TILE_SIZE)
-  if (col < 0 || row < 0 || col >= PLOT_COLS || row >= PLOT_ROWS) return null
-  return row * PLOT_COLS + col
+// ?carry=house|barn|shop: nhấc sẵn công trình đó (tiện khi kiểm tra)
+const carryParam = params.get('carry') as BuildingId | null
+if (carryParam && carryParam in live) {
+  const b = usePlacement.getState()
+  b.setTarget(carryParam)
+  b.pickUp()
 }
+
+/**
+ * Ô đất ngay trước mặt nhân vật (ở đâu trong vườn cũng được), hoặc null.
+ * Tay không thì chỉ nhắm vào ô đã có đất (để thu hoạch); không nhắm chỗ có công trình.
+ */
+function tileInFront(x: number, z: number, facing: number, holding: boolean, plots: unknown[]): number | null {
+  const i = gridIndex(x + Math.sin(facing) * 0.9, z + Math.cos(facing) * 0.9)
+  if (i === null) return null
+  if (plots[i]) return i
+  if (!holding) return null
+  const [cx, cz] = tileCenter(i)
+  for (const id of allIds()) if (distToRect(cx, cz, areaRect(id, live[id])) < TILE_SIZE * 0.5) return null
+  return i
+}
+
+/** Con vật gần điểm ngay trước mặt nhân vật, hoặc null */
+function animalInFront(x: number, z: number, facing: number, animals: Animal[]): number | null {
+  const fx = x + Math.sin(facing) * 0.7
+  const fz = z + Math.cos(facing) * 0.7
+  let best: number | null = null
+  let bestD = 0.9
+  for (const a of animals) {
+    const m = motions.get(a.id)
+    if (!m) continue
+    const d = Math.hypot(m.x - fx, m.z - fz) - ANIMALS[a.kind].radius
+    if (d < bestD) {
+      bestD = d
+      best = a.id
+    }
+  }
+  return best
+}
+
+/** Chế độ xây dựng, mỗi khung hình */
+function updateBuild(p: THREE.Vector3, build: ReturnType<typeof usePlacement.getState>) {
+  if (build.carrying) {
+    // công trình đi theo trước mặt (theo hướng camera), bám lưới 0.5 m
+    const id = build.carrying
+    const a = defOf(id).area
+    const reach = Math.max(a.w, a.d) / 2 + 1.4
+    const l = live[id]
+    // camera nằm phía sau theo hướng yaw → phía trước mặt là hướng ngược lại
+    l.x = Math.round((p.x - Math.sin(input.yaw) * reach) * 2) / 2
+    l.z = Math.round((p.z - Math.cos(input.yaw) * reach) * 2) / 2
+    const ok = canPlace(id, l)
+    if (ok !== build.valid) build.setValid(ok)
+    return
+  }
+  let best: BuildingId | null = null
+  let bestD = 3.5 // đứng cách công trình trong khoảng này là bấm G nhấc được
+  for (const id of allIds()) {
+    const d = distToRect(p.x, p.z, areaRect(id, live[id]))
+    if (d < bestD) {
+      bestD = d
+      best = id
+    }
+  }
+  if (build.target !== best) build.setTarget(best)
+}
+
 
 /** Nhân vật góc nhìn thứ ba: đi trên mặt đất, camera bám sau lưng, cuốc ô đất trước mặt */
 export function Player() {
@@ -47,42 +109,14 @@ export function Player() {
     // hướng mặt nhân vật: mặc định quay lưng về camera (?face=độ để đặt khác khi kiểm tra)
     facing: params.has('face') ? (Number(params.get('face')) * Math.PI) / 180 || 0 : input.yaw + Math.PI,
     speed: 0,
-    anim: '' as string,
     busy: 0, // đang làm động tác cuốc (giây còn lại)
     camPos: new THREE.Vector3(),
   })
-
-  const { scene, animations } = useGLTF(MODEL_URL)
-  const { actions } = useAnimations(animations, body)
-
-  useEffect(() => {
-    scene.traverse((o) => {
-      if (HIDDEN_PARTS.includes(o.name)) o.visible = false
-      if ((o as THREE.Mesh).isMesh) {
-        o.castShadow = true
-        o.receiveShadow = true
-      }
-    })
-  }, [scene])
 
   useEffect(() => {
     if (IS_MOBILE) return
     return attachDesktopInput(gl.domElement)
   }, [gl])
-
-  const play = (name: string, once = false) => {
-    const s = state.current
-    const next = actions[name]
-    if (!next) return
-    // Hoạt ảnh lặp có thể bị dừng từ bên ngoài (vd. StrictMode dọn effect), nên kiểm tra nó còn chạy không
-    if (s.anim === name && (once || next.isRunning())) return
-    const prev = s.anim && s.anim !== name ? actions[s.anim] : null
-    next.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity)
-    next.clampWhenFinished = once
-    next.reset().setEffectiveWeight(1).fadeIn(0.2).play()
-    prev?.fadeOut(0.25)
-    s.anim = name
-  }
 
   useFrame(({ camera }, rawDt) => {
     const dt = Math.min(rawDt, 0.05)
@@ -90,7 +124,9 @@ export function Player() {
     const p = s.pos
 
     // Hướng di chuyển tính theo hướng camera
-    const len = Math.min(1, Math.hypot(input.moveX, input.moveZ))
+    const farm = useFarm.getState()
+    // Đang mở cửa hàng thì đứng yên
+    const len = farm.shopOpen ? 0 : Math.min(1, Math.hypot(input.moveX, input.moveZ))
     s.busy = Math.max(0, s.busy - dt)
     const target = len > 0.05 && s.busy === 0 ? (input.run ? PLAYER.runSpeed : PLAYER.walkSpeed) * len : 0
     s.speed += (target - s.speed) * Math.min(1, dt * 8)
@@ -114,23 +150,17 @@ export function Player() {
         p.x *= WORLD_LIMIT / r
         p.z *= WORLD_LIMIT / r
       }
+      // Không đi xuyên vật thể (nhà, kho, quầy hàng, đá, đồ đạc)
+      const out = resolveCollisions(p.x, p.z, PLAYER_RADIUS)
+      p.x = out.x
+      p.z = out.z
     }
     p.y += (getHeight(p.x, p.z) - p.y) * Math.min(1, dt * 15)
 
     if (body.current) {
       body.current.position.copy(p)
-      body.current.rotation.y = s.facing + MODEL_YAW_OFFSET
+      body.current.rotation.y = s.facing
     }
-
-    // Hoạt ảnh: cuốc / đứng / đi / chạy, tốc độ hoạt ảnh khớp tốc độ di chuyển
-    if (s.busy > 0) play(ANIM.work, true)
-    else if (s.speed < 0.3) play(ANIM.idle)
-    else if (s.speed < PLAYER.walkSpeed + 0.8) play(ANIM.walk)
-    else play(ANIM.run)
-    const walkA = actions[ANIM.walk]
-    const runA = actions[ANIM.run]
-    if (walkA) walkA.timeScale = Math.max(0.5, s.speed / PLAYER.walkSpeed)
-    if (runA) runA.timeScale = Math.max(0.6, s.speed / PLAYER.runSpeed)
 
     // Camera bám sau lưng: xoay quanh nhân vật theo yaw / pitch, không chui xuống đất
     const look = new THREE.Vector3(p.x, p.y + CAMERA_TARGET_HEIGHT, p.z)
@@ -146,16 +176,35 @@ export function Player() {
     camera.position.copy(s.camPos)
     camera.lookAt(look)
 
+    if (import.meta.env.DEV) (window as unknown as { __player: unknown }).__player = s
+    const build = usePlacement.getState()
+    // Con vật ngay trước mặt (để thu trứng / len / sữa) được ưu tiên hơn ô đất
+    const movingSoil = farm.carryPlot !== null
+    const pet = build.carrying || movingSoil ? null : animalInFront(p.x, p.z, s.facing, farm.animals)
+    if (farm.aimAnimal !== pet) farm.setAimAnimal(pet)
     // Ô ruộng trước mặt nhân vật
-    const aim = tileInFront(p.x, p.z, s.facing)
-    const farm = useFarm.getState()
+    const aim = build.carrying || pet !== null ? null : tileInFront(p.x, p.z, s.facing, farm.selected !== null || movingSoil, farm.plots)
     if (farm.aimTile !== aim) farm.setAim(aim)
+    // Đứng sát quầy (phía nào cũng được) thì vào được cửa hàng đó
+    let near: ShopKind | null = null
+    if (!build.carrying) {
+      for (const k of ['shop', 'market'] as const) if (distToRect(p.x, p.z, areaRect(k, live[k])) < SHOP_REACH) near = k
+    }
+    if (farm.nearShop !== near) farm.setNearShop(near)
+
+    // luôn biết công trình đang đứng gần, để bấm G là nhấc lên ngay
+    updateBuild(p, build)
+
     if (input.actionQueued) {
       input.actionQueued = false
-      if (aim !== null && s.busy === 0) {
-        farm.toggleTile(aim)
-        s.busy = 0.8
-      }
+      // đang khiêng công trình: bấm chuột = đặt xuống
+      if (build.carrying) dropOrWarn()
+      // đang dời ô đất: bấm chuột = đặt xuống
+      else if (movingSoil) farm.dropPlot(aim)
+      // Thu sản phẩm của con vật trước mặt
+      else if (!farm.shopOpen && pet !== null) farm.collect(pet)
+      // Đặt đất / gieo hạt / thu hoạch ô trước mặt (kèm động tác cuốc)
+      else if (!farm.shopOpen && aim !== null && s.busy === 0 && farm.useTile(aim)) s.busy = WORK_TIME
     }
 
     // Mặt trời đi theo nhân vật để luôn có bóng đổ quanh chỗ đang đứng
@@ -170,13 +219,13 @@ export function Player() {
 
   return (
     <>
-      <group ref={body} scale={MODEL_SCALE}>
-        <primitive object={scene} />
+      <group ref={body} visible={!params.has("hideplayer")}>
+        <ChibiFarmer motion={state} />
       </group>
       <directionalLight
         ref={sun}
-        color="#fff1dc"
-        intensity={3.2}
+        color={SUN_COLOR}
+        intensity={SUN_INTENSITY}
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-40}
@@ -191,5 +240,3 @@ export function Player() {
     </>
   )
 }
-
-useGLTF.preload(MODEL_URL)

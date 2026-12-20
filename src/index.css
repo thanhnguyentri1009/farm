@@ -70,7 +70,7 @@ body,
 .click-to-play {
   position: fixed;
   left: 50%;
-  bottom: 12%;
+  top: 30%;
   transform: translateX(-50%);
   padding: 10px 18px;
   border-radius: 10px;
@@ -129,4 +129,275 @@ body,
   color: #fff;
   font-size: 16px;
   font-weight: 600;
+}
+
+.hud .coins {
+  font-size: 16px;
+  font-weight: 700;
+  color: #7a4f0e;
+}
+
+/* Thanh đồ + gợi ý phía dưới */
+.bottom-ui {
+  position: fixed;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.action-hint,
+.holding {
+  padding: 6px 14px;
+  border-radius: 10px;
+  background: rgba(20, 25, 20, 0.6);
+  color: #fff;
+  font-size: 14px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.holding {
+  font-size: 12px;
+  padding: 3px 10px;
+  opacity: 0.85;
+}
+
+.hotbar {
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 14px;
+  background: rgba(60, 40, 20, 0.55);
+}
+
+.slot {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  border-radius: 10px;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 248, 230, 0.85);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.slot.active {
+  border-color: #ffd23f;
+  box-shadow: 0 0 0 2px #ffd23f;
+  background: #fff4cc;
+}
+
+.slot.empty .icon {
+  opacity: 0.35;
+}
+
+.slot .icon {
+  font-size: 28px;
+}
+
+.slot .key {
+  position: absolute;
+  top: 2px;
+  left: 5px;
+  font-size: 11px;
+  color: #7a5a30;
+}
+
+.slot .count {
+  position: absolute;
+  right: 5px;
+  bottom: 2px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #3b2a14;
+}
+
+.shop-prompt {
+  padding: 10px 20px;
+  border-radius: 12px;
+  border: 2px solid #ffd23f;
+  background: #c8352c;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+.toast {
+  position: fixed;
+  top: 18%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 18px;
+  border-radius: 10px;
+  background: rgba(255, 250, 235, 0.95);
+  color: #3b2a14;
+  font-size: 15px;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+  pointer-events: none;
+}
+
+/* Bảng cửa hàng */
+.shop-backdrop {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(10, 15, 10, 0.35);
+}
+
+.shop {
+  width: min(520px, 94vw);
+  max-height: 88vh;
+  overflow: auto;
+  padding: 16px;
+  border-radius: 16px;
+  background: #fff8e8;
+  color: #3b2a14;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
+}
+
+.shop-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.shop-head h2 {
+  font-size: 20px;
+  flex: 1;
+}
+
+.shop-head .coins {
+  font-weight: 700;
+  color: #7a4f0e;
+}
+
+.shop-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: none;
+  background: #e8dcc0;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.shop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.shop-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border-radius: 12px;
+  background: #fff;
+  border: 1px solid #eadfc6;
+}
+
+.shop-icon {
+  font-size: 34px;
+  width: 48px;
+  text-align: center;
+}
+
+.shop-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.shop-info small {
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.shop-buy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.shop-buy button {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: none;
+  background: #6a9a3a;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.shop-buy button:disabled {
+  background: #c9c2b0;
+  cursor: not-allowed;
+}
+
+.shop-foot {
+  margin-top: 10px;
+  font-size: 12px;
+  opacity: 0.6;
+  text-align: center;
+}
+
+/* Chế độ xây dựng: dời cửa hàng / nhà ở / nhà kho */
+.build-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+.build-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.build-buttons .shop-prompt:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.build-toggle {
+  pointer-events: auto;
+  border: none;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font: 600 13px/1 inherit;
+  font-family: inherit;
+  color: #4a3220;
+  background: rgba(255, 248, 232, 0.88);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+}
+
+/* Chợ gia súc: tiêu đề từng phần, số sản phẩm trong túi */
+.shop-section {
+  margin: 14px 0 8px;
+  font-size: 15px;
+  color: #5a3c1c;
+}
+.shop-section small {
+  font-weight: 400;
+  opacity: 0.7;
+}
+.hud .goods {
+  display: flex;
+  gap: 12px;
+  font-weight: 600;
+  color: #5a3c1c;
 }

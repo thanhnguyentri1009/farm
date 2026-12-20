@@ -70,7 +70,7 @@ export function TouchControls() {
       </div>
       <div className="touch-look" onTouchStart={onLookStart} onTouchMove={onLookMove} onTouchEnd={onLookEnd} onTouchCancel={onLookEnd} />
       <button className="action-btn" onTouchStart={() => (input.actionQueued = true)}>
-        Cuốc
+        Use
       </button>
     </>
   )
