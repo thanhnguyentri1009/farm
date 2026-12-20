@@ -5,7 +5,8 @@ import { mulberry32 } from './terrain'
 
 /*
  * Mô hình cây trồng 3D dựng bằng code: lá là dải cong (có gân, màu chuyển từ gốc ra ngọn),
- * bông lúa xếp hạt, lá cà rốt kép, bắp cải cuộn nhiều lớp lá.
+ * bông lúa xếp hạt, lá cà rốt kép, bắp cải cuộn nhiều lớp lá; cà chua leo cọc, bắp, bí ngô,
+ * dâu tây, việt quất và cây ăn trái (táo, cam, đào, xoài) có hoa rồi quả theo từng lứa.
  * Mỗi ô đất ghép thành MỘT hình (tô màu theo đỉnh) để nhẹ máy; tiến độ lớn chia thành STAGES bậc, mỗi bậc dựng một lần rồi dùng lại.
  */
 
@@ -346,34 +347,470 @@ function cabbagePlant(b: Builder, at: THREE.Vector3, g: number, rnd: () => numbe
   }
 }
 
+// ---------- Hàm dựng dùng chung cho cây mới ----------
+
+const BALL2 = new THREE.IcosahedronGeometry(1, 2)
+const PETAL = new THREE.SphereGeometry(1, 6, 4)
+
+/** Cành / thân tròn thuôn từ `from` tới `to` */
+function limb(b: Builder, from: THREE.Vector3, to: THREE.Vector3, r0: number, r1: number, c0: THREE.Color, c1 = c0, sides = 7) {
+  const dir = new V().subVectors(to, from)
+  const len = dir.length()
+  if (len < 1e-4) return
+  const g = new THREE.CylinderGeometry(r1, r0, len, sides, 1, true)
+  const mid = new V().addVectors(from, to).multiplyScalar(0.5)
+  b.geo(g, mat4(mid, quatToward(dir)), (p) => mix(c0, c1, new V().subVectors(p, from).dot(dir) / (len * len)))
+}
+
+/** Lá bản rộng mọc từ `base` theo hướng `dir`, hơi lòng máng và rủ ở ngọn */
+function broadLeaf(b: Builder, base: THREE.Vector3, dir: THREE.Vector3, len: number, wid: number, c0: THREE.Color, c1: THREE.Color, droop = 0.25) {
+  const d = dir.clone().normalize()
+  const up = Math.abs(d.y) > 0.95 ? new V(1, 0, 0) : new V(0, 1, 0)
+  const side = new V().crossVectors(d, up).normalize()
+  const nrm = new V().crossVectors(side, d).normalize()
+  const vein = mix(c0, c1, 0.5).offsetHSL(0, -0.05, 0.08)
+  b.sheet(
+    2,
+    4,
+    (u, v) => {
+      const w = wid * Math.sin(Math.min(1, v * 0.95 + 0.05) * Math.PI) ** 0.8
+      return new V()
+        .copy(base)
+        .addScaledVector(d, len * v)
+        .addScaledVector(side, u * w)
+        .addScaledVector(nrm, u * u * w * 0.35 - v * v * len * droop)
+    },
+    (u, v) => (Math.abs(u) < 0.2 ? vein : mix(c0, c1, v * 0.7 + Math.abs(u) * 0.3)),
+  )
+}
+
+/** Quả tròn: sáng dần lên phía trên; `sy` > 1 thì dài ra */
+function fruitBall(b: Builder, p: THREE.Vector3, r: number, col: THREE.Color, light: THREE.Color, sy = 1, geo = BALL) {
+  b.geo(geo, mat4(p, new THREE.Quaternion(), new V(r, r * sy, r)), (q) => mix(col, light, ((q.y - p.y) / (r * sy)) * 0.5 + 0.25))
+}
+
+/** Hoa nhỏ 5 cánh nhìn lên trời */
+function blossom(b: Builder, p: THREE.Vector3, r: number, petal: THREE.Color, heart: THREE.Color) {
+  for (let k = 0; k < 5; k++) {
+    const a = (k / 5) * Math.PI * 2
+    b.geo(PETAL, mat4(new V(p.x + Math.cos(a) * r * 0.6, p.y, p.z + Math.sin(a) * r * 0.6), new THREE.Quaternion(), new V(r * 0.55, r * 0.18, r * 0.55)), petal)
+  }
+  b.geo(PETAL, mat4(new V(p.x, p.y + r * 0.08, p.z), new THREE.Quaternion(), new V(r * 0.3, r * 0.2, r * 0.3)), heart)
+}
+
+/** Khối tán lá: cầu méo gồ ghề (mặt phẳng từng mảng kiểu low-poly), màu sẫm dưới sáng trên */
+function foliage(b: Builder, c: THREE.Vector3, r: THREE.Vector3, c0: THREE.Color, c1: THREE.Color, seed: number) {
+  const g = BALL2.clone()
+  const pos = g.attributes.position as THREE.BufferAttribute
+  const p = new V()
+  for (let i = 0; i < pos.count; i++) {
+    p.fromBufferAttribute(pos, i)
+    const n = Math.sin(p.x * 5.1 + seed) * Math.sin(p.y * 6.3 + seed * 1.7) * Math.sin(p.z * 5.7 + seed * 0.6)
+    p.multiplyScalar(1 + 0.14 * n)
+    pos.setXYZ(i, p.x, p.y, p.z)
+  }
+  g.computeVertexNormals()
+  b.geo(g, mat4(c, new THREE.Quaternion().setFromAxisAngle(new V(0, 1, 0), seed), r), (q) => {
+    const k = (q.y - c.y) / r.y
+    const j = Math.sin(q.x * 37 + q.z * 23 + q.y * 11) * 0.12
+    return mix(c0, c1, k * 0.5 + 0.45 + j)
+  })
+}
+
+/** Hướng ngang ngẫu nhiên kèm độ ngóc lên `y` */
+const randDir = (rnd: () => number, y: number) => {
+  const a = rnd() * Math.PI * 2
+  return new V(Math.sin(a), y, Math.cos(a)).normalize()
+}
+
+// ---------- Cà chua: dây leo quấn cọc tre, chùm quả xanh → đỏ ----------
+const T = {
+  stake: C('#a07b4f'),
+  stakeTop: C('#c7a57a'),
+  stem: C('#4f8a2f'),
+  stemTop: C('#7cbf4c'),
+  leaf: C('#3d7f2c'),
+  leafLight: C('#73b44a'),
+  green: C('#7fbb4b'),
+  red: C('#de2f1d'),
+  redLight: C('#ff7a55'),
+}
+
+function tomatoPlant(b: Builder, at: THREE.Vector3, g: number, rnd: () => number) {
+  const e = ease(g)
+  const H = 0.08 + 0.72 * e
+  if (g > 0.15) limb(b, new V(at.x + 0.05, at.y - 0.05, at.z), new V(at.x + 0.05, at.y + 0.85, at.z), 0.011, 0.009, T.stake, T.stakeTop, 5)
+  const ph = rnd() * 6
+  const nodes = 6
+  const pts = Array.from({ length: nodes + 1 }, (_, k) => {
+    const t = k / nodes
+    return new V(at.x + 0.035 * Math.sin(t * 9 + ph) * Math.min(1, t * 3), at.y + H * t, at.z + 0.03 * Math.cos(t * 7 + ph) * t)
+  })
+  stalk(b, pts, 0.008, 0.004, T.stem, T.stemTop)
+  for (let k = 1; k <= nodes; k++) {
+    const n = pts[k]
+    for (let l = 0; l < 2; l++) {
+      const d = randDir(rnd, 0.25 + rnd() * 0.3)
+      const len = (0.05 + 0.08 * e) * (1 - k / (nodes * 2.2))
+      broadLeaf(b, n, d, len, len * 0.45, T.leaf, T.leafLight, 0.3)
+    }
+  }
+  const fr = clamp01((g - 0.45) / 0.55)
+  if (fr > 0) {
+    const ripe = clamp01((g - 0.78) / 0.22)
+    for (let k = 1; k <= 3; k++) {
+      const n = pts[k + 1]
+      for (let j = 0; j < 3; j++) {
+        const d = randDir(rnd, 0)
+        const r = (0.014 + 0.02 * ease(fr)) * (0.85 + rnd() * 0.3)
+        const p = new V().copy(n).addScaledVector(d, 0.045 + r).add(new V(0, -r * 1.2, 0))
+        const col = mix(T.green, T.red, ripe * (0.85 + rnd() * 0.3))
+        fruitBall(b, p, r, col, mix(T.green, T.redLight, ripe), 0.88)
+        b.geo(PETAL, mat4(new V(p.x, p.y + r * 0.86, p.z), new THREE.Quaternion(), new V(r * 0.5, r * 0.12, r * 0.5)), T.stem)
+      }
+    }
+  }
+}
+
+// ---------- Bắp (ngô): thân cao, lá dài rủ, trái bắp bọc vỏ, cờ bắp trên ngọn ----------
+const Z = {
+  stem: C('#5e9a36'),
+  stemTop: C('#8cc15a'),
+  leaf: C('#3f8a2e'),
+  leafLight: C('#8fca5c'),
+  leafRipe: C('#b7a649'),
+  husk: C('#7fb550'),
+  huskRipe: C('#c9c27a'),
+  kernel: C('#f4cf45'),
+  silk: C('#9a5a2a'),
+  tassel: C('#d9c27a'),
+}
+
+function cornPlant(b: Builder, at: THREE.Vector3, g: number, rnd: () => number) {
+  const e = ease(g)
+  const ripe = clamp01((g - 0.8) / 0.2)
+  const H = 0.08 + 1.25 * e
+  const lean = new V((rnd() - 0.5) * 0.06, 0, (rnd() - 0.5) * 0.06)
+  const pts = [0, 0.25, 0.5, 0.75, 1].map((t) => new V().copy(at).addScaledVector(lean, t * t).add(new V(0, H * t, 0)))
+  if (g > 0.12) stalk(b, pts, 0.014, 0.007, Z.stem, Z.stemTop)
+  const leaves = g < 0.12 ? 3 : 7
+  for (let l = 0; l < leaves; l++) {
+    const t = g < 0.12 ? 0 : 0.12 + (l / leaves) * 0.8
+    const k = Math.min(3, Math.floor(t * 4))
+    const base = new V().lerpVectors(pts[k], pts[k + 1], t * 4 - k)
+    const a = l * Math.PI * 0.95 + rnd() * 0.5
+    const len = (0.12 + 0.3 * e) * (1 - t * 0.45)
+    bladeLeaf(b, base, a, len * 0.8, 0.02 + 0.014 * e, len * 0.45, len * 0.5, mix(Z.leaf, Z.leafRipe, ripe * 0.6), mix(Z.leafLight, Z.leafRipe, ripe), (rnd() - 0.5) * 1.2, 6)
+  }
+  const cob = clamp01((g - 0.5) / 0.5)
+  if (cob > 0) {
+    const a = rnd() * Math.PI * 2
+    const base = new V().lerpVectors(pts[2], pts[3], 0.2)
+    const dir = new V(Math.sin(a) * 0.45, 1, Math.cos(a) * 0.45).normalize()
+    const L = 0.05 + 0.08 * ease(cob)
+    const c = new V().copy(base).addScaledVector(dir, L * 0.75).addScaledVector(new V(Math.sin(a), 0, Math.cos(a)), 0.02)
+    const q = quatToward(dir)
+    b.geo(BALL, mat4(c, q, new V(L * 0.3, L, L * 0.3)), (p) => mix(mix(Z.husk, Z.huskRipe, ripe), Z.kernel, clamp01((new V().subVectors(p, c).dot(dir) / L - 0.55) * 3) * ripe))
+    const tip = new V().copy(c).addScaledVector(dir, L)
+    for (let s = 0; s < 4; s++) limb(b, tip, new V().copy(tip).addScaledVector(randDir(rnd, -0.3), 0.03 * cob), 0.002, 0.001, Z.silk, Z.silk, 3)
+  }
+  const tas = clamp01((g - 0.6) / 0.4)
+  if (tas > 0) {
+    const top = pts[4]
+    for (let s = 0; s < 5; s++) {
+      const d = randDir(rnd, 1.2 - s * 0.15)
+      limb(b, top, new V().copy(top).addScaledVector(d, 0.1 * tas).add(new V(0, -0.02 * s * tas, 0)), 0.003, 0.0015, Z.tassel, Z.tassel, 3)
+    }
+  }
+}
+
+// ---------- Bí ngô: dây bò, lá to, quả có múi xanh → cam ----------
+const P = {
+  vine: C('#5a8f34'),
+  leaf: C('#3c7a2c'),
+  leafLight: C('#7fb555'),
+  green: C('#5d8c3a'),
+  orange: C('#e8781b'),
+  orangeLight: C('#ffad4a'),
+  stem: C('#6b5a2a'),
+}
+
+/** Quả bí: cầu dẹt có 8 múi, lõm ở cuống */
+const PUMPKIN = (() => {
+  const g = new THREE.SphereGeometry(1, 32, 18)
+  const pos = g.attributes.position as THREE.BufferAttribute
+  const p = new V()
+  for (let i = 0; i < pos.count; i++) {
+    p.fromBufferAttribute(pos, i)
+    const phi = Math.atan2(p.z, p.x)
+    const rib = 0.9 + 0.1 * Math.abs(Math.cos(phi * 4))
+    const pole = 1 - 0.22 * Math.exp(-(((1 - Math.abs(p.y)) / 0.12) ** 2))
+    pos.setXYZ(i, p.x * rib, p.y * 0.72 * pole, p.z * rib)
+  }
+  g.computeVertexNormals()
+  return g
+})()
+
+function pumpkinPlant(b: Builder, at: THREE.Vector3, g: number, rnd: () => number) {
+  const e = ease(g)
+  const ph = rnd() * 6
+  const vine = Array.from({ length: 7 }, (_, k) => {
+    const t = k / 6
+    const a = ph + t * 3.6
+    return new V(at.x + Math.cos(a) * 0.32 * t * e, at.y + 0.01, at.z + Math.sin(a) * 0.32 * t * e)
+  })
+  if (g > 0.1) stalk(b, vine, 0.008, 0.005, P.vine, P.vine)
+  const leaves = g < 0.12 ? 2 : 7
+  for (let l = 0; l < leaves; l++) {
+    const n = g < 0.12 ? at : vine[1 + (l % 6)]
+    const len = (0.05 + 0.15 * e) * (0.8 + rnd() * 0.4)
+    const d = randDir(rnd, 0.9 + rnd() * 0.6)
+    const stem = new V().copy(n).addScaledVector(d, len * 0.5)
+    limb(b, n, stem, 0.004, 0.003, P.vine, P.vine, 4)
+    broadLeaf(b, stem, new V(d.x, 0.15, d.z), len, len * 0.8, P.leaf, P.leafLight, 0.15)
+  }
+  const fr = clamp01((g - 0.3) / 0.7)
+  if (fr > 0) {
+    const R = 0.035 + 0.15 * ease(fr)
+    const ripe = clamp01((g - 0.6) / 0.4)
+    const c = new V(at.x - 0.05, at.y + R * 0.66, at.z + 0.04)
+    b.geo(PUMPKIN, mat4(c, new THREE.Quaternion().setFromAxisAngle(new V(0, 1, 0), ph), new V(R, R, R)), (p) => {
+      const phi = Math.atan2(p.z - c.z, p.x - c.x)
+      const groove = 1 - 0.18 * Math.exp(-((Math.abs(Math.cos(phi * 4 - ph * 4)) / 0.25) ** 2))
+      return mix(P.green, mix(P.orange, P.orangeLight, (p.y - c.y) / R + 0.3), ripe).multiplyScalar(groove)
+    })
+    limb(b, new V(c.x, c.y + R * 0.6, c.z), new V(c.x + 0.02, c.y + R * 0.72 + 0.04, c.z), 0.012 * (0.5 + fr), 0.008, P.stem, P.vine, 6)
+  }
+}
+
+// ---------- Dâu tây: khóm lá 3 chét, hoa trắng → quả xanh trắng → đỏ ----------
+const S = {
+  stem: C('#5f9a3a'),
+  leaf: C('#2f7a2c'),
+  leafLight: C('#6cb04a'),
+  white: C('#f7f7ef'),
+  heart: C('#f2c531'),
+  unripe: C('#dfe9b8'),
+  red: C('#d9152a'),
+  redLight: C('#ff5a5a'),
+}
+
+function strawberryPlant(b: Builder, at: THREE.Vector3, g: number, rnd: () => number, f: number | null) {
+  const e = ease(g)
+  const leaves = g < 0.2 ? 3 : 6
+  for (let l = 0; l < leaves; l++) {
+    const d = randDir(rnd, 1.1 + rnd() * 0.5)
+    const len = (0.04 + 0.08 * e) * (0.8 + rnd() * 0.4)
+    const tip = new V().copy(at).addScaledVector(d, len)
+    limb(b, at, tip, 0.003, 0.002, S.stem, S.stem, 4)
+    for (let k = -1; k <= 1; k++) {
+      const a = Math.atan2(d.x, d.z) + k * 0.9
+      broadLeaf(b, tip, new V(Math.sin(a), 0.35, Math.cos(a)), 0.03 + 0.025 * e, 0.016 + 0.012 * e, S.leaf, S.leafLight, 0.2)
+    }
+  }
+  if (f === null) return
+  for (let k = 0; k < 3; k++) {
+    const d = randDir(rnd, 0)
+    const p = new V().copy(at).addScaledVector(d, 0.07 + rnd() * 0.03)
+    if (f < 0.25) {
+      blossom(b, p.add(new V(0, 0.05, 0)), 0.016, S.white, S.heart)
+      continue
+    }
+    const k2 = ease((f - 0.25) / 0.75)
+    const r = 0.009 + 0.014 * k2
+    p.y += r * 1.1
+    const col = mix(S.unripe, S.red, clamp01((f - 0.5) / 0.5))
+    b.geo(BALL, mat4(p, new THREE.Quaternion(), new V(r, r * 1.25, r)), (q) => mix(col, S.unripe, clamp01((q.y - p.y) / r - 0.4)).lerp(S.redLight, 0.1))
+    b.geo(PETAL, mat4(new V(p.x, p.y + r * 1.15, p.z), new THREE.Quaternion(), new V(r * 0.8, r * 0.15, r * 0.8)), S.stem)
+  }
+}
+
+// ---------- Việt quất: bụi cành mảnh, tán nhiều khối nhỏ, chùm quả xanh → tím → xanh lam ----------
+const U = {
+  wood: C('#7a4b34'),
+  leaf: C('#2f6b3a'),
+  leafLight: C('#6aa35a'),
+  flower: C('#f6eef0'),
+  green: C('#a9c97a'),
+  purple: C('#9a4f7a'),
+  blue: C('#33478f'),
+  bloom: C('#6f80b8'),
+}
+
+function blueberryPlant(b: Builder, at: THREE.Vector3, g: number, rnd: () => number, f: number | null) {
+  const s = 0.2 + 0.8 * ease(g)
+  const H = 0.78 * s
+  const clumps: { c: THREE.Vector3; r: THREE.Vector3 }[] = []
+  for (let k = 0; k < 7; k++) {
+    const a = (k / 7) * Math.PI * 2 + rnd() * 0.5
+    const rad = k === 0 ? 0 : 0.17 * s
+    const c = new V(at.x + Math.sin(a) * rad, at.y + H * (k === 0 ? 0.85 : 0.5 + rnd() * 0.25), at.z + Math.cos(a) * rad)
+    const rr = 0.13 * s * (0.85 + rnd() * 0.3)
+    clumps.push({ c, r: new V(rr, rr * 0.85, rr) })
+    limb(b, at, new V().lerpVectors(at, c, 0.8), 0.012 * s, 0.006 * s, U.wood, U.wood, 5)
+  }
+  clumps.forEach(({ c, r }, k) => foliage(b, c, r, U.leaf, U.leafLight, k * 1.7 + 3))
+  if (f === null) return
+  for (let k = 0; k < 9; k++) {
+    const { c, r } = clumps[1 + (k % 6)]
+    const d = randDir(rnd, -0.2 + rnd() * 0.6)
+    const base = new V(c.x + d.x * r.x * 0.95, c.y + d.y * r.y * 0.95, c.z + d.z * r.z * 0.95)
+    for (let j = 0; j < 3; j++) {
+      const p = new V().copy(base).add(new V((rnd() - 0.5) * 0.03, -j * 0.012, (rnd() - 0.5) * 0.03))
+      if (f < 0.25) {
+        b.geo(PETAL, mat4(p, new THREE.Quaternion(), new V(0.009, 0.013, 0.009)), U.flower)
+        continue
+      }
+      const r2 = 0.007 + 0.009 * ease((f - 0.25) / 0.75)
+      const t = clamp01((f - 0.45) / 0.55)
+      const col = t < 0.5 ? mix(U.green, U.purple, t * 2) : mix(U.purple, U.blue, t * 2 - 1)
+      fruitBall(b, p, r2, col, mix(col, U.bloom, 0.6))
+    }
+  }
+}
+
+// ---------- Cây ăn trái: thân gỗ, cành toả, tán nhiều khối, hoa rồi quả ----------
+type TreeStyle = {
+  bark: THREE.Color
+  barkLight: THREE.Color
+  leaf: THREE.Color
+  leafLight: THREE.Color
+  blossom: THREE.Color
+  unripe: THREE.Color
+  ripe: THREE.Color
+  ripeLight: THREE.Color
+  r: number // bán kính quả
+  sy: number // độ dài quả (xoài dài, táo hơi dẹt)
+  crown: number // độ cao tán so với bề ngang
+  fruits: number
+}
+
+const TREES: Record<'apple' | 'orange' | 'peach' | 'mango', TreeStyle> = {
+  apple: {
+    bark: C('#6b4a33'), barkLight: C('#8a6648'), leaf: C('#3d7a32'), leafLight: C('#86bd55'),
+    blossom: C('#fbe9ee'), unripe: C('#9cc25a'), ripe: C('#cf2a26'), ripeLight: C('#ff6a48'),
+    r: 0.05, sy: 0.92, crown: 0.9, fruits: 14,
+  },
+  orange: {
+    bark: C('#5e4a36'), barkLight: C('#7d6750'), leaf: C('#245e2a'), leafLight: C('#5f9a45'),
+    blossom: C('#fffdf4'), unripe: C('#6d9a3a'), ripe: C('#f28518'), ripeLight: C('#ffb347'),
+    r: 0.048, sy: 1, crown: 1, fruits: 16,
+  },
+  peach: {
+    bark: C('#5a3b2c'), barkLight: C('#7c5540'), leaf: C('#4f8a3a'), leafLight: C('#9cc865'),
+    blossom: C('#f7a8c4'), unripe: C('#b9c96a'), ripe: C('#f59a6a'), ripeLight: C('#e2484a'),
+    r: 0.05, sy: 1, crown: 0.85, fruits: 13,
+  },
+  mango: {
+    bark: C('#5c4433'), barkLight: C('#7a5d46'), leaf: C('#1f5a2c'), leafLight: C('#4f8f42'),
+    blossom: C('#f3e7b0'), unripe: C('#6c9c3c'), ripe: C('#f2b52e'), ripeLight: C('#f06a2a'),
+    r: 0.042, sy: 1.45, crown: 1.2, fruits: 12,
+  },
+}
+
+function fruitTree(st: TreeStyle) {
+  return (b: Builder, at: THREE.Vector3, g: number, rnd: () => number, f: number | null) => {
+    const s = 0.15 + 0.85 * ease(g)
+    // cây thấp, tán tròn đầy kiểu cây cảnh: thân ngắn mập, tán rộng gần bằng ô đất
+    const H = 1.4 * s
+    const R = 0.3 * s
+    const top = new V(at.x + (rnd() - 0.5) * 0.04 * s, at.y + H * 0.36, at.z + (rnd() - 0.5) * 0.04 * s)
+    limb(b, new V(at.x, at.y - 0.05, at.z), top, 0.075 * s, 0.055 * s, st.bark, st.barkLight, 8)
+    const crownY = at.y + H * 0.66
+    const clumps: { c: THREE.Vector3; r: THREE.Vector3 }[] = []
+    const n = 7
+    for (let k = 0; k < n; k++) {
+      const a = (k / (n - 1)) * Math.PI * 2 + rnd() * 0.5
+      const rad = k === 0 ? 0 : R * (0.7 + rnd() * 0.25)
+      const c = new V(at.x + Math.sin(a) * rad, crownY + (k === 0 ? R * 0.7 * st.crown : (rnd() - 0.45) * R * 0.8 * st.crown), at.z + Math.cos(a) * rad)
+      const rr = R * (0.66 + rnd() * 0.18)
+      clumps.push({ c, r: new V(rr, rr * 0.85 * st.crown, rr) })
+      // cành chính từ ngọn thân toả ra từng khối tán
+      limb(b, top, new V().lerpVectors(top, c, 0.75), 0.035 * s, 0.014 * s, st.bark, st.barkLight, 6)
+    }
+    clumps.forEach(({ c, r }, k) => foliage(b, c, r, st.leaf, st.leafLight, k * 2.3 + 1))
+    if (f === null) return
+    for (let k = 0; k < st.fruits; k++) {
+      const { c, r } = clumps[1 + (k % (n - 1))]
+      const d = randDir(rnd, -0.55 + rnd() * 0.85)
+      const surf = new V(c.x + d.x * r.x * 0.92, c.y + d.y * r.y * 0.92, c.z + d.z * r.z * 0.92)
+      if (f < 0.2) {
+        blossom(b, surf.add(new V(0, 0.01, 0)), 0.03, st.blossom, mix(st.blossom, C('#f2c531'), 0.7))
+        continue
+      }
+      const fr = st.r * (0.35 + 0.65 * ease((f - 0.2) / 0.8)) * (0.9 + rnd() * 0.2)
+      const ripe = clamp01((f - 0.55) / 0.45) * (0.85 + rnd() * 0.15)
+      const p = new V(surf.x, surf.y - fr * st.sy * 0.9, surf.z)
+      const col = mix(st.unripe, st.ripe, ripe)
+      const hi = mix(st.unripe, st.ripeLight, ripe)
+      // đào / táo / xoài: má ửng một bên; cam: sáng đều
+      b.geo(BALL, mat4(p, new THREE.Quaternion(), new V(fr, fr * st.sy, fr)), (q) => {
+        const side = (q.x - p.x) * d.x + (q.z - p.z) * d.z
+        return mix(col, hi, clamp01(side / fr) * 0.7 + clamp01((q.y - p.y) / (fr * st.sy)) * 0.2)
+      })
+      limb(b, new V(p.x, p.y + fr * st.sy * 0.9, p.z), new V(surf.x, surf.y + 0.015, surf.z), 0.0035, 0.003, st.bark, st.bark, 3)
+    }
+  }
+}
+
 // ---------- Ghép cả ô ----------
 
 type Spot = { x: number; z: number }
+type PlantFn = (b: Builder, at: THREE.Vector3, g: number, rnd: () => number, f: number | null) => void
+const CENTER: Spot[] = [{ x: 0, z: 0 }]
 const LAYOUT: Record<CropId, Spot[]> = {
   wheat: SOIL_ROWS.flatMap((z) => [-0.32, -0.16, 0, 0.16, 0.32].map((x) => ({ x, z }))),
   carrot: SOIL_ROWS.flatMap((z) => [-0.28, -0.09, 0.09, 0.28].map((x) => ({ x, z }))),
   cabbage: [-0.22, 0.22].flatMap((z) => [-0.22, 0.22].map((x) => ({ x, z }))),
+  tomato: [-0.22, 0.22].flatMap((z) => [-0.22, 0.22].map((x) => ({ x, z }))),
+  corn: [-0.2, 0.2].flatMap((z) => [-0.3, 0, 0.3].map((x) => ({ x, z }))),
+  pumpkin: CENTER,
+  strawberry: [-0.22, 0.22].flatMap((z) => [-0.28, 0, 0.28].map((x) => ({ x, z }))),
+  blueberry: CENTER,
+  apple: CENTER,
+  orange: CENTER,
+  peach: CENTER,
+  mango: CENTER,
 }
-const PLANT = { wheat: wheatPlant, carrot: carrotPlant, cabbage: cabbagePlant }
+const PLANT: Record<CropId, PlantFn> = {
+  wheat: wheatPlant,
+  carrot: carrotPlant,
+  cabbage: cabbagePlant,
+  tomato: tomatoPlant,
+  corn: cornPlant,
+  pumpkin: pumpkinPlant,
+  strawberry: strawberryPlant,
+  blueberry: blueberryPlant,
+  apple: fruitTree(TREES.apple),
+  orange: fruitTree(TREES.orange),
+  peach: fruitTree(TREES.peach),
+  mango: fruitTree(TREES.mango),
+}
 
 const cache = new Map<string, THREE.BufferGeometry>()
 
-/** Hình cả ô cây ở bậc lớn `stage` (0..STAGES, STAGES = chín) trên mô đất kiểu `variant` */
-export function cropGeometry(crop: CropId, stage: number, variant: number) {
-  const key = `${crop}:${stage}:${variant}`
+/**
+ * Hình cả ô cây ở bậc lớn `stage` (0..STAGES, STAGES = lớn hẳn) trên mô đất kiểu `variant`.
+ * `fruitStage`: bậc chín của lứa quả (cây lâu năm), null = chưa ra quả.
+ */
+export function cropGeometry(crop: CropId, stage: number, variant: number, fruitStage: number | null = null) {
+  const key = `${crop}:${stage}:${variant}:${fruitStage}`
   let g = cache.get(key)
   if (!g) {
     const b = new Builder()
-    const rnd = mulberry32(1000 + variant * 31 + crop.length * 7)
+    const rnd = mulberry32(1000 + variant * 31 + crop.length * 7 + crop.charCodeAt(0))
     const grow = stage / STAGES
+    const perennial = LAYOUT[crop] === CENTER || crop === 'strawberry'
+    const fruit = fruitStage === null ? null : fruitStage / STAGES
     for (const s of LAYOUT[crop]) {
       const x = s.x + (rnd() - 0.5) * 0.04
       const z = s.z + (rnd() - 0.5) * 0.03
       const at = new V(x, soilShape(x, z, variant).h - 0.008, z)
-      // mỗi cây lớn hơi khác nhau một chút
-      PLANT[crop](b, at, clamp01(grow * (0.92 + rnd() * 0.16)), rnd)
+      // mỗi cây lớn hơi khác nhau một chút (cây lâu năm đã lớn thì giữ nguyên cỡ)
+      PLANT[crop](b, at, perennial && grow >= 1 ? 1 : clamp01(grow * (0.92 + rnd() * 0.16)), rnd, fruit)
     }
     g = b.build()
+    g.computeBoundingBox()
     cache.set(key, g)
   }
   return g
@@ -382,22 +819,29 @@ export function cropGeometry(crop: CropId, stage: number, variant: number) {
 /** Bậc lớn từ tiến độ 0..1 */
 export const stageOf = (g: number) => (g >= 1 ? STAGES : Math.min(STAGES - 1, Math.floor(g * STAGES)))
 
-/** Vật liệu chung: hai mặt, màu theo đỉnh, lá đung đưa nhẹ theo gió (càng cao càng lắc) */
+/** Vật liệu chung: hai mặt, màu theo đỉnh, lá đung đưa theo gió (càng cao càng lắc) */
 export const windTime = { value: 0 }
-export const cropMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.72 })
-cropMaterial.onBeforeCompile = (shader) => {
-  shader.uniforms.uTime = windTime
-  shader.vertexShader = shader.vertexShader
-    .replace('#include <common>', '#include <common>\nuniform float uTime;')
-    .replace(
-      '#include <begin_vertex>',
-      /* glsl */ `#include <begin_vertex>
-      {
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        float k = max(0.0, position.y - 0.12);
-        float w = sin(uTime * 1.8 + wp.x * 1.3 + wp.z * 0.9) + 0.4 * sin(uTime * 3.1 + wp.x * 3.0);
-        transformed.x += w * k * 0.12;
-        transformed.z += w * k * 0.06;
-      }`,
-    )
+function windMaterial(start: number, amount: number) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.72 })
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = windTime
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uTime;')
+      .replace(
+        '#include <begin_vertex>',
+        /* glsl */ `#include <begin_vertex>
+        {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          float k = max(0.0, position.y - ${start.toFixed(3)});
+          float w = sin(uTime * 1.8 + wp.x * 1.3 + wp.z * 0.9) + 0.4 * sin(uTime * 3.1 + wp.x * 3.0);
+          transformed.x += w * k * ${amount.toFixed(3)};
+          transformed.z += w * k * ${(amount / 2).toFixed(3)};
+        }`,
+      )
+  }
+  m.customProgramCacheKey = () => `wind-${start}-${amount}`
+  return m
 }
+export const cropMaterial = windMaterial(0.12, 0.12)
+/** Cây ăn trái cao: chỉ tán lá lắc nhẹ */
+export const treeMaterial = windMaterial(0.5, 0.035)

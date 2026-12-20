@@ -1,7 +1,8 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { GRID, PLOT_COLS, PLOT_ROWS, TILE_SIZE } from './config'
-import { CROPS, SOIL_PRICE, START_COINS, cropProgress, type CropId } from './crops'
+import { CROPS, CROP_IDS, SOIL_PRICE, START_COINS, cropStatus, isPerennial, plantName, type CropId } from './crops'
+import { XP, addXp } from './level'
 import { ANIMALS, GOODS, MAX_ANIMALS, sellBackPrice, type Animal, type AnimalKind, type GoodId } from './animals'
 
 /** Hai cửa hàng: quầy hạt giống và chợ gia súc gia cầm */
@@ -10,10 +11,12 @@ export type ShopKind = 'shop' | 'market'
 /** Đồ trong túi: đất trồng hoặc hạt giống của từng loại cây */
 export type ItemId = 'soil' | CropId
 /** Một ô đất đã đặt trên ruộng (null = chưa có đất) */
-export type Plot = { crop: CropId | null; plantedAt: number }
+export type Plot = { crop: CropId | null; plantedAt: number; harvestedAt?: number }
 
 type FarmStore = {
   coins: number
+  level: number
+  xp: number // XP đã có trong cấp hiện tại
   inventory: Record<ItemId, number>
   plots: (Plot | null)[]
   selected: ItemId | null // món đang cầm trên thanh đồ
@@ -44,11 +47,19 @@ type FarmStore = {
   dropPlot: (to: number | null) => boolean
   cancelPlot: () => void
   notify: (text: string) => void
+  /** Cộng kinh nghiệm; báo khi lên cấp */
+  gainXp: (amount: number) => void
   /** Làm việc với ô trước mặt (đặt đất / gieo hạt / thu hoạch). Trả về true nếu có làm gì đó. */
   useTile: (index: number) => boolean
+  /** Nhổ bỏ cây trên ô (giữ lại đất) */
+  clearPlant: (index: number) => void
 }
 
-export const itemName = (item: ItemId) => (item === 'soil' ? 'Soil' : `${CROPS[item].name} seeds`)
+export const itemName = (item: ItemId) =>
+  item === 'soil' ? 'Soil' : CROPS[item].kind === 'crop' ? `${CROPS[item].name} seeds` : `${plantName(item)} sapling`
+/** Túi đồ rỗng: đất + mọi loại giống = 0 */
+const emptyInventory = () =>
+  Object.fromEntries([['soil', 0], ...CROP_IDS.map((id) => [id, 0])]) as Record<ItemId, number>
 export const itemPrice = (item: ItemId) => (item === 'soil' ? SOIL_PRICE : CROPS[item].seedPrice)
 
 /** Ô lưới chứa điểm (x, z), hoặc null nếu ngoài khu vườn */
@@ -64,13 +75,18 @@ export const tileCenter = (i: number): [number, number] => [
   GRID.z0 + TILE_SIZE * (Math.floor(i / GRID.cols) + 0.5),
 ]
 
+/** Cấp cao nhất cần để mở khoá giống cây */
+const MAX_UNLOCK_LEVEL = Math.max(...CROP_IDS.map((id) => CROPS[id].level))
+
 let toastId = 0
 
 export const useFarm = create<FarmStore>()(
   persist(
     (set, get) => ({
       coins: START_COINS,
-      inventory: { soil: 0, wheat: 0, carrot: 0, cabbage: 0 },
+      level: 1,
+      xp: 0,
+      inventory: emptyInventory(),
       plots: Array.from({ length: GRID.count }, () => null),
       selected: null,
       aimTile: null,
@@ -85,9 +101,17 @@ export const useFarm = create<FarmStore>()(
 
       notify: (text) => set({ toast: { text, id: ++toastId } }),
 
+      gainXp: (amount) => {
+        const s = get()
+        const next = addXp(s.level, s.xp, amount)
+        set(next)
+        if (next.level > s.level) s.notify(`🎉 Level up! You are now level ${next.level}`)
+      },
+
       buy: (item, qty) => {
         const s = get()
         const cost = itemPrice(item) * qty
+        if (item !== 'soil' && s.level < CROPS[item].level) return s.notify(`Reach level ${CROPS[item].level} to unlock ${CROPS[item].name.toLowerCase()}`)
         if (s.coins < cost) return s.notify('Not enough coins')
         set({
           coins: s.coins - cost,
@@ -159,6 +183,7 @@ export const useFarm = create<FarmStore>()(
           goods: { ...s.goods, [info.good]: s.goods[info.good] + 1 },
         })
         s.notify(`Collected 1 ${good.name.toLowerCase()} ${good.icon}`)
+        s.gainXp(XP.collect)
         return true
       },
 
@@ -191,24 +216,29 @@ export const useFarm = create<FarmStore>()(
           return true
         }
 
-        // Đã có cây: chín thì thu hoạch
+        // Đã có cây: chín thì thu hoạch (cây lâu năm giữ lại cây, chỉ hái quả)
         if (plot.crop) {
           const info = CROPS[plot.crop]
-          const p = cropProgress(plot)
-          if (p < 1) {
-            s.notify(`${info.name} is growing… ${Math.floor(p * 100)}%`)
+          const st = cropStatus(plot)
+          if (!st.ready) {
+            s.notify(
+              st.fruit === null || info.kind === 'crop'
+                ? `${plantName(plot.crop)} is growing… ${Math.floor(st.grow * 100)}%`
+                : `${info.name}s are ripening… ${Math.floor(st.fruit * 100)}%`,
+            )
             return false
           }
-          plots[i] = { crop: null, plantedAt: 0 }
+          plots[i] = isPerennial(plot.crop) ? { ...plot, harvestedAt: Date.now() } : { crop: null, plantedAt: 0 }
           set({ plots, coins: s.coins + info.sellPrice })
-          s.notify(`Harvested ${info.name.toLowerCase()} +${info.sellPrice} coins`)
+          s.notify(`Harvested ${info.name.toLowerCase()} +${info.sellPrice} coins · +${info.xp} XP`)
+          s.gainXp(info.xp)
           return true
         }
 
         // Đất trống: gieo hạt đang cầm
         const seed = s.selected
         if (!seed || seed === 'soil') {
-          s.notify('Select seeds (keys 2–4) to plant')
+          s.notify('Select seeds on your hotbar to plant')
           return false
         }
         if (s.inventory[seed] <= 0) {
@@ -217,15 +247,35 @@ export const useFarm = create<FarmStore>()(
         }
         plots[i] = { crop: seed, plantedAt: Date.now() }
         set({ plots, inventory: { ...s.inventory, [seed]: s.inventory[seed] - 1 } })
+        s.gainXp(XP.plant)
         return true
+      },
+
+      clearPlant: (i) => {
+        const s = get()
+        const plot = s.plots[i]
+        if (!plot?.crop) return
+        const plots = [...s.plots]
+        plots[i] = { crop: null, plantedAt: 0 }
+        set({ plots })
+        s.notify(`Removed the ${plantName(plot.crop).toLowerCase()}`)
       },
     }),
     {
       name: 'farm-save-v4',
-      version: 1,
+      version: 4,
       // bản lưu cũ: ruộng 8×8 ở giữa → chuyển sang lưới phủ cả khu vườn
       migrate: (old, version) => {
-        const s = old as { plots?: (Plot | null)[] }
+        const s = old as { plots?: (Plot | null)[]; inventory?: Record<ItemId, number>; coins?: number; level?: number; xp?: number }
+        // một lần cho bản lưu đang chơi: lên thẳng cấp mở khoá mọi cây
+        if (version < 4) {
+          s.level = Math.max(s.level ?? 1, MAX_UNLOCK_LEVEL)
+          s.xp = 0
+        }
+        // quà một lần cho bản lưu đang chơi: +200.000 tiền
+        if (version < 3) s.coins = (s.coins ?? START_COINS) + 200_000
+        // thêm giống cây mới vào túi đồ cũ
+        if (version < 2) s.inventory = { ...emptyInventory(), ...s.inventory }
         if (version < 1 && s.plots) {
           const plots: (Plot | null)[] = Array.from({ length: GRID.count }, () => null)
           s.plots.forEach((p, i) => {
@@ -238,8 +288,15 @@ export const useFarm = create<FarmStore>()(
         }
         return s as FarmStore
       },
+      // giống cây mới thêm sau này: bản lưu cũ chưa có thì coi như 0
+      merge: (saved, current) => {
+        const s = saved as Partial<FarmStore>
+        return { ...current, ...s, inventory: { ...current.inventory, ...s.inventory } }
+      },
       partialize: (s) => ({
         coins: s.coins,
+        level: s.level,
+        xp: s.xp,
         inventory: s.inventory,
         plots: s.plots,
         selected: s.selected,

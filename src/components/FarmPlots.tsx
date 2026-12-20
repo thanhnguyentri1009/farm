@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { SEED, TILE_SIZE } from '../game/config'
-import { cropProgress } from '../game/crops'
+import { cropStatus } from '../game/crops'
 import { tileCenter, useFarm } from '../game/store'
 import { getHeight, mulberry32 } from '../game/terrain'
 import { SOIL_HEIGHT, SOIL_VARIANTS, clodGeometry, soilGeometry, soilShape } from '../game/soil'
@@ -122,7 +122,7 @@ export function FarmPlots() {
         return (
           <group key={i} position={[x, tileY(at) + (i === carry ? 0.12 : 0), z]} rotation-y={plotRot(i)}>
             <mesh geometry={geos.soil[v]} material={materials.soil} receiveShadow />
-            {plot.crop && <Crop crop={plot.crop} g={cropProgress(plot, now)} variant={v} seed={SEED + i} />}
+            {plot.crop && <Crop crop={plot.crop} {...cropStatus(plot, now)} variant={v} seed={SEED + i} />}
           </group>
         )
       })}

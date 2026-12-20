@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react'
 import * as THREE from 'three'
-import { CROPS, CROP_IDS } from '../game/crops'
-import { itemPrice } from '../game/store'
+import { CROP_IDS } from '../game/crops'
+import { itemName, itemPrice } from '../game/store'
 import { usePbr } from '../game/usePbr'
 import { board, canvasTexture } from '../game/meshUtils'
 import type { LocalCollider } from '../game/colliders'
@@ -90,9 +90,12 @@ const chalkTex = canvasTexture(512, 640, (g) => {
   g.fillText('TODAY', 256, 90)
   g.font = '40px "Comic Sans MS", "Segoe Print", cursive'
   g.textAlign = 'left'
-  const rows: [string, number][] = [['Soil', itemPrice('soil')], ...CROP_IDS.map((id) => [`${CROPS[id].name} seeds`, itemPrice(id)] as [string, number])]
+  const rows: [string, number][] = [['Soil', itemPrice('soil')], ...CROP_IDS.map((id) => [itemName(id), itemPrice(id)] as [string, number])]
+  // nhiều mặt hàng thì chữ nhỏ lại cho vừa bảng
+  const step = Math.min(95, 470 / rows.length)
+  g.font = `${Math.round(Math.min(40, step * 0.62))}px "Comic Sans MS", "Segoe Print", cursive`
   rows.forEach(([name, price], i) => {
-    const y = 190 + i * 95
+    const y = 175 + step * 0.4 + i * step
     g.fillStyle = '#f1efe6'
     g.fillText(name, 40, y)
     g.fillStyle = '#ffd86b'
