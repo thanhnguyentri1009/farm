@@ -486,3 +486,275 @@ body,
   gap: 12px;
   font-weight: 600;
 }
+
+/* ---------- Câu cá ---------- */
+.fishing-ui {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+.bite-alert {
+  padding: 10px 22px;
+  border: 3px solid #fff;
+  border-radius: 14px;
+  background: #e0412f;
+  color: #fff;
+  font-size: 18px;
+  font-weight: bold;
+  cursor: pointer;
+  animation: bite-shake 0.25s infinite alternate;
+}
+@keyframes bite-shake {
+  from { transform: rotate(-2deg) scale(1); }
+  to { transform: rotate(2deg) scale(1.06); }
+}
+.reel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(20, 25, 20, 0.65);
+  color: #fff;
+}
+.reel-title {
+  font-size: 14px;
+}
+.reel-bar {
+  position: relative;
+  width: min(320px, 80vw);
+  height: 22px;
+  border-radius: 11px;
+  background: linear-gradient(#2a3a4a, #1b2733);
+  border: 2px solid rgba(255, 255, 255, 0.7);
+  overflow: hidden;
+  cursor: pointer;
+}
+.reel-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: linear-gradient(#7be07b, #3fae4a);
+}
+.reel-marker {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 4px;
+  margin-left: -2px;
+  background: #fff;
+  box-shadow: 0 0 6px #fff;
+}
+.sell-all {
+  margin-left: 8px;
+  padding: 3px 10px;
+  border: none;
+  border-radius: 8px;
+  background: #3f8f4a;
+  color: #fff;
+  font-size: 12px;
+  cursor: pointer;
+}
+.sell-all:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ---------- Túi đồ ---------- */
+.shop.inventory {
+  width: min(470px, 94vw);
+}
+.inv-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 58px);
+  gap: 6px;
+  justify-content: center;
+  padding: 8px;
+  border-radius: 12px;
+  background: rgba(60, 40, 20, 0.12);
+}
+.inv-grid.hand-row {
+  background: rgba(255, 210, 63, 0.18);
+}
+.slot.locked {
+  display: grid;
+  place-items: center;
+  background: rgba(60, 40, 20, 0.15);
+  border-style: dashed;
+  color: rgba(60, 40, 20, 0.5);
+  font-size: 18px;
+  cursor: default;
+}
+.inv-grid .slot.vacant {
+  cursor: pointer;
+}
+.slot.picked {
+  border-color: #3f8fd8;
+  box-shadow: 0 0 0 3px #3f8fd8;
+  transform: translateY(-3px);
+}
+.unlock-row {
+  display: block;
+  margin: 8px auto 0;
+  padding: 7px 16px;
+  border: none;
+  border-radius: 10px;
+  background: #c8952c;
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+.unlock-row:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.inv-status {
+  margin-top: 10px;
+  text-align: center;
+  font-size: 14px;
+  color: #5a3f20;
+}
+.hotbar .bag-button {
+  background: rgba(255, 248, 230, 0.6);
+}
+@media (max-width: 520px) {
+  .inv-grid {
+    grid-template-columns: repeat(6, 46px);
+  }
+  .inv-grid .slot {
+    width: 46px;
+    height: 46px;
+  }
+}
+
+/* ---------- Đăng nhập / đăng ký ---------- */
+.auth-screen {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: linear-gradient(180deg, #9fd3f0 0%, #cfeaf5 55%, #8fc45a 55%, #6a9a3a 100%);
+  touch-action: auto;
+}
+
+.auth-card {
+  width: min(360px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 22px 20px;
+  border-radius: 16px;
+  background: #fff8e8;
+  color: #3b2a14;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+}
+
+.auth-card h1 {
+  font-size: 24px;
+  text-align: center;
+}
+
+.auth-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: #eadfc6;
+}
+
+.auth-tabs button {
+  flex: 1;
+  padding: 8px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #6b5532;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.auth-tabs button.on {
+  background: #fff;
+  color: #3b2a14;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
+.auth-card label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.auth-card input {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #d8c9a6;
+  background: #fff;
+  font-size: 16px; /* ≥16px để iOS không tự phóng to khi gõ */
+  user-select: text;
+}
+
+.auth-card input:focus {
+  outline: 2px solid #6a9a3a;
+  border-color: transparent;
+}
+
+.auth-submit {
+  padding: 11px;
+  border: none;
+  border-radius: 10px;
+  background: #6a9a3a;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.auth-submit:disabled {
+  background: #c9c2b0;
+}
+
+.auth-error {
+  color: #b3261e;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.auth-note {
+  font-size: 12px;
+  opacity: 0.65;
+  text-align: center;
+}
+
+/* Tên tài khoản + nút đăng xuất trong thẻ người chơi */
+.account-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+  font-size: 12px;
+}
+
+.logout {
+  pointer-events: auto;
+  padding: 2px 8px;
+  border: none;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.4);
+  color: #fff;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.auth-message {
+  font-size: 14px;
+  line-height: 1.45;
+  text-align: center;
+}

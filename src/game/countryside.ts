@@ -1,5 +1,6 @@
 import { LAND } from './config'
 import { mulberry32, pathDistance } from './terrain'
+import { RIVER, riverCenterX } from './river'
 export { pathCenter as southRoadX } from './terrain'
 
 /*
@@ -38,19 +39,40 @@ function buildFields() {
       const x1 = x0 + CELL_W
       for (let j = -nz; j < nz; j++) {
         const z0 = ROAD_Z + j * CELL_D
-        const cell = { x0, x1, z0, z1: z0 + CELL_D }
-        const cx = (x0 + x1) / 2
-        const cz = (cell.z0 + cell.z1) / 2
-        if (Math.hypot(cx, cz) > EXTENT) continue
-        if (overlaps(cell, HOME)) continue
-        cells.push(cell)
-        const r = rand()
-        const kind: FieldKind = r < 0.27 ? 'wheat' : r < 0.52 ? 'rows' : r < 0.7 ? 'plowed' : 'pasture'
-        fields.push({ x0: x0 + GAP, x1: x1 - GAP, z0: cell.z0 + GAP, z1: cell.z1 - GAP, kind, dir: rand() < 0.5 ? 0 : 1 })
+        // ô ruộng nào bị dòng sông cắt ngang thì tách thành hai, chừa lòng sông và bờ
+        for (const cell of avoidRiver({ x0, x1, z0, z1: z0 + CELL_D })) {
+          const cx = (cell.x0 + cell.x1) / 2
+          const cz = (cell.z0 + cell.z1) / 2
+          if (Math.hypot(cx, cz) > EXTENT) continue
+          if (overlaps(cell, HOME)) continue
+          cells.push(cell)
+          const r = rand()
+          const kind: FieldKind = r < 0.27 ? 'wheat' : r < 0.52 ? 'rows' : r < 0.7 ? 'plowed' : 'pasture'
+          fields.push({ x0: cell.x0 + GAP, x1: cell.x1 - GAP, z0: cell.z0 + GAP, z1: cell.z1 - GAP, kind, dir: rand() < 0.5 ? 0 : 1 })
+        }
       }
     }
   }
   return { cells, fields }
+}
+
+/** Tách ô ruộng khỏi dải sông (cộng bờ); bỏ phần còn lại quá hẹp */
+function avoidRiver(cell: { x0: number; x1: number; z0: number; z1: number }) {
+  let lo = Infinity
+  let hi = -Infinity
+  for (let z = cell.z0; z <= cell.z1; z += 2) {
+    const c = riverCenterX(z)
+    lo = Math.min(lo, c)
+    hi = Math.max(hi, c)
+  }
+  const clear = RIVER.halfWidth + RIVER.bank + 3
+  lo -= clear
+  hi += clear
+  if (cell.x1 <= lo || cell.x0 >= hi) return [cell]
+  const out = []
+  if (lo - cell.x0 > 14) out.push({ ...cell, x1: lo })
+  if (cell.x1 - hi > 14) out.push({ ...cell, x0: hi })
+  return out
 }
 
 export const { cells: CELLS, fields: FIELDS } = buildFields()

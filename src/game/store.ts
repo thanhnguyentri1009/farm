@@ -1,14 +1,36 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
+import { cloudStorage } from './cloudSave'
 import { GRID, PLOT_COLS, PLOT_ROWS, TILE_SIZE } from './config'
 import { CROPS, CROP_IDS, SOIL_PRICE, START_COINS, cropStatus, isPerennial, plantName, type CropId } from './crops'
 import { XP, addXp } from './level'
 import { ANIMALS, GOODS, MAX_ANIMALS, sellBackPrice, type Animal, type AnimalKind, type GoodId } from './animals'
+import { BAIT, FISH, FISH_IDS, RODS, type FishId, type RodId } from './fish'
+import {
+  BAG_MAX,
+  BAG_ROW,
+  BAG_START,
+  HOTBAR,
+  addItem,
+  countOf,
+  emptySlots,
+  isPlantable,
+  itemInfo,
+  moveSlot,
+  quickMove,
+  removeItem,
+  sortBag,
+  unlockPrice,
+  type ItemKey,
+  type Slots,
+} from './items'
 
-/** Hai cửa hàng: quầy hạt giống và chợ gia súc gia cầm */
-export type ShopKind = 'shop' | 'market'
+/** Các cửa hàng: quầy hạt giống, chợ gia súc gia cầm, quầy cá */
+export type ShopKind = 'shop' | 'market' | 'fish'
+/** Bảng đang mở: một cửa hàng hoặc túi đồ ('bag'); đang mở thì nhân vật đứng yên */
+export type PanelKind = ShopKind | 'bag'
 
-/** Đồ trong túi: đất trồng hoặc hạt giống của từng loại cây */
+/** Đồ mua ở quầy hạt giống: đất trồng hoặc hạt giống của từng loại cây */
 export type ItemId = 'soil' | CropId
 /** Một ô đất đã đặt trên ruộng (null = chưa có đất) */
 export type Plot = { crop: CropId | null; plantedAt: number; harvestedAt?: number }
@@ -17,24 +39,26 @@ type FarmStore = {
   coins: number
   level: number
   xp: number // XP đã có trong cấp hiện tại
-  inventory: Record<ItemId, number>
   plots: (Plot | null)[]
-  selected: ItemId | null // món đang cầm trên thanh đồ
+  slots: Slots // 6 ô trên tay + túi đồ (xem items.ts)
+  bagSize: number // số ô túi đã mở khoá
+  hand: number | null // ô trên tay đang chọn (0..5)
   aimTile: number | null // ô ruộng ngay trước mặt nhân vật
   nearShop: ShopKind | null
-  shopOpen: ShopKind | null
+  shopOpen: PanelKind | null
   animals: Animal[]
   nextAnimalId: number
-  goods: Record<GoodId, number>
   aimAnimal: number | null // con vật ngay trước mặt nhân vật
   carryPlot: number | null // ô đất đang nhấc lên để dời đi (chỗ cũ)
   toast: { text: string; id: number } | null
+  rod: RodId | null // cần câu tốt nhất đã mua
 
   buy: (item: ItemId, qty: number) => void
-  select: (item: ItemId | null) => void
+  /** Chọn ô trên tay (null = tay không) */
+  select: (hand: number | null) => void
   setAim: (index: number | null) => void
   setNearShop: (near: ShopKind | null) => void
-  setShopOpen: (open: ShopKind | null) => void
+  setShopOpen: (open: PanelKind | null) => void
   setAimAnimal: (id: number | null) => void
   buyAnimal: (kind: AnimalKind, pen: string) => void
   sellAnimal: (kind: AnimalKind) => void
@@ -53,13 +77,21 @@ type FarmStore = {
   useTile: (index: number) => boolean
   /** Nhổ bỏ cây trên ô (giữ lại đất) */
   clearPlant: (index: number) => void
+  buyRod: (rod: RodId) => void
+  buyBait: (qty: number) => void
+  /** Bỏ 1 con cá vừa câu được vào giỏ (kèm XP) */
+  addFish: (id: FishId) => void
+  sellFish: (id: FishId) => void
+  sellAllFish: () => void
+  /** Bớt 1 mồi câu nếu có; trả về true nếu đã dùng mồi */
+  useBait: () => boolean
+  moveItem: (from: number, to: number) => void
+  quickMoveItem: (from: number) => void
+  sortItems: () => void
+  unlockBagRow: () => void
 }
 
-export const itemName = (item: ItemId) =>
-  item === 'soil' ? 'Soil' : CROPS[item].kind === 'crop' ? `${CROPS[item].name} seeds` : `${plantName(item)} sapling`
-/** Túi đồ rỗng: đất + mọi loại giống = 0 */
-const emptyInventory = () =>
-  Object.fromEntries([['soil', 0], ...CROP_IDS.map((id) => [id, 0])]) as Record<ItemId, number>
+export const itemName = (item: ItemKey) => itemInfo(item).name
 export const itemPrice = (item: ItemId) => (item === 'soil' ? SOIL_PRICE : CROPS[item].seedPrice)
 
 /** Ô lưới chứa điểm (x, z), hoặc null nếu ngoài khu vườn */
@@ -75,6 +107,30 @@ export const tileCenter = (i: number): [number, number] => [
   GRID.z0 + TILE_SIZE * (Math.floor(i / GRID.cols) + 0.5),
 ]
 
+/** Món đang cầm trên tay (null = tay không / ô trống) */
+export const heldItem = (s: Pick<FarmStore, 'slots' | 'hand'>): ItemKey | null => (s.hand !== null ? (s.slots[s.hand]?.item ?? null) : null)
+/** Món trên tay dùng được trên ruộng (đất / hạt giống), hoặc null */
+export const heldPlantable = (s: Pick<FarmStore, 'slots' | 'hand'>): ItemId | null => {
+  const item = heldItem(s)
+  return isPlantable(item) ? item : null
+}
+/** Bản lưu cũ (trước túi đồ dạng ô): dồn số lượng đồ vào các ô, túi không đủ thì mở thêm hàng */
+function slotsFromCounts(counts: [ItemKey, number][], selected: ItemKey | null) {
+  let slots = emptySlots()
+  let bagSize = BAG_START
+  for (const [key, n] of counts) {
+    if (n <= 0) continue
+    let r = addItem(slots, key, n, bagSize)
+    while (r.left > 0 && bagSize < BAG_MAX) {
+      bagSize += BAG_ROW
+      r = addItem(slots, key, n, bagSize)
+    }
+    slots = r.slots
+  }
+  const hand = selected ? slots.findIndex((x, i) => i < HOTBAR && x?.item === selected) : -1
+  return { slots, bagSize, hand: hand >= 0 ? hand : null }
+}
+
 /** Cấp cao nhất cần để mở khoá giống cây */
 const MAX_UNLOCK_LEVEL = Math.max(...CROP_IDS.map((id) => CROPS[id].level))
 
@@ -86,18 +142,19 @@ export const useFarm = create<FarmStore>()(
       coins: START_COINS,
       level: 1,
       xp: 0,
-      inventory: emptyInventory(),
       plots: Array.from({ length: GRID.count }, () => null),
-      selected: null,
+      slots: emptySlots(),
+      bagSize: BAG_START,
+      hand: null,
       aimTile: null,
       nearShop: null,
       shopOpen: null,
       animals: [],
       nextAnimalId: 1,
-      goods: { egg: 0, wool: 0, milk: 0 },
       aimAnimal: null,
       carryPlot: null,
       toast: null,
+      rod: null,
 
       notify: (text) => set({ toast: { text, id: ++toastId } }),
 
@@ -113,15 +170,16 @@ export const useFarm = create<FarmStore>()(
         const cost = itemPrice(item) * qty
         if (item !== 'soil' && s.level < CROPS[item].level) return s.notify(`Reach level ${CROPS[item].level} to unlock ${CROPS[item].name.toLowerCase()}`)
         if (s.coins < cost) return s.notify('Not enough coins')
-        set({
-          coins: s.coins - cost,
-          inventory: { ...s.inventory, [item]: s.inventory[item] + qty },
-          selected: s.selected ?? item,
-        })
+        const r = addItem(s.slots, item, qty, s.bagSize)
+        if (r.left > 0) return s.notify('Your inventory is full — press B to make room')
+        // tay đang không cầm gì: cầm luôn món vừa mua nếu nó vào ô trên tay
+        const slot = r.slots.findIndex((x, i) => i < HOTBAR && x?.item === item)
+        const hand = heldItem(s) === null && slot >= 0 ? slot : s.hand
+        set({ coins: s.coins - cost, slots: r.slots, hand })
         s.notify(`Bought ${qty} × ${itemName(item).toLowerCase()}`)
       },
 
-      select: (selected) => set({ selected }),
+      select: (hand) => set({ hand }),
       setAim: (aimTile) => set({ aimTile }),
       setNearShop: (nearShop) => set({ nearShop }),
       setShopOpen: (shopOpen) => set({ shopOpen }),
@@ -178,9 +236,14 @@ export const useFarm = create<FarmStore>()(
           s.notify(`No ${good.name.toLowerCase()} yet — ready in ${left}s`)
           return false
         }
+        const r = addItem(s.slots, info.good, 1, s.bagSize)
+        if (r.left > 0) {
+          s.notify('Your inventory is full — press B to make room')
+          return false
+        }
         set({
           animals: s.animals.map((x) => (x === a ? { ...x, readyAt: Date.now() + info.produceSec * 1000 } : x)),
-          goods: { ...s.goods, [info.good]: s.goods[info.good] + 1 },
+          slots: r.slots,
         })
         s.notify(`Collected 1 ${good.name.toLowerCase()} ${good.icon}`)
         s.gainXp(XP.collect)
@@ -189,10 +252,10 @@ export const useFarm = create<FarmStore>()(
 
       sellGoods: (good) => {
         const s = get()
-        const n = s.goods[good]
+        const n = countOf(s.slots, good)
         if (!n) return
         const total = n * GOODS[good].sellPrice
-        set({ coins: s.coins + total, goods: { ...s.goods, [good]: 0 } })
+        set({ coins: s.coins + total, slots: removeItem(s.slots, good, n)! })
         s.notify(`Sold ${n} × ${GOODS[good].name.toLowerCase()} +${total} coins`)
       },
 
@@ -203,16 +266,17 @@ export const useFarm = create<FarmStore>()(
 
         // Chưa có đất: đặt đất nếu đang cầm đất
         if (!plot) {
-          if (s.selected !== 'soil') {
-            s.notify('Select Soil (key 1) to place soil here')
+          if (heldItem(s) !== 'soil') {
+            s.notify('Hold Soil on your hotbar to place soil here')
             return false
           }
-          if (s.inventory.soil <= 0) {
+          const slots = removeItem(s.slots, 'soil', 1, s.hand)
+          if (!slots) {
             s.notify('Out of soil — buy more at the shop')
             return false
           }
           plots[i] = { crop: null, plantedAt: 0 }
-          set({ plots, inventory: { ...s.inventory, soil: s.inventory.soil - 1 } })
+          set({ plots, slots })
           return true
         }
 
@@ -236,19 +300,88 @@ export const useFarm = create<FarmStore>()(
         }
 
         // Đất trống: gieo hạt đang cầm
-        const seed = s.selected
+        const seed = heldPlantable(s)
         if (!seed || seed === 'soil') {
-          s.notify('Select seeds on your hotbar to plant')
+          s.notify('Hold seeds on your hotbar to plant')
           return false
         }
-        if (s.inventory[seed] <= 0) {
+        const slots = removeItem(s.slots, seed, 1, s.hand)
+        if (!slots) {
           s.notify(`Out of ${CROPS[seed].name.toLowerCase()} seeds — buy more at the shop`)
           return false
         }
         plots[i] = { crop: seed, plantedAt: Date.now() }
-        set({ plots, inventory: { ...s.inventory, [seed]: s.inventory[seed] - 1 } })
+        set({ plots, slots })
         s.gainXp(XP.plant)
         return true
+      },
+
+      buyRod: (rod) => {
+        const s = get()
+        const info = RODS[rod]
+        if (s.rod && RODS[s.rod].tier >= info.tier) return s.notify('You already have a rod as good as this one')
+        if (s.level < info.level) return s.notify(`Reach level ${info.level} to buy the ${info.name.toLowerCase()}`)
+        if (s.coins < info.price) return s.notify('Not enough coins')
+        set({ coins: s.coins - info.price, rod })
+        s.notify(`Bought a ${info.name.toLowerCase()} ${info.icon} — go to the river and click the water to fish`)
+      },
+
+      buyBait: (qty) => {
+        const s = get()
+        const cost = BAIT.price * qty
+        if (s.coins < cost) return s.notify('Not enough coins')
+        const r = addItem(s.slots, 'bait', qty, s.bagSize)
+        if (r.left > 0) return s.notify('Your inventory is full — press B to make room')
+        set({ coins: s.coins - cost, slots: r.slots })
+        s.notify(`Bought ${qty} × ${BAIT.name.toLowerCase()} ${BAIT.icon}`)
+      },
+
+      addFish: (id) => {
+        const s = get()
+        const info = FISH[id]
+        const r = addItem(s.slots, id, 1, s.bagSize)
+        if (r.left > 0) return s.notify(`Your inventory is full — the ${info.name.toLowerCase()} jumped back into the river`)
+        set({ slots: r.slots })
+        s.notify(`${id === 'boot' ? 'Fished out an' : 'Caught a'} ${info.name.toLowerCase()} ${info.icon} · +${info.xp} XP`)
+        s.gainXp(info.xp)
+      },
+
+      sellFish: (id) => {
+        const s = get()
+        const n = countOf(s.slots, id)
+        if (!n) return
+        const total = n * FISH[id].price
+        set({ coins: s.coins + total, slots: removeItem(s.slots, id, n)! })
+        s.notify(`Sold ${n} × ${FISH[id].name.toLowerCase()} +${total} coins`)
+      },
+
+      sellAllFish: () => {
+        const s = get()
+        const total = FISH_IDS.reduce((sum, id) => sum + countOf(s.slots, id) * FISH[id].price, 0)
+        const n = FISH_IDS.reduce((sum, id) => sum + countOf(s.slots, id), 0)
+        if (!n) return
+        const fish = new Set<ItemKey>(FISH_IDS)
+        set({ coins: s.coins + total, slots: s.slots.map((x) => (x && fish.has(x.item) ? null : x)) })
+        s.notify(`Sold ${n} fish +${total} coins`)
+      },
+
+      useBait: () => {
+        const slots = removeItem(get().slots, 'bait', 1)
+        if (!slots) return false
+        set({ slots })
+        return true
+      },
+
+      moveItem: (from, to) => set({ slots: moveSlot(get().slots, from, to) }),
+      quickMoveItem: (from) => set({ slots: quickMove(get().slots, from, get().bagSize) }),
+      sortItems: () => set({ slots: sortBag(get().slots, get().bagSize) }),
+      unlockBagRow: () => {
+        const s = get()
+        if (s.bagSize >= BAG_MAX) return
+        const price = unlockPrice(s.bagSize)
+        if (s.coins < price) return s.notify('Not enough coins')
+        set({ coins: s.coins - price, bagSize: s.bagSize + BAG_ROW })
+        s.notify(`Unlocked ${BAG_ROW} more inventory slots 🎒`)
       },
 
       clearPlant: (i) => {
@@ -263,10 +396,25 @@ export const useFarm = create<FarmStore>()(
     }),
     {
       name: 'farm-save-v4',
-      version: 4,
+      // bản lưu của tài khoản trên Supabase (cloudSave.ts)
+      storage: createJSONStorage(() => cloudStorage),
+      version: 5,
       // bản lưu cũ: ruộng 8×8 ở giữa → chuyển sang lưới phủ cả khu vườn
       migrate: (old, version) => {
-        const s = old as { plots?: (Plot | null)[]; inventory?: Record<ItemId, number>; coins?: number; level?: number; xp?: number }
+        const s = old as {
+          plots?: (Plot | null)[]
+          inventory?: Record<ItemId, number>
+          coins?: number
+          level?: number
+          xp?: number
+          goods?: Record<GoodId, number>
+          fish?: Record<FishId, number>
+          bait?: number
+          selected?: ItemId | null
+          slots?: Slots
+          bagSize?: number
+          hand?: number | null
+        }
         // một lần cho bản lưu đang chơi: lên thẳng cấp mở khoá mọi cây
         if (version < 4) {
           s.level = Math.max(s.level ?? 1, MAX_UNLOCK_LEVEL)
@@ -274,8 +422,6 @@ export const useFarm = create<FarmStore>()(
         }
         // quà một lần cho bản lưu đang chơi: +200.000 tiền
         if (version < 3) s.coins = (s.coins ?? START_COINS) + 200_000
-        // thêm giống cây mới vào túi đồ cũ
-        if (version < 2) s.inventory = { ...emptyInventory(), ...s.inventory }
         if (version < 1 && s.plots) {
           const plots: (Plot | null)[] = Array.from({ length: GRID.count }, () => null)
           s.plots.forEach((p, i) => {
@@ -286,23 +432,41 @@ export const useFarm = create<FarmStore>()(
           })
           s.plots = plots
         }
-        return s as FarmStore
+        // túi đồ dạng ô: chuyển số lượng đồ cũ vào các ô
+        if (version < 5) {
+          const counts: [ItemKey, number][] = [
+            ...Object.entries(s.inventory ?? {}),
+            ['bait', s.bait ?? 0],
+            ...Object.entries(s.goods ?? {}),
+            ...Object.entries(s.fish ?? {}),
+          ] as [ItemKey, number][]
+          Object.assign(s, slotsFromCounts(counts, s.selected ?? null))
+          delete s.inventory
+          delete s.goods
+          delete s.fish
+          delete s.bait
+          delete s.selected
+        }
+        return s as unknown as FarmStore
       },
       // giống cây mới thêm sau này: bản lưu cũ chưa có thì coi như 0
       merge: (saved, current) => {
         const s = saved as Partial<FarmStore>
-        return { ...current, ...s, inventory: { ...current.inventory, ...s.inventory } }
+        // thêm ô mới (BAG_MAX tăng sau này) thì bản lưu cũ vẫn đủ độ dài
+        const slots = Array.from({ length: current.slots.length }, (_, i) => s.slots?.[i] ?? null)
+        return { ...current, ...s, slots }
       },
       partialize: (s) => ({
         coins: s.coins,
         level: s.level,
         xp: s.xp,
-        inventory: s.inventory,
         plots: s.plots,
-        selected: s.selected,
+        slots: s.slots,
+        bagSize: s.bagSize,
+        hand: s.hand,
         animals: s.animals,
         nextAnimalId: s.nextAnimalId,
-        goods: s.goods,
+        rod: s.rod,
       }),
     },
   ),

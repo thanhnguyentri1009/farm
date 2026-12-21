@@ -1,5 +1,6 @@
 import { createNoise2D } from 'simplex-noise'
 import { FENCE_PAD, FLAT_RADIUS, LAND, PLOT_COLS, PLOT_ROWS, SEED, TILE_SIZE } from './config'
+import { RIVER, backPathDistance, carveRiver, riverDistance, westPathDistance } from './river'
 
 /** Bộ sinh số ngẫu nhiên có seed để thế giới lần nào cũng giống nhau */
 export function mulberry32(seed: number) {
@@ -42,9 +43,9 @@ function naturalHeight(x: number, z: number): number {
   return h
 }
 
-/** Độ cao mặt đất tại toạ độ (x, z) */
-export function getHeight(x: number, z: number): number {
-  return naturalHeight(x, z)
+/** Độ cao mặt đất tại toạ độ (x, z), đã khoét lòng sông. `coarse`: dùng cho lưới thưa ở xa */
+export function getHeight(x: number, z: number, coarse = false): number {
+  return carveRiver(x, z, naturalHeight(x, z), coarse)
 }
 
 /** Đường đất từ cổng hàng rào đi xuống bờ biển phía nam */
@@ -60,12 +61,17 @@ export function pathCenter(z: number) {
 
 /** Tỉ lệ pha trộn [cỏ, đất, cát] của mặt đất */
 export function getGroundWeights(x: number, z: number, h: number): [number, number, number] {
-  const sand = 0 // không còn bờ biển
+  // Bờ sông: cát ướt sát mép nước
+  const sand = 1 - smoothstep(RIVER.halfWidth + 0.4, RIVER.halfWidth + 2.2, riverDistance(x, z))
 
   // Mảng đất trống lốm đốm
   let dirt = smoothstep(0.7, 0.95, dirtNoise(x * 0.05, z * 0.05)) * 0.55
   // Đất mòn dọc lối đi
   dirt = Math.max(dirt, 1 - smoothstep(0.7, 1.4, pathDistance(x, z)))
+  // Lối mòn từ cổng tây ra bến câu
+  dirt = Math.max(dirt, 1 - smoothstep(0.5, 1.1, westPathDistance(x, z)))
+  // Lối đi lát đá sau nhà ra bờ sông
+  dirt = Math.max(dirt, 1 - smoothstep(0.55, 1.0, backPathDistance(x, z)))
   void h
 
   const grass = Math.max(0, 1 - dirt) * (1 - sand)

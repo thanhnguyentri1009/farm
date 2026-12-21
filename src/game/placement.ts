@@ -1,6 +1,8 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
-import { BARN, HOUSE, LAND, MARKET, SHOP, TILE_SIZE } from './config'
+import { createJSONStorage, persist } from 'zustand/middleware'
+import { cloudStorage } from './cloudSave'
+import { BARN, FISH_SHOP, HOUSE, LAND, MARKET, SHOP, TILE_SIZE } from './config'
+import { WEST_GATES } from './river'
 import { GATE_X } from './fence'
 import { tileCenter, useFarm } from './store'
 import type { AnimalKind } from './animals'
@@ -12,7 +14,7 @@ import type { AnimalKind } from './animals'
  */
 
 /** Công trình cố định (luôn có 1 cái) */
-export type FixedId = 'shop' | 'house' | 'barn' | 'market'
+export type FixedId = 'shop' | 'house' | 'barn' | 'market' | 'fish'
 /** Mã công trình: công trình cố định, hoặc chuồng mua thêm ('pen-1', 'pen-2'…) */
 export type BuildingId = string
 export type Placement = { x: number; z: number; rotY: number }
@@ -28,6 +30,7 @@ export const BUILDINGS: Record<FixedId, BuildingDef> = {
   shop: { name: 'Shop', area: { w: 4.5, d: 2.5, x: 0.02, z: 0.28 }, floor: { w: 3.2, d: 1.9, z: -0.05 } },
   house: { name: 'House', area: { w: 7.7, d: 6.95, x: -0.14, z: -0.03 }, floor: { w: HOUSE.width, d: HOUSE.length, z: 0 } },
   market: { name: 'Livestock market', area: { w: 4.3, d: 2.45, x: 0.14, z: 0.25 }, floor: { w: 3.2, d: 1.9, z: -0.05 } },
+  fish: { name: 'Fish shop', area: { w: 4.3, d: 2.45, x: 0.1, z: 0.25 }, floor: { w: 3.2, d: 1.9, z: -0.05 } },
   barn: { name: 'Barn', area: { w: 9.15, d: 8.3, x: 0.4, z: 0.44 }, floor: { w: BARN.width + 0.4, d: BARN.length + 0.4, z: 0 } },
 }
 export const BUILDING_IDS = Object.keys(BUILDINGS) as FixedId[]
@@ -61,6 +64,7 @@ const DEFAULTS: Record<FixedId, Placement> = {
   house: { x: HOUSE.x, z: HOUSE.z, rotY: HOUSE.rotY },
   barn: { x: BARN.x, z: BARN.z, rotY: BARN.rotY },
   market: { ...MARKET },
+  fish: { ...FISH_SHOP },
 }
 
 /** Vị trí hiện tại của từng công trình, đọc trong vòng lặp vẽ */
@@ -149,6 +153,8 @@ export const usePlacement = create<PlacementStore>()(
     }),
     {
       name: 'farm-buildings-v1',
+      // bản lưu của tài khoản trên Supabase (cloudSave.ts)
+      storage: createJSONStorage(() => cloudStorage),
       partialize: (s) => ({ placements: s.placements, pens: s.pens, nextPenId: s.nextPenId }),
       // bản lưu cũ chưa có công trình mới (chợ gia súc) → giữ vị trí mặc định cho nó
       merge: (saved, cur) => {
@@ -251,6 +257,8 @@ export function canPlace(id: BuildingId, p: Placement, def = defOf(id)) {
     if (overlap(r, { cx: x, cz: z, hw: TILE_SIZE / 2, hd: TILE_SIZE / 2, rot: 0 })) return false
   }
   if (overlap(r, { cx: GATE_X, cz: LAND.z1 - 2, hw: 2.5, hd: 2.5, rot: 0 })) return false
+  // chừa lối vào các cổng phía tây (ra bến câu, ra bờ sông sau nhà)
+  for (const g of WEST_GATES) if (overlap(r, { cx: LAND.x0 + 1.2, cz: g.z, hw: 1.2, hd: g.width / 2 + 0.3, rot: 0 })) return false
   for (const other of allIds()) {
     if (other !== id && overlap(r, areaRect(other, live[other]))) return false
   }

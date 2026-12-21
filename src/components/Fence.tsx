@@ -6,6 +6,8 @@ import { GATE_X } from '../game/fence'
 import { addColliders, type Collider } from '../game/colliders'
 import { canvasTexture } from '../game/meshUtils'
 import { getHeight, mulberry32 } from '../game/terrain'
+import { WEST_GATES } from '../game/river'
+import { StaticMerge } from './StaticMerge'
 
 /*
  * Cartoon picket fence around our land: chunky cream pickets with soft pointed tops, posts with little
@@ -93,9 +95,22 @@ function runs(): Run[] {
     { ax: g1, az: z1, bx: x1, bz: z1 },
     { ax: x1, az: z1, bx: x1, bz: z0 },
     { ax: x1, az: z0, bx: x0, bz: z0 },
-    { ax: x0, az: z0, bx: x0, bz: z1 },
+    // cạnh tây: chừa các cổng nhỏ (ra bến câu, ra bờ sông sau nhà)
+    ...westRuns(x0, z0, z1),
     { ax: x0, az: z1, bx: g0, bz: z1 },
   ]
+}
+
+/** Cạnh tây từ z0 tới z1, ngắt ở chỗ các cổng */
+function westRuns(x: number, z0: number, z1: number): Run[] {
+  const out: Run[] = []
+  let from = z0
+  for (const g of [...WEST_GATES].sort((a, b) => a.z - b.z)) {
+    out.push({ ax: x, az: from, bx: x, bz: g.z - g.width / 2 })
+    from = g.z + g.width / 2
+  }
+  out.push({ ax: x, az: from, bx: x, bz: z1 })
+  return out
 }
 
 const PICKET_GEO = picketGeometry()
@@ -215,6 +230,7 @@ export function Fence() {
         ...layout.colliders,
         { kind: 'circle', x: GATE_X - gate.half - 0.1, z: gate.z, r: 0.25 },
         { kind: 'circle', x: GATE_X + gate.half + 0.1, z: gate.z, r: 0.25 },
+        ...WEST_GATES.flatMap((g): Collider[] => [-1, 1].map((s) => ({ kind: 'circle', x: LAND.x0, z: g.z + s * (g.width / 2 + 0.1), r: 0.2 }))),
       ]),
     [layout, gate],
   )
@@ -226,6 +242,8 @@ export function Fence() {
       <instancedMesh ref={postRef} args={[POST_GEO, M.paint, layout.posts.length]} castShadow receiveShadow />
       <instancedMesh ref={railRef} args={[RAIL_GEO, M.paint, layout.rails.length]} castShadow receiveShadow />
 
+      {/* gates are static: merge their meshes to save draw calls */}
+      <StaticMerge>
       {/* gate: wooden arch with a sign, two leaves swung open inward */}
       <group position={[GATE_X, gate.y, gate.z]}>
         {[-1, 1].map((s) => (
@@ -262,6 +280,37 @@ export function Fence() {
           <GateLeaf width={leaf} />
         </group>
       </group>
+
+      {/* west gates (fishing pier, river path behind the house): two posts, leaves swung open inward */}
+      {WEST_GATES.map((g) => (
+        <WestGate key={g.z} z={g.z} width={g.width} />
+      ))}
+      </StaticMerge>
     </>
+  )
+}
+
+/** Small gate in the west fence: two capped posts, leaves swung open into the garden */
+function WestGate({ z, width }: { z: number; width: number }) {
+  const leaf = width / 2 - 0.05
+  return (
+    <group position={[LAND.x0, getHeight(LAND.x0, z), z]} rotation-y={Math.PI / 2}>
+      {[-1, 1].map((s) => (
+        <group key={s} position-x={s * (width / 2 + 0.1)}>
+          <mesh material={M.wood} position-y={0.75} castShadow receiveShadow>
+            <boxGeometry args={[0.2, 1.5, 0.2]} />
+          </mesh>
+          <mesh material={M.wood} position-y={1.58} rotation-y={Math.PI / 4} castShadow>
+            <coneGeometry args={[0.18, 0.2, 4]} />
+          </mesh>
+        </group>
+      ))}
+      <group position-x={-width / 2} rotation-y={-1.9}>
+        <GateLeaf width={leaf} />
+      </group>
+      <group position-x={width / 2} rotation-y={Math.PI + 1.9}>
+        <GateLeaf width={leaf} />
+      </group>
+    </group>
   )
 }

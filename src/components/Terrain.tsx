@@ -10,7 +10,7 @@ const TILE_METERS = 4 // mỗi ô texture phủ 4m
  * Lưới mặt đất cạnh `size` mét. UV được giãn theo kích thước thật để texture có cùng mật độ ở mọi lưới.
  * `hideInside` > 0: đỉnh nằm trong hình vuông bán cạnh đó bị hạ thấp, giấu dưới lưới chi tiết.
  */
-function buildGround(size: number, segments: number, hideInside: number) {
+function buildGround(size: number, segments: number, hideInside: number, coarse = false) {
   const geo = new THREE.PlaneGeometry(size, size, segments, segments)
   geo.rotateX(-Math.PI / 2)
   const pos = geo.attributes.position
@@ -20,7 +20,7 @@ function buildGround(size: number, segments: number, hideInside: number) {
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i)
     const z = pos.getZ(i)
-    const h = getHeight(x, z)
+    const h = getHeight(x, z, coarse)
     const hidden = hideInside > 0 && Math.max(Math.abs(x), Math.abs(z)) < hideInside
     pos.setY(i, hidden ? h - 3 : h)
     uv.setXY(i, uv.getX(i) * k, uv.getY(i) * k)
@@ -39,7 +39,7 @@ export function Terrain() {
 
   // lưới chi tiết cho vùng chơi + lưới thưa cho đồi núi xa tới chân trời
   const geometry = useMemo(() => buildGround(WORLD_SIZE, WORLD_SEGMENTS, 0), [])
-  const farGeometry = useMemo(() => buildGround(FAR_SIZE, FAR_SEGMENTS, WORLD_SIZE / 2 - 4), [])
+  const farGeometry = useMemo(() => buildGround(FAR_SIZE, FAR_SEGMENTS, WORLD_SIZE / 2 - 4, true), [])
 
   const material = useMemo(() => {
     const mat = new THREE.MeshStandardMaterial({

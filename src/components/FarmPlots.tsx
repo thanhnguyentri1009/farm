@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { SEED, TILE_SIZE } from '../game/config'
 import { cropStatus } from '../game/crops'
-import { tileCenter, useFarm } from '../game/store'
+import { heldPlantable, tileCenter, useFarm } from '../game/store'
 import { getHeight, mulberry32 } from '../game/terrain'
 import { SOIL_HEIGHT, SOIL_VARIANTS, clodGeometry, soilGeometry, soilShape } from '../game/soil'
 import { usePbr } from '../game/usePbr'
@@ -35,7 +35,7 @@ export function FarmPlots() {
   const plots = useFarm((s) => s.plots)
   const aim = useFarm((s) => s.aimTile)
   const carry = useFarm((s) => s.carryPlot)
-  const selected = useFarm((s) => s.selected)
+  const selected = useFarm(heldPlantable)
   const now = useNow(1000)
   const clodRef = useRef<THREE.InstancedMesh>(null)
 

@@ -48,6 +48,8 @@ export const SHOW_TREES = false
 export const SHOP = { x: -8.6, z: 2.5, rotY: Math.PI / 2 }
 // Chợ gia súc gia cầm: phía đông nhà kho, quay mặt về phía nam (+z, đón nắng)
 export const MARKET = { x: 10, z: -7, rotY: 0 }
+// Quầy bán cá: sát hàng rào phía tây, cạnh cổng ra bến câu, quay mặt vào vườn (+x)
+export const FISH_SHOP = { x: -21, z: -2.6, rotY: Math.PI / 2 }
 export const SHOP_REACH = 1.2 // đứng cách quầy (tính từ mép) bao nhiêu mét thì vào được cửa hàng
 
 // Nhà kho (barn): phía bắc ruộng, mặt trước (cửa lùa) quay về phía ruộng (+z)

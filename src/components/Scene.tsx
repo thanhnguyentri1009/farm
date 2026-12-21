@@ -15,6 +15,9 @@ import { Placed } from './Placed'
 import { Market, MARKET_COLLIDERS } from './Market'
 import { Animals } from './Animals'
 import { Pens } from './Pens'
+import { River } from './River'
+import { RiverPath } from './RiverPath'
+import { FishShop, FISH_SHOP_COLLIDERS } from './FishShop'
 
 const PERF = new URLSearchParams(location.search).has('perf')
 
@@ -45,6 +48,12 @@ export function Scene() {
       <Placed id="market" colliders={MARKET_COLLIDERS}>
         <Market />
       </Placed>
+      <Placed id="fish" colliders={FISH_SHOP_COLLIDERS}>
+        <FishShop />
+      </Placed>
+      {/* Sông sau nhà: câu cá ở cầu câu hoặc trên bờ */}
+      <River />
+      <RiverPath />
       {/* Chuồng nuôi (mua ở chợ) và gà, cừu, bò trong chuồng */}
       <Pens />
       <Animals />

@@ -5,10 +5,11 @@ import { useGLTF } from '@react-three/drei'
 import { PLAYER } from '../game/config'
 import { extractGaits, sampleGait, type GaitPose } from '../game/gait'
 import { hairCapGeometry, hairLockGeometries, hairMaterials as HAIR } from './farmerHair'
+import type { FishPhase } from '../game/fishing'
 import { EYE, browGeometry, eyeballGeometry, faceMaterials as F, headGeometry, onFace } from './farmerHead'
 
 /** Trạng thái chuyển động mà Player cập nhật mỗi khung hình */
-export type ChibiMotion = { speed: number; busy: number }
+export type ChibiMotion = { speed: number; busy: number; fishing?: FishPhase }
 /** Thời gian một nhát cuốc (giây) */
 export const WORK_TIME = 0.8
 
@@ -106,6 +107,8 @@ const M = {
   button: mat('#e2b443', { metalness: 0.6, roughness: 0.35 }),
   wood: mat('#9a6a3c'),
   metal: mat('#9aa3a8', { metalness: 0.7, roughness: 0.35 }),
+  cork: mat('#c9a06a', { roughness: 0.9 }),
+  rod: mat('#3d5a8a', { roughness: 0.4 }),
   black: mat('#1b1b1b', { roughness: 0.3 }),
 }
 
@@ -178,6 +181,7 @@ type PartName =
   | 'elbowL'
   | 'elbowR'
   | 'hoe'
+  | 'rod'
   | 'eyeL'
   | 'eyeR'
   | 'lidL'
@@ -212,10 +216,10 @@ function mixGait(a: GaitPose, b: GaitPose, k: number) {
 }
 
 /** Nhân vật chibi nông dân dựng bằng khối 3D, có hoạt ảnh đứng / đi / chạy / cuốc đất. Quay mặt về +z, gốc ở chân. */
-export function ChibiFarmer({ motion }: { motion: RefObject<ChibiMotion> }) {
+export function ChibiFarmer({ motion, rodTip }: { motion: RefObject<ChibiMotion>; rodTip?: RefObject<THREE.Group | null> }) {
   const root = useRef<THREE.Group>(null)
   const parts = useRef<Partial<Record<PartName, THREE.Object3D>>>({})
-  const anim = useRef({ time: 0, phase: 0, pose: { ...REST }, lookX: 0, lookY: 0 })
+  const anim = useRef({ time: 0, phase: 0, pose: { ...REST }, lookX: 0, lookY: 0, fishPhase: 'idle' as FishPhase, fishT: 0 })
   const gaitSrc = useGLTF(GAIT_URL)
   const gaits = useMemo(() => extractGaits(gaitSrc.scene, gaitSrc.animations), [gaitSrc])
   // độ nghiêng thân trung bình lúc đi: coi là thẳng lưng, chỉ giữ phần dao động + nghiêng thêm khi chạy
@@ -242,8 +246,36 @@ export function ChibiFarmer({ motion }: { motion: RefObject<ChibiMotion> }) {
     const moving = clamp01((m.speed - 0.15) / 0.6)
     const runK = clamp01((m.speed - PLAYER.walkSpeed) / (PLAYER.runSpeed - PLAYER.walkSpeed))
     let follow = 16 // tốc độ bám theo tư thế đích
+    const fish = m.fishing ?? 'idle'
+    if (fish !== a.fishPhase) {
+      a.fishPhase = fish
+      a.fishT = 0
+    }
+    a.fishT += dt
 
-    if (m.busy > 0) {
+    if (fish !== 'idle' && m.busy === 0) {
+      // Câu cá: tay phải cầm cần chĩa ra trước, tay trái đặt ở ống cuộn dây
+      let arm = -1.0
+      if (fish === 'casting') {
+        // vung cần ra sau đầu rồi quăng tới
+        const u = a.fishT / 0.65
+        arm = mix(mix(-1.0, -2.6, smooth(0, 0.3, u)), -0.9, smooth(0.35, 0.65, u))
+        follow = 30
+      } else if (fish === 'waiting') arm = -1.0 + Math.sin(t * 1.5) * 0.03
+      else if (fish === 'bite') arm = -1.05 + Math.sin(t * 38) * 0.07
+      else if (fish === 'reel') {
+        arm = -1.3 + Math.sin(t * 7) * 0.08
+        tgt.lean = -0.12
+      }
+      tgt.armR = arm
+      tgt.elbowR = -0.5
+      tgt.spreadR = 0.05
+      tgt.armL = fish === 'reel' ? -0.95 + Math.sin(t * 14) * 0.18 : -0.85
+      tgt.elbowL = -0.9
+      tgt.spreadL = 0.35
+      tgt.headX = 0.12
+      tgt.hipY = Math.sin(t * 2.2) * 0.004
+    } else if (m.busy > 0) {
       // Cuốc đất: giơ cuốc qua đầu → bổ xuống → giữ → về tư thế đứng
       const u = 1 - m.busy / WORK_TIME
       const raise = smooth(0, 0.4, u)
@@ -303,6 +335,7 @@ export function ChibiFarmer({ motion }: { motion: RefObject<ChibiMotion> }) {
     p.elbowL?.rotation.set(pose.elbowL, 0, 0)
     p.elbowR?.rotation.set(pose.elbowR, 0, 0)
     if (p.hoe) p.hoe.visible = m.busy > 0
+    if (p.rod) p.rod.visible = fish !== 'idle' && m.busy === 0
 
     // Chớp mắt: mí trên sập xuống rồi mở lại
     // (lệch pha 1.3s để không đang nhắm mắt ngay khung hình đầu; nhịp chớp hơi thất thường)
@@ -419,6 +452,21 @@ export function ChibiFarmer({ motion }: { motion: RefObject<ChibiMotion> }) {
                 <mesh position={[-0.04 * side, -0.13, 0.04]} material={M.glove}>
                   <sphereGeometry args={[0.026, 10, 8]} />
                 </mesh>
+                {side < 0 && (
+                  // Cần câu, chỉ hiện khi đang câu cá; đầu cần (rodTip) để buộc dây câu
+                  <group ref={part('rod')} position-y={-0.15} rotation-x={-0.77} visible={false}>
+                    <mesh position-y={-0.02} material={M.cork}>
+                      <cylinderGeometry args={[0.022, 0.022, 0.22, 8]} />
+                    </mesh>
+                    <mesh position={[0.035, -0.06, 0]} rotation-z={Math.PI / 2} material={M.metal}>
+                      <cylinderGeometry args={[0.035, 0.035, 0.03, 12]} />
+                    </mesh>
+                    <mesh position-y={-0.75} material={M.rod}>
+                      <cylinderGeometry args={[0.009, 0.02, 1.3, 6]} />
+                    </mesh>
+                    <group ref={rodTip} position-y={-1.4} />
+                  </group>
+                )}
                 {side < 0 && (
                   // Cái cuốc, chỉ hiện khi đang cuốc đất
                   <group ref={part('hoe')} position-y={-0.15} rotation-x={-0.34} visible={false}>

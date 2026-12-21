@@ -14,11 +14,14 @@ import {
 import { attachDesktopInput, input } from '../game/input'
 import { getHeight } from '../game/terrain'
 import { resolveCollisions } from '../game/colliders'
-import { gridIndex, tileCenter, useFarm, type ShopKind } from '../game/store'
+import { gridIndex, heldPlantable, tileCenter, useFarm, type ShopKind } from '../game/store'
 import { ANIMALS, type Animal } from '../game/animals'
 import { motions } from '../game/animalMotion'
 import { allIds, areaRect, canPlace, defOf, distToRect, dropOrWarn, live, usePlacement, type BuildingId } from '../game/placement'
-import { ChibiFarmer, WORK_TIME } from './ChibiFarmer'
+import { ChibiFarmer, WORK_TIME, type ChibiMotion } from './ChibiFarmer'
+import { PIER, RIVER, inWater, onPier, riverCenterX } from '../game/river'
+import { useFishing } from '../game/fishing'
+import { FishingLine } from './Fishing'
 
 const PLAYER_RADIUS = 0.3 // bề ngang nhân vật khi va chạm
 const CAMERA_TARGET_HEIGHT = 1.1 // camera nhìn vào khoảng vai nhân vật
@@ -71,6 +74,34 @@ function animalInFront(x: number, z: number, facing: number, animals: Animal[]):
   return best
 }
 
+/** Mặt đất dưới chân: trên cầu câu thì là mặt ván */
+function groundAt(x: number, z: number) {
+  const h = getHeight(x, z)
+  return onPier(x, z) ? Math.max(h, PIER.deckY) : h
+}
+
+/** Không lội xuống sông: trên cầu câu thì không bước ra khỏi mép ván, trên bờ thì dừng ở mép nước */
+function keepOutOfRiver(p: THREE.Vector3, oldX: number, oldZ: number) {
+  if (onPier(p.x, p.z) || !inWater(p.x, p.z, 0.15)) return
+  if (onPier(oldX, oldZ)) {
+    p.z = Math.max(PIER.z - PIER.halfW + 0.05, Math.min(PIER.z + PIER.halfW - 0.05, p.z))
+    p.x = Math.max(PIER.x0 + 0.05, p.x)
+    if (onPier(p.x, p.z)) return
+  }
+  const c = riverCenterX(p.z)
+  p.x = c + Math.sign(p.x - c || 1) * (RIVER.halfWidth + 0.15)
+}
+
+/** Chỗ thả phao trước mặt (mặt nước cách 2–4.5 m), hoặc null nếu không đứng trước sông */
+function castSpot(x: number, z: number, facing: number) {
+  for (const d of [3.2, 2.4, 4.2]) {
+    const tx = x + Math.sin(facing) * d
+    const tz = z + Math.cos(facing) * d
+    if (inWater(tx, tz, -0.6)) return { x: tx, z: tz }
+  }
+  return null
+}
+
 /** Chế độ xây dựng, mỗi khung hình */
 function updateBuild(p: THREE.Vector3, build: ReturnType<typeof usePlacement.getState>) {
   if (build.carrying) {
@@ -104,13 +135,15 @@ export function Player() {
   const gl = useThree((st) => st.gl)
   const body = useRef<THREE.Group>(null)
   const sun = useRef<THREE.DirectionalLight>(null)
-  const state = useRef({
+  const rodTip = useRef<THREE.Group>(null)
+  const state = useRef<ChibiMotion & { pos: THREE.Vector3; facing: number; camPos: THREE.Vector3 }>({
     pos: new THREE.Vector3(START.x, getHeight(START.x, START.z), START.z),
     // hướng mặt nhân vật: mặc định quay lưng về camera (?face=độ để đặt khác khi kiểm tra)
     facing: params.has('face') ? (Number(params.get('face')) * Math.PI) / 180 || 0 : input.yaw + Math.PI,
     speed: 0,
     busy: 0, // đang làm động tác cuốc (giây còn lại)
     camPos: new THREE.Vector3(),
+    fishing: 'idle',
   })
 
   useEffect(() => {
@@ -127,6 +160,11 @@ export function Player() {
     const farm = useFarm.getState()
     // Đang mở cửa hàng thì đứng yên
     const len = farm.shopOpen ? 0 : Math.min(1, Math.hypot(input.moveX, input.moveZ))
+    // Câu cá: đi chỗ khác là thu cần
+    const fishing = useFishing.getState()
+    fishing.tick(performance.now())
+    if (len > 0.3 && fishing.phase !== 'idle') fishing.cancel()
+    s.fishing = useFishing.getState().phase
     s.busy = Math.max(0, s.busy - dt)
     const target = len > 0.05 && s.busy === 0 ? (input.run ? PLAYER.runSpeed : PLAYER.walkSpeed) * len : 0
     s.speed += (target - s.speed) * Math.min(1, dt * 8)
@@ -143,6 +181,8 @@ export function Player() {
       s.facing += diff * Math.min(1, dt * 10)
     }
     if (s.speed > 0.01) {
+      const oldX = p.x
+      const oldZ = p.z
       p.x += Math.sin(s.facing) * s.speed * dt
       p.z += Math.cos(s.facing) * s.speed * dt
       const r = Math.hypot(p.x, p.z)
@@ -154,8 +194,9 @@ export function Player() {
       const out = resolveCollisions(p.x, p.z, PLAYER_RADIUS)
       p.x = out.x
       p.z = out.z
+      keepOutOfRiver(p, oldX, oldZ)
     }
-    p.y += (getHeight(p.x, p.z) - p.y) * Math.min(1, dt * 15)
+    p.y += (groundAt(p.x, p.z) - p.y) * Math.min(1, dt * 15)
 
     if (body.current) {
       body.current.position.copy(p)
@@ -170,7 +211,7 @@ export function Player() {
       look.y - Math.sin(input.pitch) * d,
       look.z + Math.cos(input.yaw) * Math.cos(input.pitch) * d,
     )
-    want.y = Math.max(want.y, getHeight(want.x, want.z) + 0.4)
+    want.y = Math.max(want.y, Math.max(groundAt(want.x, want.z), RIVER.waterY) + 0.4)
     if (s.camPos.lengthSq() === 0) s.camPos.copy(want)
     s.camPos.lerp(want, Math.min(1, dt * 12))
     camera.position.copy(s.camPos)
@@ -183,14 +224,17 @@ export function Player() {
     const pet = build.carrying || movingSoil ? null : animalInFront(p.x, p.z, s.facing, farm.animals)
     if (farm.aimAnimal !== pet) farm.setAimAnimal(pet)
     // Ô ruộng trước mặt nhân vật
-    const aim = build.carrying || pet !== null ? null : tileInFront(p.x, p.z, s.facing, farm.selected !== null || movingSoil, farm.plots)
+    const aim = build.carrying || pet !== null ? null : tileInFront(p.x, p.z, s.facing, heldPlantable(farm) !== null || movingSoil, farm.plots)
     if (farm.aimTile !== aim) farm.setAim(aim)
     // Đứng sát quầy (phía nào cũng được) thì vào được cửa hàng đó
     let near: ShopKind | null = null
     if (!build.carrying) {
-      for (const k of ['shop', 'market'] as const) if (distToRect(p.x, p.z, areaRect(k, live[k])) < SHOP_REACH) near = k
+      for (const k of ['shop', 'market', 'fish'] as const) if (distToRect(p.x, p.z, areaRect(k, live[k])) < SHOP_REACH) near = k
     }
     if (farm.nearShop !== near) farm.setNearShop(near)
+    // Đứng trước sông, tay không làm gì khác: có thể quăng cần
+    const spot = build.carrying || movingSoil || pet !== null || aim !== null || near ? null : castSpot(p.x, p.z, s.facing)
+    if (fishing.canCast !== !!spot) useFishing.setState({ canCast: !!spot })
 
     // luôn biết công trình đang đứng gần, để bấm G là nhấc lên ngay
     updateBuild(p, build)
@@ -201,8 +245,12 @@ export function Player() {
       if (build.carrying) dropOrWarn()
       // đang dời ô đất: bấm chuột = đặt xuống
       else if (movingSoil) farm.dropPlot(aim)
+      // Đang câu: bấm để giật cần / kéo cá
+      else if (useFishing.getState().phase !== 'idle') useFishing.getState().action()
       // Thu sản phẩm của con vật trước mặt
       else if (!farm.shopOpen && pet !== null) farm.collect(pet)
+      // Quăng cần xuống sông trước mặt
+      else if (!farm.shopOpen && spot) useFishing.getState().cast(p.x, p.z, spot.x, spot.z)
       // Đặt đất / gieo hạt / thu hoạch ô trước mặt (kèm động tác cuốc)
       else if (!farm.shopOpen && aim !== null && s.busy === 0 && farm.useTile(aim)) s.busy = WORK_TIME
     }
@@ -220,8 +268,9 @@ export function Player() {
   return (
     <>
       <group ref={body} visible={!params.has("hideplayer")}>
-        <ChibiFarmer motion={state} />
+        <ChibiFarmer motion={state} rodTip={rodTip} />
       </group>
+      <FishingLine rodTip={rodTip} />
       <directionalLight
         ref={sun}
         color={SUN_COLOR}

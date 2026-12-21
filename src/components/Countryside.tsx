@@ -5,6 +5,7 @@ import { LAND } from '../game/config'
 import { CELLS, EXTENT, FIELDS, ROAD_HALF, ROAD_Z, southRoadX, type Field } from '../game/countryside'
 import { canvasTexture } from '../game/meshUtils'
 import { getHeight, mulberry32 } from '../game/terrain'
+import { RIVER, inWater } from '../game/river'
 import { usePbr } from '../game/usePbr'
 import { StaticMerge } from './StaticMerge'
 
@@ -187,7 +188,7 @@ function placeTrees() {
       while (t < len) {
         const x = ax + ((bx - ax) * t) / len + r(-0.6, 0.6)
         const z = az + ((bz - az) * t) / len + r(-0.6, 0.6)
-        if (Math.abs(z - ROAD_Z) > ROAD_HALF + 1.5 && Math.abs(x - southRoadX(z)) > 3) tree(x, z, r(1.4, 2.8), rand() < 0.15, out)
+        if (Math.abs(z - ROAD_Z) > ROAD_HALF + 1.5 && Math.abs(x - southRoadX(z)) > 3 && !inWater(x, z, RIVER.bank)) tree(x, z, r(1.4, 2.8), rand() < 0.15, out)
         t += r(3.5, 9)
       }
     }
@@ -201,7 +202,7 @@ function placeTrees() {
     for (let i = 0; i < 28; i++) {
       const x = cx + r(-18, 18)
       const z = cz + r(-14, 14)
-      if (Math.abs(z - ROAD_Z) < 6) continue
+      if (Math.abs(z - ROAD_Z) < 6 || inWater(x, z, RIVER.bank)) continue
       tree(x, z, r(2, 3.4), rand() < 0.5, out)
     }
   }
@@ -292,7 +293,7 @@ function powerLine() {
   const zPole = ROAD_Z + ROAD_HALF + 1.4
   const tops: THREE.Vector3[] = []
   for (let x = -EXTENT; x <= EXTENT; x += 42) {
-    if (Math.abs(x - southRoadX(zPole)) < 4) continue
+    if (Math.abs(x - southRoadX(zPole)) < 4 || inWater(x, zPole, RIVER.bank)) continue
     const y = getHeight(x, zPole)
     poles.push({ m: new THREE.Matrix4().makeTranslation(x, y, zPole), c: new THREE.Color() })
     tops.push(new THREE.Vector3(x, y + 7.6, zPole))

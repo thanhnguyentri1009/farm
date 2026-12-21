@@ -6,6 +6,7 @@ import { FENCE_HALF_D, FENCE_HALF_W, getGroundWeights, getHeight, mulberry32, sm
 import { FIELD_RECT, plotMask } from '../game/plotMask'
 import { BUILDING_IDS, BUILDINGS, live } from '../game/placement'
 import { inCropField } from '../game/countryside'
+import { inWater, onPier } from '../game/river'
 
 const SEGMENTS = 3
 const BLADES_PER_CLUMP = 6
@@ -176,6 +177,7 @@ export function Grass() {
       const x = Math.cos(a) * r
       const z = Math.sin(a) * r
       if (inCropField(x, z)) continue // ruộng nhà hàng xóm
+      if (inWater(x, z, 0.6) || onPier(x, z)) continue // dưới sông, trên bến câu
       const h = getHeight(x, z)
       const [g] = getGroundWeights(x, z, h)
       if (rand() > g) continue

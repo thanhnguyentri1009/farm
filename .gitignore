@@ -25,3 +25,6 @@ dist-ssr
 
 # Model gốc (rất nặng), chỉ dùng để tối ưu ra public/assets
 assets-src/
+
+# Cấu hình Supabase (key thật)
+.env
