@@ -14,9 +14,9 @@ export function mulberry32(seed: number) {
   }
 }
 
-const noise = createNoise2D(mulberry32(SEED))
+const noise      = createNoise2D(mulberry32(SEED))
 const shoreNoise = createNoise2D(mulberry32(SEED + 1))
-const dirtNoise = createNoise2D(mulberry32(SEED + 2))
+const dirtNoise  = createNoise2D(mulberry32(SEED + 2))
 
 export const smoothstep = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
@@ -40,6 +40,7 @@ function naturalHeight(x: number, z: number): number {
   // Mặt đất ngoài ruộng vẫn hơi gợn cho tự nhiên
   const inFence = Math.abs(x) < FENCE_HALF_W + 0.5 && Math.abs(z) < FENCE_HALF_D + 0.5
   if (!inFence) h += noise(x * 0.35, z * 0.35) * 0.025
+
   return h
 }
 

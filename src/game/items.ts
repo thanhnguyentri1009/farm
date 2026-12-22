@@ -1,6 +1,6 @@
 import { CROPS, CROP_IDS, plantName, type CropId } from './crops'
 import { GOODS, GOOD_IDS, type GoodId } from './animals'
-import { BAIT, FISH, FISH_IDS, type FishId } from './fish'
+import { BAIT, FISH, FISH_IDS, RODS, ROD_IDS, type FishId, type RodId } from './fish'
 
 /*
  * Túi đồ dạng ô: 6 ô trên tay (thanh đồ) + túi 24 ô, mở khoá thêm từng hàng 6 ô.
@@ -8,8 +8,8 @@ import { BAIT, FISH, FISH_IDS, type FishId } from './fish'
  * Chỉ là dữ liệu và hàm thuần trên mảng ô (không import store để tránh vòng lặp).
  */
 
-export type ItemKey = 'soil' | 'bait' | CropId | GoodId | FishId
-export type ItemKind = 'soil' | 'seed' | 'good' | 'fish' | 'bait'
+export type ItemKey = 'soil' | 'bait' | CropId | GoodId | FishId | RodId
+export type ItemKind = 'soil' | 'seed' | 'good' | 'fish' | 'bait' | 'rod'
 export type Slot = { item: ItemKey; n: number }
 export type Slots = (Slot | null)[]
 
@@ -26,6 +26,7 @@ export const unlockPrice = (bagSize: number) => ROW_PRICES[(bagSize - BAG_START)
 export function itemKind(key: ItemKey): ItemKind {
   if (key === 'soil') return 'soil'
   if (key === 'bait') return 'bait'
+  if (key in RODS) return 'rod'
   if (key in CROPS) return 'seed'
   if (key in GOODS) return 'good'
   return 'fish'
@@ -46,14 +47,18 @@ export function itemInfo(key: ItemKey): { name: string; icon: string } {
       return GOODS[key as GoodId]
     case 'fish':
       return FISH[key as FishId]
+    case 'rod':
+      return { name: RODS[key as RodId].name, icon: RODS[key as RodId].icon }
   }
 }
 
 /** Món cầm trên tay dùng được trên ô ruộng (đất / hạt giống) */
 export const isPlantable = (key: ItemKey | null | undefined): key is 'soil' | CropId => !!key && (key === 'soil' || key in CROPS)
+/** Cần câu (ưu tiên đặt vào ô tay thay vì túi) */
+export const isRodItem = (key: ItemKey | null | undefined): key is RodId => !!key && key in RODS
 
 /** Tất cả mã đồ, theo thứ tự hay dùng */
-export const ITEM_KEYS: ItemKey[] = ['soil', ...CROP_IDS, 'bait', ...GOOD_IDS, ...FISH_IDS]
+export const ITEM_KEYS: ItemKey[] = ['soil', ...CROP_IDS, 'bait', ...GOOD_IDS, ...FISH_IDS, ...ROD_IDS]
 
 export const emptySlots = (): Slots => Array.from({ length: SLOT_COUNT }, () => null)
 
@@ -78,7 +83,7 @@ export function addItem(slots: Slots, key: ItemKey, n: number, bagSize: number):
   const bag = Array.from({ length: open - HOTBAR }, (_, i) => HOTBAR + i)
   // đồ bán (trứng, cá…) vào túi trước; đất / hạt giống chưa có trên tay thì chiếm đúng một ô tay, phần dư vào túi
   const onHand = hand.some((i) => out[i]?.item === key)
-  const firstFree = isPlantable(key) && !onHand ? hand.find((i) => !out[i]) : undefined
+  const firstFree = (isPlantable(key) || isRodItem(key)) && !onHand ? hand.find((i) => !out[i]) : undefined
   const order = firstFree !== undefined ? [firstFree, ...bag, ...hand.filter((i) => i !== firstFree)] : [...bag, ...hand]
   for (const i of order) {
     const s = out[i]

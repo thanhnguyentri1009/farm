@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { LAND } from '../game/config'
 import { GATE_X } from '../game/fence'
 import { addColliders, type Collider } from '../game/colliders'
@@ -8,6 +7,7 @@ import { canvasTexture } from '../game/meshUtils'
 import { getHeight, mulberry32 } from '../game/terrain'
 import { WEST_GATES } from '../game/river'
 import { StaticMerge } from './StaticMerge'
+import { PICKET_GEO, POST_GEO, RAIL_GEO, PAINT_MAT } from './fenceShared'
 
 /*
  * Cartoon picket fence around our land: chunky cream pickets with soft pointed tops, posts with little
@@ -15,49 +15,9 @@ import { StaticMerge } from './StaticMerge'
  * gate where the dirt road leaves the farm; the two gate leaves stand swung open.
  */
 
-const PICKET_W = 0.13
-const PICKET_H = 0.95
 const PICKET_STEP = 0.2
 const POST_STEP = 2.2
 const RAIL_Y = [0.3, 0.68]
-
-function picketGeometry() {
-  const w = PICKET_W / 2
-  const s = new THREE.Shape()
-  s.moveTo(-w, 0)
-  s.lineTo(-w, PICKET_H - 0.14)
-  s.quadraticCurveTo(-w, PICKET_H - 0.03, 0, PICKET_H)
-  s.quadraticCurveTo(w, PICKET_H - 0.03, w, PICKET_H - 0.14)
-  s.lineTo(w, 0)
-  s.closePath()
-  const g = new THREE.ExtrudeGeometry(s, { depth: 0.035, bevelEnabled: true, bevelThickness: 0.014, bevelSize: 0.014, bevelSegments: 3, curveSegments: 8 })
-  g.translate(0, 0, -0.0175)
-  g.deleteAttribute('uv')
-  return g
-}
-
-function postGeometry() {
-  const body = new THREE.BoxGeometry(0.17, 1.15, 0.17, 1, 1, 1)
-  body.translate(0, 1.15 / 2, 0)
-  const cap = new THREE.ConeGeometry(0.15, 0.17, 4, 1)
-  cap.rotateY(Math.PI / 4)
-  cap.translate(0, 1.15 + 0.085, 0)
-  const band = new THREE.BoxGeometry(0.2, 0.05, 0.2)
-  band.translate(0, 1.12, 0)
-  const parts = [body, cap, band].map((g) => {
-    g.deleteAttribute('uv')
-    return g.index ? g.toNonIndexed() : g
-  })
-  const out = mergeGeometries(parts)!
-  out.computeVertexNormals()
-  return out
-}
-
-const RAIL_GEO = (() => {
-  const g = new THREE.BoxGeometry(1, 0.075, 0.05)
-  g.deleteAttribute('uv')
-  return g
-})()
 
 // Hand-painted sign for the gate arch
 const signTex = canvasTexture(512, 160, (g) => {
@@ -75,11 +35,11 @@ const signTex = canvasTexture(512, 160, (g) => {
   g.font = 'bold 78px "Trebuchet MS", "Comic Sans MS", sans-serif'
   g.textAlign = 'center'
   g.textBaseline = 'middle'
-  g.fillText('SUNNY FARM', 256, 84)
+  g.fillText('HARVEST HAVEN', 256, 84)
 })
 
 const M = {
-  paint: new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.5 }),
+  paint: PAINT_MAT,
   wood: new THREE.MeshStandardMaterial({ color: '#b8743c', roughness: 0.6 }),
   sign: new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.6 }),
 }
@@ -112,9 +72,6 @@ function westRuns(x: number, z0: number, z1: number): Run[] {
   out.push({ ax: x, az: from, bx: x, bz: z1 })
   return out
 }
-
-const PICKET_GEO = picketGeometry()
-const POST_GEO = postGeometry()
 
 /** Gate leaf: a short run of pickets on two rails with a diagonal brace, hinged at x = 0, extending along +x */
 function GateLeaf({ width }: { width: number }) {

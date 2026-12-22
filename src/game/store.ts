@@ -51,7 +51,6 @@ type FarmStore = {
   aimAnimal: number | null // con vật ngay trước mặt nhân vật
   carryPlot: number | null // ô đất đang nhấc lên để dời đi (chỗ cũ)
   toast: { text: string; id: number } | null
-  rod: RodId | null // cần câu tốt nhất đã mua
 
   buy: (item: ItemId, qty: number) => void
   /** Chọn ô trên tay (null = tay không) */
@@ -109,6 +108,11 @@ export const tileCenter = (i: number): [number, number] => [
 
 /** Món đang cầm trên tay (null = tay không / ô trống) */
 export const heldItem = (s: Pick<FarmStore, 'slots' | 'hand'>): ItemKey | null => (s.hand !== null ? (s.slots[s.hand]?.item ?? null) : null)
+/** Cần câu đang cầm trên tay, hoặc null */
+export const heldRod = (s: Pick<FarmStore, 'slots' | 'hand'>): RodId | null => {
+  const item = heldItem(s)
+  return item && item in RODS ? (item as RodId) : null
+}
 /** Món trên tay dùng được trên ruộng (đất / hạt giống), hoặc null */
 export const heldPlantable = (s: Pick<FarmStore, 'slots' | 'hand'>): ItemId | null => {
   const item = heldItem(s)
@@ -154,7 +158,6 @@ export const useFarm = create<FarmStore>()(
       aimAnimal: null,
       carryPlot: null,
       toast: null,
-      rod: null,
 
       notify: (text) => set({ toast: { text, id: ++toastId } }),
 
@@ -319,11 +322,16 @@ export const useFarm = create<FarmStore>()(
       buyRod: (rod) => {
         const s = get()
         const info = RODS[rod]
-        if (s.rod && RODS[s.rod].tier >= info.tier) return s.notify('You already have a rod as good as this one')
+        if (countOf(s.slots, rod) > 0) return s.notify(`You already have a ${info.name.toLowerCase()} — equip it from your hotbar`)
         if (s.level < info.level) return s.notify(`Reach level ${info.level} to buy the ${info.name.toLowerCase()}`)
         if (s.coins < info.price) return s.notify('Not enough coins')
-        set({ coins: s.coins - info.price, rod })
-        s.notify(`Bought a ${info.name.toLowerCase()} ${info.icon} — go to the river and click the water to fish`)
+        const r = addItem(s.slots, rod, 1, s.bagSize)
+        if (r.left > 0) return s.notify('Your inventory is full — press B to make room')
+        // cầm ngay trên tay nếu tay đang không cầm gì
+        const slot = r.slots.findIndex((x, i) => i < HOTBAR && x?.item === rod)
+        const hand = heldItem(s) === null && slot >= 0 ? slot : s.hand
+        set({ coins: s.coins - info.price, slots: r.slots, hand })
+        s.notify(`Bought a ${info.name.toLowerCase()} ${info.icon} — equip it in your hotbar, then click the river to fish`)
       },
 
       buyBait: (qty) => {
@@ -398,7 +406,7 @@ export const useFarm = create<FarmStore>()(
       name: 'farm-save-v4',
       // bản lưu của tài khoản trên Supabase (cloudSave.ts)
       storage: createJSONStorage(() => cloudStorage),
-      version: 5,
+      version: 6,
       // bản lưu cũ: ruộng 8×8 ở giữa → chuyển sang lưới phủ cả khu vườn
       migrate: (old, version) => {
         const s = old as {
@@ -414,6 +422,7 @@ export const useFarm = create<FarmStore>()(
           slots?: Slots
           bagSize?: number
           hand?: number | null
+          rod?: RodId | null
         }
         // một lần cho bản lưu đang chơi: lên thẳng cấp mở khoá mọi cây
         if (version < 4) {
@@ -447,6 +456,14 @@ export const useFarm = create<FarmStore>()(
           delete s.bait
           delete s.selected
         }
+        // cần câu từ trường riêng → vào túi đồ
+        if (version < 6 && s.rod) {
+          const slots = s.slots ?? emptySlots()
+          const bagSize = s.bagSize ?? BAG_START
+          const r = addItem(slots, s.rod, 1, bagSize)
+          if (r.left === 0) s.slots = r.slots
+          delete s.rod
+        }
         return s as unknown as FarmStore
       },
       // giống cây mới thêm sau này: bản lưu cũ chưa có thì coi như 0
@@ -466,7 +483,6 @@ export const useFarm = create<FarmStore>()(
         hand: s.hand,
         animals: s.animals,
         nextAnimalId: s.nextAnimalId,
-        rod: s.rod,
       }),
     },
   ),

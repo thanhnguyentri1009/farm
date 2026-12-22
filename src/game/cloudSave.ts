@@ -106,17 +106,16 @@ export async function loadSave(id: string, name: string): Promise<void> {
     // không gọi được server: chơi tiếp bằng bản sao trong máy
     Object.assign(cache, backup.data)
     dirty = !backup.synced
-  } else if (backup && !backup.synced && (!row || backup.savedAt > Date.parse(row.updated_at))) {
-    // lần trước chưa kịp gửi lên (mất mạng, đóng tab) → bản trong máy mới hơn
-    Object.assign(cache, backup.data)
-    dirty = true
   } else if (row && Object.keys(row.data).length > 0) {
+    // DB luôn là nguồn sự thật khi kết nối được — đảm bảo sync đúng qua nhiều thiết bị
     fillFromRow(row.data)
     writeBackup(true)
   } else {
+    // DB chưa có row: lấy bản legacy (trình duyệt cũ) hoặc backup local nếu có
     const legacy = claimLegacy(name)
     if (legacy) Object.assign(cache, legacy)
-    dirty = true // tạo dòng mới trên server (giữ chỗ tên người dùng)
+    else if (backup) Object.assign(cache, backup.data)
+    dirty = true // tạo dòng mới trên server
   }
   if (dirty) schedule(1000)
 

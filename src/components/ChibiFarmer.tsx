@@ -6,10 +6,11 @@ import { PLAYER } from '../game/config'
 import { extractGaits, sampleGait, type GaitPose } from '../game/gait'
 import { hairCapGeometry, hairLockGeometries, hairMaterials as HAIR } from './farmerHair'
 import type { FishPhase } from '../game/fishing'
+import { type RodId } from '../game/fish'
 import { EYE, browGeometry, eyeballGeometry, faceMaterials as F, headGeometry, onFace } from './farmerHead'
 
 /** Trạng thái chuyển động mà Player cập nhật mỗi khung hình */
-export type ChibiMotion = { speed: number; busy: number; fishing?: FishPhase }
+export type ChibiMotion = { speed: number; busy: number; fishing?: FishPhase; holdingRod?: RodId | null }
 /** Thời gian một nhát cuốc (giây) */
 export const WORK_TIME = 0.8
 
@@ -108,7 +109,10 @@ const M = {
   wood: mat('#9a6a3c'),
   metal: mat('#9aa3a8', { metalness: 0.7, roughness: 0.35 }),
   cork: mat('#c9a06a', { roughness: 0.9 }),
-  rod: mat('#3d5a8a', { roughness: 0.4 }),
+  rod: mat('#3d5a8a', { roughness: 0.4 }), // fiberglass (mặc định)
+  rodBamboo:     mat('#c8955c', { roughness: 0.85 }),
+  rodFiberglass: mat('#4c8ae0', { roughness: 0.40 }),
+  rodGolden:     mat('#f0d050', { roughness: 0.10, metalness: 0.65 }),
   black: mat('#1b1b1b', { roughness: 0.3 }),
 }
 
@@ -220,6 +224,7 @@ export function ChibiFarmer({ motion, rodTip }: { motion: RefObject<ChibiMotion>
   const root = useRef<THREE.Group>(null)
   const parts = useRef<Partial<Record<PartName, THREE.Object3D>>>({})
   const anim = useRef({ time: 0, phase: 0, pose: { ...REST }, lookX: 0, lookY: 0, fishPhase: 'idle' as FishPhase, fishT: 0 })
+  const rodBody = useRef<THREE.Mesh>(null)
   const gaitSrc = useGLTF(GAIT_URL)
   const gaits = useMemo(() => extractGaits(gaitSrc.scene, gaitSrc.animations), [gaitSrc])
   // độ nghiêng thân trung bình lúc đi: coi là thẳng lưng, chỉ giữ phần dao động + nghiêng thêm khi chạy
@@ -335,7 +340,11 @@ export function ChibiFarmer({ motion, rodTip }: { motion: RefObject<ChibiMotion>
     p.elbowL?.rotation.set(pose.elbowL, 0, 0)
     p.elbowR?.rotation.set(pose.elbowR, 0, 0)
     if (p.hoe) p.hoe.visible = m.busy > 0
-    if (p.rod) p.rod.visible = fish !== 'idle' && m.busy === 0
+    if (p.rod) p.rod.visible = (fish !== 'idle' || !!m.holdingRod) && m.busy === 0
+    if (rodBody.current) {
+      const want = m.holdingRod === 'bamboo' ? M.rodBamboo : m.holdingRod === 'golden' ? M.rodGolden : M.rodFiberglass
+      if (rodBody.current.material !== want) rodBody.current.material = want
+    }
 
     // Chớp mắt: mí trên sập xuống rồi mở lại
     // (lệch pha 1.3s để không đang nhắm mắt ngay khung hình đầu; nhịp chớp hơi thất thường)
@@ -461,7 +470,7 @@ export function ChibiFarmer({ motion, rodTip }: { motion: RefObject<ChibiMotion>
                     <mesh position={[0.035, -0.06, 0]} rotation-z={Math.PI / 2} material={M.metal}>
                       <cylinderGeometry args={[0.035, 0.035, 0.03, 12]} />
                     </mesh>
-                    <mesh position-y={-0.75} material={M.rod}>
+                    <mesh ref={rodBody} position-y={-0.75} material={M.rod}>
                       <cylinderGeometry args={[0.009, 0.02, 1.3, 6]} />
                     </mesh>
                     <group ref={rodTip} position-y={-1.4} />

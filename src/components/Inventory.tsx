@@ -1,6 +1,6 @@
 import { useState, type MouseEvent } from 'react'
 import { IS_MOBILE } from '../game/config'
-import { heldItem, useFarm } from '../game/store'
+import { heldItem, heldRod, useFarm } from '../game/store'
 import { BAG_MAX, BAG_ROW, HOTBAR, itemInfo, unlockPrice, type Slot } from '../game/items'
 import { RODS } from '../game/fish'
 import { openBag } from '../game/panels'
@@ -18,7 +18,11 @@ function SlotView({ slot, className = '', label, onClick, onDoubleClick }: { slo
   return (
     <button className={`slot ${className}${slot ? '' : ' vacant'}`} onClick={onClick} onDoubleClick={onDoubleClick} title={info ? `${info.name} × ${slot!.n}` : undefined}>
       {label && <span className="key">{label}</span>}
-      {info && <span className="icon">{info.icon}</span>}
+      {info && (
+        info.icon.startsWith('data:')
+          ? <img className="icon" src={info.icon} alt={info.name} draggable={false} />
+          : <span className="icon">{info.icon}</span>
+      )}
       {slot && slot.n > 1 && <span className="count">{slot.n}</span>}
     </button>
   )
@@ -57,7 +61,7 @@ export function InventoryPanel() {
   const bagSize = useFarm((s) => s.bagSize)
   const hand = useFarm((s) => s.hand)
   const coins = useFarm((s) => s.coins)
-  const rod = useFarm((s) => s.rod)
+  const rod = useFarm(heldRod)
   const [pickedRaw, setPicked] = useState<number | null>(null)
   // ô đang nhấc mà đã trống (vd. vừa bán hết) thì coi như chưa nhấc gì
   const picked = pickedRaw !== null && slots[pickedRaw] ? pickedRaw : null

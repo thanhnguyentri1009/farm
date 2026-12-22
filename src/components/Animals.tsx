@@ -225,12 +225,13 @@ const bubbles = Object.fromEntries(
 
 // ---------- Vẽ gộp: mỗi loại × biến thể × bộ phận là một InstancedMesh ----------
 
-type Anim = { graze: number; nextPeck: number; peck: number; t: number; legs: number[] }
+type Anim = { graze: number; nextPeck: number; peck: number; t: number; legs: number[]; lean: number; prevHeading: number }
 const anims = new Map<number, Anim>()
 const animOf = (id: number) => {
   let s = anims.get(id)
   if (!s) {
-    s = { graze: 0, nextPeck: (id * 0.37) % 3, peck: 0, t: id * 1.3, legs: [0, 0, 0, 0] }
+    // prevHeading = NaN để bỏ qua lean frame đầu tiên (tránh giật khi khởi tạo)
+    s = { graze: 0, nextPeck: (id * 0.37) % 3, peck: 0, t: id * 1.3, legs: [0, 0, 0, 0], lean: 0, prevHeading: NaN }
     anims.set(id, s)
   }
   return s
@@ -279,34 +280,52 @@ export function Animals() {
       const s = animOf(a.id)
       s.t += dt
 
-      // chân bước theo quãng đường đi
-      const swing = m.moving ? Math.sin(m.phase) * model.legSwing : 0
-      const bob = m.moving ? Math.abs(Math.sin(m.phase)) * model.bob : 0
+      // chân bước theo quãng đường đi (dùng vel để fade in/out mượt)
+      const moving = m.vel > 0.08
+      const velRatio = Math.min(1, m.vel / (a.kind === 'chicken' ? 0.9 : a.kind === 'sheep' ? 0.7 : 0.6))
+      const swing = moving ? Math.sin(m.phase) * model.legSwing * velRatio : 0
+      const bob   = moving ? Math.abs(Math.sin(m.phase)) * model.bob * velRatio : 0
+
+      // nghiêng thân khi quay (lean vào cua)
+      let dh = 0
+      if (!Number.isNaN(s.prevHeading)) {
+        dh = Math.atan2(Math.sin(m.heading - s.prevHeading), Math.cos(m.heading - s.prevHeading))
+      }
+      s.prevHeading = m.heading
+      const leanTarget = moving ? Math.max(-0.22, Math.min(0.22, (dh / Math.max(dt, 0.001)) * -0.08)) : 0
+      s.lean += (leanTarget - s.lean) * Math.min(1, dt * 4)
 
       // đứng yên: cúi xuống ăn cỏ / gà mổ thóc
-      const grazing = !m.moving && m.wait > 0.8
+      const grazing = !moving && m.wait > 0.8
       if (a.kind === 'chicken') {
         s.nextPeck -= dt
         if (grazing && s.nextPeck <= 0) {
           s.peck = 0.35
-          s.nextPeck = 0.5 + Math.random() * 1.5
+          s.nextPeck = 0.4 + Math.random() * 1.2
         }
         s.peck = Math.max(0, s.peck - dt)
         s.graze = s.peck > 0 ? Math.sin((s.peck / 0.35) * Math.PI) : 0
       } else s.graze += ((grazing ? 1 : 0) - s.graze) * Math.min(1, dt * 2.5)
-      const pitch = s.graze * model.graze + (m.moving ? Math.sin(m.phase * 2) * 0.05 : Math.sin(s.t * 0.8) * 0.04)
-      const turn = m.moving ? 0 : Math.sin(s.t * 0.5) * 0.25 * (1 - s.graze)
+
+      // gà: đầu thúc tới trước theo bước chân (đặc trưng quan trọng của gà)
+      const chickBob = a.kind === 'chicken' && moving ? Math.max(0, Math.sin(m.phase)) * 0.2 : 0
+      const pitch = s.graze * model.graze + chickBob + (moving ? Math.sin(m.phase * 2) * 0.03 : Math.sin(s.t * 0.8) * 0.04)
+      const turn  = moving ? 0 : Math.sin(s.t * 0.5) * 0.25 * (1 - s.graze)
 
       const i = counts[key]++
       const y = getHeight(m.x, m.z)
       _root.compose(_p.set(m.x, y, m.z), _q.setFromEuler(_e.set(0, m.heading, 0)), ONE)
-      _body.multiplyMatrices(_root, _tmp.makeTranslation(0, bob, 0))
+      // lean (Z) + bob (Y) trong toạ độ cục bộ của con vật
+      _e.set(0, 0, s.lean)
+      _body.multiplyMatrices(_root, _tmp.compose(_p.set(0, bob, 0), _q.setFromEuler(_e), ONE))
       set.body.setMatrixAt(i, _body)
       _m.multiplyMatrices(_body, _tmp.compose(_p.set(...model.headPos), _q.setFromEuler(_e.set(pitch, turn, 0, 'YXZ')), ONE))
       set.head.setMatrixAt(i, _m)
       model.legs.forEach((lp, k) => {
-        const want = k % 2 ? -swing : swing
-        s.legs[k] += (want - s.legs[k]) * Math.min(1, dt * 12)
+        // Dáng đi chéo đôi (diagonal trot): chân 0+1 cùng pha, chân 2+3 ngược pha
+        // Với 2 chân (gà): xen kẽ trái/phải như bình thường
+        const want = model.legs.length === 2 ? (k === 0 ? swing : -swing) : (k < 2 ? swing : -swing)
+        s.legs[k] += (want - s.legs[k]) * Math.min(1, dt * 14)
         _m.multiplyMatrices(_root, _tmp.compose(_p.set(...lp), _q.setFromEuler(_e.set(s.legs[k], 0, 0)), ONE))
         set.leg!.setMatrixAt(i * model.legs.length + k, _m)
       })

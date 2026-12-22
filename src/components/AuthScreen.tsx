@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { MIN_PASSWORD, login, register } from '../game/auth'
 import { hasLegacySave } from '../game/cloudSave'
+import { LoginScene } from './LoginScene'
 
 type Mode = 'login' | 'register'
 
@@ -44,8 +45,9 @@ export function AuthScreen() {
 
   return (
     <div className="auth-screen">
+      <LoginScene />
       <form className="auth-card" onSubmit={submit}>
-        <h1>🌻 Sunny Farm</h1>
+        <h1>🌻 Harvest Haven</h1>
         <div className="auth-tabs" role="tablist">
           <button type="button" className={mode === 'login' ? 'on' : ''} onClick={() => switchMode('login')}>
             Log in
@@ -110,8 +112,9 @@ export function AuthScreen() {
 export function BootMessage({ text, retry = false }: { text: string; retry?: boolean }) {
   return (
     <div className="auth-screen">
+      <LoginScene />
       <div className="auth-card">
-        <h1>🌻 Sunny Farm</h1>
+        <h1>🌻 Harvest Haven</h1>
         <p className="auth-message">{text}</p>
         {retry && (
           <button className="auth-submit" onClick={() => location.reload()}>

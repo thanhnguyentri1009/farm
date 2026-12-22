@@ -207,6 +207,12 @@ body,
   transition: width 0.3s;
 }
 
+.level-below-xp {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.55);
+  margin-bottom: 2px;
+}
+
 .hud .coins {
   font-size: 16px;
   font-weight: 700;
@@ -280,6 +286,11 @@ body,
 
 .slot .icon {
   font-size: 28px;
+}
+.slot img.icon {
+  width: 30px;
+  height: 30px;
+  display: block;
 }
 
 .slot .key {
@@ -397,6 +408,11 @@ body,
   font-size: 34px;
   width: 48px;
   text-align: center;
+}
+.shop-icon img {
+  width: 36px;
+  height: 36px;
+  vertical-align: middle;
 }
 
 .shop-info {
@@ -522,6 +538,14 @@ body,
 }
 .reel-title {
   font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.reel-hits {
+  letter-spacing: 4px;
+  font-size: 13px;
+  color: #7be07b;
 }
 .reel-bar {
   position: relative;
@@ -637,20 +661,23 @@ body,
   display: grid;
   place-items: center;
   padding: 16px;
-  background: linear-gradient(180deg, #9fd3f0 0%, #cfeaf5 55%, #8fc45a 55%, #6a9a3a 100%);
   touch-action: auto;
 }
 
 .auth-card {
+  position: relative;
+  z-index: 1;
   width: min(360px, 100%);
   display: flex;
   flex-direction: column;
   gap: 12px;
   padding: 22px 20px;
   border-radius: 16px;
-  background: #fff8e8;
+  background: rgba(255, 248, 232, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   color: #3b2a14;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45);
 }
 
 .auth-card h1 {
@@ -734,24 +761,110 @@ body,
 }
 
 /* Tên tài khoản + nút đăng xuất trong thẻ người chơi */
-.account-row {
+/* ── Profile modal ── */
+.profile-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-top: 2px;
-  font-size: 12px;
+  justify-content: center;
+  z-index: 300;
+  pointer-events: auto;
 }
 
-.logout {
-  pointer-events: auto;
-  padding: 2px 8px;
-  border: none;
-  border-radius: 6px;
-  background: rgba(0, 0, 0, 0.4);
-  color: #fff;
-  font-size: 11px;
-  cursor: pointer;
+.profile-modal {
+  position: relative;
+  background: linear-gradient(160deg, #2d1f0e 0%, #1a1208 100%);
+  border: 2px solid rgba(255, 200, 100, 0.3);
+  border-radius: 20px;
+  padding: 32px 28px 28px;
+  min-width: 260px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  box-shadow: 0 8px 40px rgba(0,0,0,0.6);
 }
+
+.profile-avatar {
+  position: relative;
+  width: 72px;
+  height: 72px;
+}
+
+.profile-avatar .level-badge {
+  right: -6px;
+  bottom: -4px;
+}
+
+.profile-name {
+  font-size: 20px;
+  font-weight: 700;
+  color: #f5d78e;
+  letter-spacing: 0.5px;
+}
+
+.profile-stats {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.profile-stat {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: #d4b87a;
+}
+
+.profile-stat-label { opacity: 0.7; }
+.profile-stat-value { font-weight: 600; color: #f5e4b0; }
+
+.profile-xp-bar {
+  width: 100%;
+  height: 6px;
+  background: rgba(255,255,255,0.12);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.profile-xp-bar > div {
+  height: 100%;
+  background: linear-gradient(90deg, #f5a623, #f8d57e);
+  border-radius: 3px;
+  transition: width 0.4s;
+}
+
+.profile-logout {
+  pointer-events: auto;
+  margin-top: 4px;
+  padding: 8px 28px;
+  border: none;
+  border-radius: 10px;
+  background: rgba(220, 60, 60, 0.75);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.profile-logout:hover { background: rgba(220, 60, 60, 1); }
+
+.profile-close {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  background: none;
+  border: none;
+  color: rgba(255,255,255,0.5);
+  font-size: 16px;
+  cursor: pointer;
+  pointer-events: auto;
+  line-height: 1;
+}
+.profile-close:hover { color: #fff; }
 
 .auth-message {
   font-size: 14px;

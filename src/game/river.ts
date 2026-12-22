@@ -54,8 +54,8 @@ export const WEST_GATE = { z: 3.5, width: 2.2 }
 
 /** Cổng nhỏ ngay sau lưng nhà, cho lối đi lát đá ra bờ sông */
 export const BACK_GATE = { z: HOUSE.z, width: 1.6 }
-/** Các cổng ở hàng rào phía tây (từ bắc xuống nam) */
-export const WEST_GATES = [WEST_GATE, BACK_GATE]
+/** Cổng duy nhất ở hàng rào phía tây: lối sỏi sau nhà ra cầu câu */
+export const WEST_GATES = [BACK_GATE]
 
 /**
  * Lối đi lát đá sau nhà: từ tường sau nhà (phía tây) qua cổng sau, uốn nhẹ ra tới mép bờ sông.
@@ -80,9 +80,9 @@ export function backPathDistance(x: number, z: number) {
   return Math.abs(z - backPathZ(x))
 }
 
-/** Cầu câu (bến gỗ) đâm ra sông ngay trước cổng tây */
+/** Cầu câu (bến gỗ) đâm ra sông, nằm ngay trước cổng lối sỏi */
 export const PIER = (() => {
-  const z = WEST_GATE.z
+  const z = BACK_GATE.z
   const c = riverCenterX(z)
   // đầu bến gác lên bờ, tới chỗ mặt đất cao ngang mặt ván (bờ dốc thoải nên phải kéo vào khá sâu)
   const shore = c + RIVER.halfWidth + 2.3

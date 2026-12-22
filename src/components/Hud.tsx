@@ -3,7 +3,7 @@ import { buyAnimal, buyPen, penCount, pensOf, sellPen } from '../game/ranch'
 import { useEffect, useState } from 'react'
 import { IS_MOBILE } from '../game/config'
 import { CROPS, CROP_IDS, cropStatus, plantName, type CropKind } from '../game/crops'
-import { heldPlantable, itemName, itemPrice, useFarm, type ItemId, type ShopKind } from '../game/store'
+import { heldPlantable, heldRod, itemName, itemPrice, useFarm, type ItemId, type ShopKind } from '../game/store'
 import { HOTBAR, countOf, itemInfo, type ItemKey } from '../game/items'
 import { Holding, Hotbar, InventoryPanel } from './Inventory'
 import { toggleBag } from '../game/panels'
@@ -42,10 +42,13 @@ function useActionHint(): string | null {
   const pet = useFarm((s) => s.animals.find((a) => a.id === s.aimAnimal))
   const now = useNow(500)
   const canCast = useFishing((s) => s.canCast)
-  const rod = useFarm((s) => s.rod)
+  const rod = useFarm(heldRod)
+  const hasAnyRod = useFarm((s) => ROD_IDS.some((id) => countOf(s.slots, id) > 0))
   const bait = useCount('bait')
   if (canCast && aim === null && !pet) {
-    return rod ? `${actionKey}: cast your line 🎣${bait ? ` (${bait} ${BAIT.icon} bait)` : ' — no bait'}` : 'Buy a fishing rod at the Fish Shop to fish here 🎣'
+    if (rod) return `${actionKey}: cast your line 🎣${bait ? ` (${bait} ${BAIT.icon} bait)` : ' — no bait'}`
+    if (hasAnyRod) return 'Equip a fishing rod in your hotbar to fish 🎣'
+    return 'Buy a fishing rod at the Fish Shop to fish here 🎣'
   }
   if (pet) {
     const info = ANIMALS[pet.kind]
@@ -261,11 +264,9 @@ function MarketPanel() {
 function FishPanel() {
   const coins = useFarm((s) => s.coins)
   const level = useFarm((s) => s.level)
-  const rod = useFarm((s) => s.rod)
   const slots = useFarm((s) => s.slots)
   const bait = countOf(slots, 'bait')
   const fish = Object.fromEntries(FISH_IDS.map((id) => [id, countOf(slots, id)])) as Record<(typeof FISH_IDS)[number], number>
-  const tier = rod ? RODS[rod].tier : 0
   const total = FISH_IDS.reduce((n, id) => n + fish[id] * FISH[id].price, 0)
   return (
     <div className="shop-backdrop" onClick={closeShop}>
@@ -279,24 +280,30 @@ function FishPanel() {
         </div>
 
         <h3 className="shop-section">
-          Fishing rods <small>— a better rod replaces the old one</small>
+          Fishing rods <small>— equip in your hotbar, then click the river to fish</small>
         </h3>
         <div className="shop-list">
           {ROD_IDS.map((id) => {
             const info = RODS[id]
-            const owned = tier >= info.tier
+            const ownedCount = countOf(slots, id)
             const locked = level < info.level
             return (
-              <div className={`shop-item${locked && !owned ? ' locked' : ''}`} key={id}>
-                <div className="shop-icon">{info.icon}</div>
+              <div className={`shop-item${locked && !ownedCount ? ' locked' : ''}`} key={id}>
+                <div className="shop-icon">
+                  {info.icon.startsWith('data:')
+                    ? <img src={info.icon} alt={info.name} draggable={false} />
+                    : info.icon}
+                </div>
                 <div className="shop-info">
                   <b>{info.name}</b>
                   <small>{info.note}</small>
-                  <small>{rod === id ? '✅ In use' : owned ? 'You have a better rod' : locked ? `🔒 Unlocks at level ${info.level}` : 'Not owned'}</small>
+                  <small>
+                    {ownedCount > 0 ? '✅ In inventory — equip in hotbar to fish' : locked ? `🔒 Unlocks at level ${info.level}` : 'Not owned'}
+                  </small>
                 </div>
                 <div className="shop-buy">
-                  {owned ? (
-                    <button disabled>Owned</button>
+                  {ownedCount > 0 ? (
+                    <button disabled>✅ Owned</button>
                   ) : locked ? (
                     <button disabled>🔒 Level {info.level}</button>
                   ) : (
@@ -371,9 +378,11 @@ function FishPanel() {
 
 /** Câu cá: trạng thái phao + mini-game kéo cần (bấm khi kim nằm trong vùng xanh) */
 function FishingUi() {
-  const phase = useFishing((s) => s.phase)
-  const zone = useFishing((s) => s.zone)
-  const fish = useFishing((s) => s.fish)
+  const phase          = useFishing((s) => s.phase)
+  const zone           = useFishing((s) => s.zone)
+  const fish           = useFishing((s) => s.fish)
+  const reelHits       = useFishing((s) => s.reelHits)
+  const reelHitsNeeded = useFishing((s) => s.reelHitsNeeded)
   const [marker, setMarker] = useState(0)
   useEffect(() => {
     if (phase !== 'reel') return
@@ -387,19 +396,23 @@ function FishingUi() {
   }, [phase])
   if (phase === 'idle') return null
   const act = () => useFishing.getState().action()
+  const fi = fish ? FISH[fish] : null
+  // ● = đã kéo thành công, ○ = còn lại
+  const dots = Array.from({ length: reelHitsNeeded }, (_, i) => (i < reelHits ? '●' : '○')).join(' ')
   return (
     <div className="fishing-ui">
       {phase === 'casting' && <div className="action-hint">Casting… 🎣</div>}
-      {phase === 'waiting' && <div className="action-hint">Waiting for a bite… (walk away to reel in)</div>}
+      {phase === 'waiting' && <div className="action-hint">Waiting for a bite… <small>(walk away to cancel)</small></div>}
       {phase === 'bite' && (
         <button className="bite-alert" onClick={act}>
-          ❗ A fish is biting! {actionKey} now!
+          {fi?.icon ?? '❗'} {fi?.rare ? 'Big one on the hook!' : `${fi?.name ?? 'Fish'} on the hook!`} · {actionKey}!
         </button>
       )}
       {phase === 'reel' && (
         <div className="reel">
           <div className="reel-title">
-            Reeling in {fish && FISH[fish].rare ? 'something big ⭐' : 'a fish'} — {actionKey.toLowerCase()} when the marker is in the green
+            {fi?.rare ? `${fi.icon} Fighting…` : `${fi?.icon ?? '🐟'} Reeling in…`}
+            {reelHitsNeeded > 1 && <span className="reel-hits">{dots}</span>}
           </div>
           <div className="reel-bar" onClick={act}>
             <div className="reel-zone" style={{ left: `${(zone.center - zone.width / 2) * 100}%`, width: `${zone.width * 100}%` }} />
@@ -407,7 +420,7 @@ function FishingUi() {
           </div>
           {IS_MOBILE && (
             <button className="shop-prompt" onClick={act}>
-              🎣 Reel!
+              🎣 Pull!
             </button>
           )}
         </div>
@@ -420,8 +433,8 @@ function FishingUi() {
 function FishBar() {
   const n = useFarm((s) => FISH_IDS.reduce((sum, id) => sum + countOf(s.slots, id), 0))
   const bait = useCount('bait')
-  const rod = useFarm((s) => s.rod)
-  if (!rod && !n) return null
+  const hasRod = useFarm((s) => ROD_IDS.some((id) => countOf(s.slots, id) > 0))
+  if (!hasRod && !n) return null
   return (
     <p className="goods">
       <span>🐟 {n}</span>
@@ -433,23 +446,6 @@ function FishBar() {
 }
 
 /** Trứng / len / sữa đang có trong túi */
-function GoodsBar() {
-  const egg = useCount('egg')
-  const wool = useCount('wool')
-  const milk = useCount('milk')
-  const goods = { egg, wool, milk }
-  const hasAnimals = useFarm((s) => s.animals.length > 0)
-  if (!hasAnimals && GOOD_IDS.every((g) => !goods[g])) return null
-  return (
-    <p className="goods">
-      {GOOD_IDS.map((g) => (
-        <span key={g}>
-          {GOODS[g].icon} {goods[g]}
-        </span>
-      ))}
-    </p>
-  )
-}
 
 function Toast() {
   const toast = useFarm((s) => s.toast)
@@ -538,12 +534,52 @@ function SoilPanel() {
   )
 }
 
-/** Góc trên trái: avatar, cấp độ (kèm thanh XP) và số tiền */
+/** Modal thông tin tài khoản (bấm avatar để mở) */
+function ProfileModal({ onClose }: { onClose: () => void }) {
+  const coins = useFarm((s) => s.coins)
+  const level = useFarm((s) => s.level)
+  const xp    = useFarm((s) => s.xp)
+  const need  = xpToNext(level)
+  return (
+    <div className="profile-overlay" onClick={onClose}>
+      <div className="profile-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="profile-avatar">
+          <PlayerAvatar />
+          <span className="level-badge">{level}</span>
+        </div>
+        <div className="profile-name">{currentUser}</div>
+        <div className="profile-stats">
+          <div className="profile-stat">
+            <span className="profile-stat-label">Level</span>
+            <span className="profile-stat-value">{level}</span>
+          </div>
+          <div className="profile-stat">
+            <span className="profile-stat-label">XP</span>
+            <span className="profile-stat-value">{xp} / {need}</span>
+          </div>
+          <div className="profile-stat">
+            <span className="profile-stat-label">Coins</span>
+            <span className="profile-stat-value">💰 {fmt(coins)}</span>
+          </div>
+        </div>
+        <div className="profile-xp-bar">
+          <div style={{ width: `${(xp / need) * 100}%` }} />
+        </div>
+        <button className="profile-logout" onClick={() => void logout()}>
+          Log out
+        </button>
+        <button className="profile-close" onClick={onClose}>✕</button>
+      </div>
+    </div>
+  )
+}
+
+/** Góc trên trái: avatar, tên, thanh XP, cấp độ, tiền */
 function PlayerCard() {
   const coins = useFarm((s) => s.coins)
   const level = useFarm((s) => s.level)
-  const xp = useFarm((s) => s.xp)
-  const need = xpToNext(level)
+  const xp    = useFarm((s) => s.xp)
+  const need  = xpToNext(level)
   return (
     <div className="player-card">
       <div className="avatar">
@@ -552,21 +588,14 @@ function PlayerCard() {
       </div>
       <div className="player-info">
         <div className="level-row">
-          <b>Level {level}</b>
-          <small>
-            {xp}/{need} XP
-          </small>
+          <b>{currentUser}</b>
+          <small>{xp}/{need} XP</small>
         </div>
         <div className="xp-bar">
           <div style={{ width: `${(xp / need) * 100}%` }} />
         </div>
+        <div className="level-below-xp">Level {level}</div>
         <div className="coins">💰 {fmt(coins)}</div>
-        <div className="account-row">
-          👤 {currentUser}
-          <button className="logout" onClick={() => void logout()}>
-            Log out
-          </button>
-        </div>
       </div>
     </div>
   )
@@ -583,6 +612,7 @@ export function Hud() {
   const fishing = useFishing((s) => s.phase !== 'idle')
   const hint = useActionHint()
   const [locked, setLocked] = useState(false)
+  const [showProfile, setShowProfile] = useState(false)
 
   useEffect(() => {
     const onChange = () => setLocked(document.pointerLockElement !== null)
@@ -590,9 +620,17 @@ export function Hud() {
     return () => document.removeEventListener('pointerlockchange', onChange)
   }, [])
 
-  // Phím tắt: 1–6 chọn đồ, X nhổ cây, E vào / ra cửa hàng, Esc đóng cửa hàng
+  // Phím tắt: 1–6 chọn đồ, X nhổ cây, E vào / ra cửa hàng, I xem profile, Esc đóng
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (keyOf(e) === 'KeyI') {
+        setShowProfile((v) => {
+          if (!v) document.exitPointerLock?.()
+          return !v
+        })
+        return
+      }
+      if (e.code === 'Escape') setShowProfile(false)
       const s = useFarm.getState()
       const n = Number(e.key)
       if (n >= 1 && n <= HOTBAR && s.shopOpen !== 'bag') {
@@ -616,9 +654,9 @@ export function Hud() {
     <>
       <div className="hud">
         <PlayerCard />
-        <GoodsBar />
         <FishBar />
       </div>
+      {showProfile && <ProfileModal onClose={() => setShowProfile(false)} />}
 
       {!shopOpen && (
         <div className="bottom-ui">

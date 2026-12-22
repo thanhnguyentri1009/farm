@@ -9,12 +9,13 @@ import {
   SUN_DIRECTION,
   SUN_INTENSITY,
   TILE_SIZE,
+  LAND,
   WORLD_LIMIT,
 } from '../game/config'
 import { attachDesktopInput, input } from '../game/input'
 import { getHeight } from '../game/terrain'
 import { resolveCollisions } from '../game/colliders'
-import { gridIndex, heldPlantable, tileCenter, useFarm, type ShopKind } from '../game/store'
+import { gridIndex, heldPlantable, heldRod, tileCenter, useFarm, type ShopKind } from '../game/store'
 import { ANIMALS, type Animal } from '../game/animals'
 import { motions } from '../game/animalMotion'
 import { allIds, areaRect, canPlace, defOf, distToRect, dropOrWarn, live, usePlacement, type BuildingId } from '../game/placement'
@@ -144,6 +145,7 @@ export function Player() {
     busy: 0, // đang làm động tác cuốc (giây còn lại)
     camPos: new THREE.Vector3(),
     fishing: 'idle',
+    holdingRod: null,
   })
 
   useEffect(() => {
@@ -164,7 +166,10 @@ export function Player() {
     const fishing = useFishing.getState()
     fishing.tick(performance.now())
     if (len > 0.3 && fishing.phase !== 'idle') fishing.cancel()
-    s.fishing = useFishing.getState().phase
+    const fishingState = useFishing.getState()
+    s.fishing = fishingState.phase
+    // khi đang câu mà đã bỏ cần khỏi tay: giữ màu từ castRod để rod không đổi màu giữa chừng
+    s.holdingRod = heldRod(farm) ?? (fishingState.phase !== 'idle' ? fishingState.castRod : null)
     s.busy = Math.max(0, s.busy - dt)
     const target = len > 0.05 && s.busy === 0 ? (input.run ? PLAYER.runSpeed : PLAYER.walkSpeed) * len : 0
     s.speed += (target - s.speed) * Math.min(1, dt * 8)
@@ -185,10 +190,16 @@ export function Player() {
       const oldZ = p.z
       p.x += Math.sin(s.facing) * s.speed * dt
       p.z += Math.cos(s.facing) * s.speed * dt
-      const r = Math.hypot(p.x, p.z)
-      if (r > WORLD_LIMIT) {
-        p.x *= WORLD_LIMIT / r
-        p.z *= WORLD_LIMIT / r
+      if (p.z > LAND.z1) {
+        // Phía nam cổng: cho đi dạo trên lối mòn khoảng 80 m rồi hết
+        p.x = Math.max(-30, Math.min(30, p.x))
+        p.z = Math.min(LAND.z1 + 80, p.z)
+      } else {
+        const r = Math.hypot(p.x, p.z)
+        if (r > WORLD_LIMIT) {
+          p.x *= WORLD_LIMIT / r
+          p.z *= WORLD_LIMIT / r
+        }
       }
       // Không đi xuyên vật thể (nhà, kho, quầy hàng, đá, đồ đạc)
       const out = resolveCollisions(p.x, p.z, PLAYER_RADIUS)

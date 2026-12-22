@@ -3,7 +3,6 @@ import { FOG_COLOR, SHOW_TREES, SKY_HDRI } from '../game/config'
 import { Terrain } from './Terrain'
 import { FarmPlots } from './FarmPlots'
 import { Trees } from './Trees'
-import { Countryside } from './Countryside'
 import { Fence } from './Fence'
 import { Grass } from './Grass'
 import { Player } from './Player'
@@ -18,6 +17,7 @@ import { Pens } from './Pens'
 import { River } from './River'
 import { RiverPath } from './RiverPath'
 import { FishShop, FISH_SHOP_COLLIDERS } from './FishShop'
+import { HorizonTrees } from './HorizonTrees'
 
 const PERF = new URLSearchParams(location.search).has('perf')
 
@@ -26,8 +26,8 @@ export function Scene() {
     <>
       {/* Bầu trời hoàng hôn thật (HDRI) làm nền và nguồn ánh sáng môi trường */}
       <Environment files={SKY_HDRI} background backgroundIntensity={0.55} environmentIntensity={0.6} />
-      {/* Sương mù ấm màu nắng chiều */}
-      <fog attach="fog" args={[FOG_COLOR, 80, 1000]} />
+      {/* Sương mù thảo nguyên: tan dần từ 70 m, chân trời mờ ở 400 m */}
+      <fog attach="fog" args={[FOG_COLOR, 70, 400]} />
 
       {/* Nhân vật kèm đèn mặt trời đi theo để luôn có bóng đổ quanh chỗ đứng */}
       {PERF && <PerfProbe />}
@@ -57,7 +57,7 @@ export function Scene() {
       {/* Chuồng nuôi (mua ở chợ) và gà, cừu, bò trong chuồng */}
       <Pens />
       <Animals />
-      <Countryside />
+      <HorizonTrees />
       <Fence />
       {SHOW_TREES && <Trees />}
     </>
