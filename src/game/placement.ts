@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { cloudStorage } from './cloudSave'
-import { BARN, FISH_SHOP, HOUSE, LAND, MARKET, SHOP, TILE_SIZE } from './config'
+import { BARN, HOUSE, LAND, MARKET, SHOP, TILE_SIZE } from './config'
 import { WEST_GATES } from './river'
 import { GATE_X } from './fence'
 import { tileCenter, useFarm } from './store'
@@ -14,7 +14,7 @@ import type { AnimalKind } from './animals'
  */
 
 /** Công trình cố định (luôn có 1 cái) */
-export type FixedId = 'shop' | 'house' | 'barn' | 'market' | 'fish'
+export type FixedId = 'shop' | 'house' | 'barn' | 'market'
 /** Mã công trình: công trình cố định, hoặc chuồng mua thêm ('pen-1', 'pen-2'…) */
 export type BuildingId = string
 export type Placement = { x: number; z: number; rotY: number }
@@ -30,7 +30,6 @@ export const BUILDINGS: Record<FixedId, BuildingDef> = {
   shop: { name: 'Shop', area: { w: 4.5, d: 2.5, x: 0.02, z: 0.28 }, floor: { w: 3.2, d: 1.9, z: -0.05 } },
   house: { name: 'House', area: { w: 7.7, d: 6.95, x: -0.14, z: -0.03 }, floor: { w: HOUSE.width, d: HOUSE.length, z: 0 } },
   market: { name: 'Livestock market', area: { w: 4.3, d: 2.45, x: 0.14, z: 0.25 }, floor: { w: 3.2, d: 1.9, z: -0.05 } },
-  fish: { name: 'Fish shop', area: { w: 4.3, d: 2.45, x: 0.1, z: 0.25 }, floor: { w: 3.2, d: 1.9, z: -0.05 } },
   barn: { name: 'Barn', area: { w: 9.15, d: 8.3, x: 0.4, z: 0.44 }, floor: { w: BARN.width + 0.4, d: BARN.length + 0.4, z: 0 } },
 }
 export const BUILDING_IDS = Object.keys(BUILDINGS) as FixedId[]
@@ -64,7 +63,6 @@ const DEFAULTS: Record<FixedId, Placement> = {
   house: { x: HOUSE.x, z: HOUSE.z, rotY: HOUSE.rotY },
   barn: { x: BARN.x, z: BARN.z, rotY: BARN.rotY },
   market: { ...MARKET },
-  fish: { ...FISH_SHOP },
 }
 
 /** Vị trí hiện tại của từng công trình, đọc trong vòng lặp vẽ */
@@ -157,9 +155,12 @@ export const usePlacement = create<PlacementStore>()(
       storage: createJSONStorage(() => cloudStorage),
       partialize: (s) => ({ placements: s.placements, pens: s.pens, nextPenId: s.nextPenId }),
       // bản lưu cũ chưa có công trình mới (chợ gia súc) → giữ vị trí mặc định cho nó
+      // quầy cá đã dời ra thị trấn (không dời được nữa) → bỏ vị trí cũ của nó
       merge: (saved, cur) => {
         const sv = (saved ?? {}) as Partial<PlacementStore>
-        return { ...cur, ...sv, placements: { ...cur.placements, ...(sv.placements ?? {}) } }
+        const placements = { ...cur.placements, ...(sv.placements ?? {}) }
+        delete placements.fish
+        return { ...cur, ...sv, placements }
       },
       onRehydrateStorage: () => (s) => {
         if (s) syncLive(s.placements)

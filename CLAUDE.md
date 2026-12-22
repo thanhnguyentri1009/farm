@@ -15,7 +15,7 @@ Stack: Vite + React 19 + TypeScript + Three.js (@react-three/fiber, drei) + zust
 
 - `?perf`: logs `fps / calls / tris` to the console every 2 s. Run `__breakdown()` in the console to see which branches of the scene are heaviest.
 - `?pos=x,z&yaw=deg&pitch=deg&dist=m&face=deg`: places the player and the camera
-- `?hideplayer`, `?carry=house|barn|shop|market|fish`
+- `?hideplayer`, `?carry=house|barn|shop|market`
 - In dev: `__farm.getState()` shows the game state, `__player` shows the player position
 
 ## Structure
@@ -26,6 +26,12 @@ Stack: Vite + React 19 + TypeScript + Three.js (@react-three/fiber, drei) + zust
 - `src/game/store.ts`: main state (`useFarm`, persisted to localStorage). `placement.ts`: building positions (`usePlacement`, persisted).
   `fishing.ts`: fishing state (not persisted). `items.ts`: slot inventory (6 hand slots + 24–48 backpack slots, stacks of 99).
   Every item lives in `slots`. Read counts with `countOf`, change them only through `addItem` / `removeItem`, and handle "inventory full".
+- `src/game/town.ts`: layout of the town south of the gate (lots, shop areas, colliders, ground flattening).
+  `townParts.ts` builds the whole town into ~9 merged meshes (one per material, colours in vertex colours).
+  `seasons.ts`: seasons change daily; in-season crops pay more. `bikes.ts` / `bikeModel.ts`: holding a bike = riding it.
+- `src/game/island.ts`: the world is an island (farm + river + town) in the sea (`Water.tsx`). `coastDistance` shapes the
+  beach in `getHeight`, and the player walks anywhere on land up to the waterline (`keepOnIsland`). The town is fenced by hedge
+  colliders and entered from the farm gate. Beyond the grass radius the ground is tinted as lawn (`lawnAmount`).
 - `public/assets/`: PBR textures (Poly Haven), HDRI, GLB models
 
 ---

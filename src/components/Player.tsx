@@ -9,23 +9,28 @@ import {
   SUN_DIRECTION,
   SUN_INTENSITY,
   TILE_SIZE,
-  LAND,
-  WORLD_LIMIT,
 } from '../game/config'
 import { attachDesktopInput, input } from '../game/input'
 import { getHeight } from '../game/terrain'
 import { resolveCollisions } from '../game/colliders'
-import { gridIndex, heldPlantable, heldRod, tileCenter, useFarm, type ShopKind } from '../game/store'
+import { gridIndex, heldBike, heldPlantable, heldRod, tileCenter, useFarm, type ShopKind } from '../game/store'
 import { ANIMALS, type Animal } from '../game/animals'
 import { motions } from '../game/animalMotion'
 import { allIds, areaRect, canPlace, defOf, distToRect, dropOrWarn, live, usePlacement, type BuildingId } from '../game/placement'
-import { ChibiFarmer, WORK_TIME, type ChibiMotion } from './ChibiFarmer'
+import { ChibiFarmer, WORK_TIME, type BikeMotion, type ChibiMotion } from './ChibiFarmer'
+import { Bicycle } from './Bicycle'
+import { BIKES } from '../game/bikes'
+import { WHEEL_R } from '../game/bikeModel'
+import { TOWN_SHOP_RECTS } from '../game/town'
+import { keepOnIsland } from '../game/island'
 import { PIER, RIVER, inWater, onPier, riverCenterX } from '../game/river'
 import { useFishing } from '../game/fishing'
 import { FishingLine } from './Fishing'
 
 const PLAYER_RADIUS = 0.3 // bề ngang nhân vật khi va chạm
 const CAMERA_TARGET_HEIGHT = 1.1 // camera nhìn vào khoảng vai nhân vật
+const GEAR = 2.4 // bánh xe quay bao nhiêu vòng mỗi vòng đạp
+const TOWN_SHOPS = Object.entries(TOWN_SHOP_RECTS) as [ShopKind, (typeof TOWN_SHOP_RECTS)['bike']][]
 
 // Vị trí bắt đầu; có thể ghi đè bằng ?pos=x,z&yaw=độ&pitch=độ trên URL (tiện khi kiểm tra)
 const params = new URLSearchParams(location.search)
@@ -137,7 +142,7 @@ export function Player() {
   const body = useRef<THREE.Group>(null)
   const sun = useRef<THREE.DirectionalLight>(null)
   const rodTip = useRef<THREE.Group>(null)
-  const state = useRef<ChibiMotion & { pos: THREE.Vector3; facing: number; camPos: THREE.Vector3 }>({
+  const state = useRef<ChibiMotion & BikeMotion & { pos: THREE.Vector3; facing: number; camPos: THREE.Vector3 }>({
     pos: new THREE.Vector3(START.x, getHeight(START.x, START.z), START.z),
     // hướng mặt nhân vật: mặc định quay lưng về camera (?face=độ để đặt khác khi kiểm tra)
     facing: params.has('face') ? (Number(params.get('face')) * Math.PI) / 180 || 0 : input.yaw + Math.PI,
@@ -146,6 +151,9 @@ export function Player() {
     camPos: new THREE.Vector3(),
     fishing: 'idle',
     holdingRod: null,
+    riding: null,
+    pedal: 0,
+    wheel: 0,
   })
 
   useEffect(() => {
@@ -171,7 +179,10 @@ export function Player() {
     // khi đang câu mà đã bỏ cần khỏi tay: giữ màu từ castRod để rod không đổi màu giữa chừng
     s.holdingRod = heldRod(farm) ?? (fishingState.phase !== 'idle' ? fishingState.castRod : null)
     s.busy = Math.max(0, s.busy - dt)
-    const target = len > 0.05 && s.busy === 0 ? (input.run ? PLAYER.runSpeed : PLAYER.walkSpeed) * len : 0
+    // cầm xe đạp trên tay = đang đạp xe
+    s.riding = heldBike(farm)
+    const top = s.riding ? BIKES[s.riding].speed : input.run ? PLAYER.runSpeed : PLAYER.walkSpeed
+    const target = len > 0.05 && s.busy === 0 ? top * len : 0
     s.speed += (target - s.speed) * Math.min(1, dt * 8)
     if (len > 0.05 && s.busy === 0) {
       const sin = Math.sin(input.yaw)
@@ -183,24 +194,20 @@ export function Player() {
       // quay người mượt về hướng đi
       let diff = want - s.facing
       diff = Math.atan2(Math.sin(diff), Math.cos(diff))
-      s.facing += diff * Math.min(1, dt * 10)
+      // xe đạp ôm cua rộng hơn đi bộ
+      s.facing += diff * Math.min(1, dt * (s.riding ? 5 : 10))
+    }
+    if (s.riding) {
+      s.wheel += (s.speed * dt) / WHEEL_R
+      s.pedal = s.wheel / GEAR
     }
     if (s.speed > 0.01) {
       const oldX = p.x
       const oldZ = p.z
       p.x += Math.sin(s.facing) * s.speed * dt
       p.z += Math.cos(s.facing) * s.speed * dt
-      if (p.z > LAND.z1) {
-        // Phía nam cổng: cho đi dạo trên lối mòn khoảng 80 m rồi hết
-        p.x = Math.max(-30, Math.min(30, p.x))
-        p.z = Math.min(LAND.z1 + 80, p.z)
-      } else {
-        const r = Math.hypot(p.x, p.z)
-        if (r > WORLD_LIMIT) {
-          p.x *= WORLD_LIMIT / r
-          p.z *= WORLD_LIMIT / r
-        }
-      }
+      // Đi khắp đảo, dừng ở mép nước bãi biển
+      keepOnIsland(p, 0.6)
       // Không đi xuyên vật thể (nhà, kho, quầy hàng, đá, đồ đạc)
       const out = resolveCollisions(p.x, p.z, PLAYER_RADIUS)
       p.x = out.x
@@ -232,19 +239,22 @@ export function Player() {
     const build = usePlacement.getState()
     // Con vật ngay trước mặt (để thu trứng / len / sữa) được ưu tiên hơn ô đất
     const movingSoil = farm.carryPlot !== null
-    const pet = build.carrying || movingSoil ? null : animalInFront(p.x, p.z, s.facing, farm.animals)
+    // đang đạp xe thì không làm ruộng, không cho ăn, không câu cá
+    const riding = s.riding !== null
+    const pet = build.carrying || movingSoil || riding ? null : animalInFront(p.x, p.z, s.facing, farm.animals)
     if (farm.aimAnimal !== pet) farm.setAimAnimal(pet)
     // Ô ruộng trước mặt nhân vật
-    const aim = build.carrying || pet !== null ? null : tileInFront(p.x, p.z, s.facing, heldPlantable(farm) !== null || movingSoil, farm.plots)
+    const aim = build.carrying || pet !== null || riding ? null : tileInFront(p.x, p.z, s.facing, heldPlantable(farm) !== null || movingSoil, farm.plots)
     if (farm.aimTile !== aim) farm.setAim(aim)
     // Đứng sát quầy (phía nào cũng được) thì vào được cửa hàng đó
     let near: ShopKind | null = null
     if (!build.carrying) {
-      for (const k of ['shop', 'market', 'fish'] as const) if (distToRect(p.x, p.z, areaRect(k, live[k])) < SHOP_REACH) near = k
+      for (const k of ['shop', 'market'] as const) if (distToRect(p.x, p.z, areaRect(k, live[k])) < SHOP_REACH) near = k
+      for (const [k, r] of TOWN_SHOPS) if (distToRect(p.x, p.z, r) < SHOP_REACH) near = k
     }
     if (farm.nearShop !== near) farm.setNearShop(near)
     // Đứng trước sông, tay không làm gì khác: có thể quăng cần
-    const spot = build.carrying || movingSoil || pet !== null || aim !== null || near ? null : castSpot(p.x, p.z, s.facing)
+    const spot = build.carrying || movingSoil || riding || pet !== null || aim !== null || near ? null : castSpot(p.x, p.z, s.facing)
     if (fishing.canCast !== !!spot) useFishing.setState({ canCast: !!spot })
 
     // luôn biết công trình đang đứng gần, để bấm G là nhấc lên ngay
@@ -280,6 +290,7 @@ export function Player() {
     <>
       <group ref={body} visible={!params.has("hideplayer")}>
         <ChibiFarmer motion={state} rodTip={rodTip} />
+        <Bicycle motion={state} />
       </group>
       <FishingLine rodTip={rodTip} />
       <directionalLight

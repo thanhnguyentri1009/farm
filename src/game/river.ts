@@ -27,12 +27,10 @@ export function inWater(x: number, z: number, pad = 0) {
   return riverDistance(x, z) < RIVER.halfWidth + pad
 }
 
-/**
- * Cao độ mặt đất sau khi khoét lòng sông. `coarse`: lưới thưa ở xa thì khoét rộng hơn để vẫn thấy lòng sông.
- */
-export function carveRiver(x: number, z: number, h: number, coarse = false) {
-  const hw = RIVER.halfWidth + (coarse ? 4 : 0)
-  const bank = RIVER.bank + (coarse ? 6 : 0)
+/** Cao độ mặt đất sau khi khoét lòng sông */
+export function carveRiver(x: number, z: number, h: number) {
+  const hw = RIVER.halfWidth
+  const bank = RIVER.bank
   const d = riverDistance(x, z)
   if (d > hw + bank + 6) return h
   // bờ sông luôn cao hơn mặt nước một chút để nước không tràn ra ngoài

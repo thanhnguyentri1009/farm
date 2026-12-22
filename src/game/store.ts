@@ -6,6 +6,9 @@ import { CROPS, CROP_IDS, SOIL_PRICE, START_COINS, cropStatus, isPerennial, plan
 import { XP, addXp } from './level'
 import { ANIMALS, GOODS, MAX_ANIMALS, sellBackPrice, type Animal, type AnimalKind, type GoodId } from './animals'
 import { BAIT, FISH, FISH_IDS, RODS, type FishId, type RodId } from './fish'
+import { BIKES, type BikeId } from './bikes'
+import { harvestPrice, inSeason, seasonalSeedPrice } from './seasons'
+import type { TownShopKind } from './town'
 import {
   BAG_MAX,
   BAG_ROW,
@@ -14,6 +17,7 @@ import {
   addItem,
   countOf,
   emptySlots,
+  isBikeItem,
   isPlantable,
   itemInfo,
   moveSlot,
@@ -25,8 +29,8 @@ import {
   type Slots,
 } from './items'
 
-/** Các cửa hàng: quầy hạt giống, chợ gia súc gia cầm, quầy cá */
-export type ShopKind = 'shop' | 'market' | 'fish'
+/** Các cửa hàng: quầy hạt giống, chợ gia súc gia cầm (trong vườn) và các cửa hàng trong thị trấn */
+export type ShopKind = 'shop' | 'market' | TownShopKind
 /** Bảng đang mở: một cửa hàng hoặc túi đồ ('bag'); đang mở thì nhân vật đứng yên */
 export type PanelKind = ShopKind | 'bag'
 
@@ -53,6 +57,9 @@ type FarmStore = {
   toast: { text: string; id: number } | null
 
   buy: (item: ItemId, qty: number) => void
+  /** Mua hạt giống đúng mùa (giảm giá) ở sạp nông sản */
+  buySeasonal: (crop: CropId, qty: number) => void
+  buyBike: (bike: BikeId) => void
   /** Chọn ô trên tay (null = tay không) */
   select: (hand: number | null) => void
   setAim: (index: number | null) => void
@@ -113,6 +120,11 @@ export const heldRod = (s: Pick<FarmStore, 'slots' | 'hand'>): RodId | null => {
   const item = heldItem(s)
   return item && item in RODS ? (item as RodId) : null
 }
+/** Xe đạp đang cầm trên tay (= đang đạp xe), hoặc null */
+export const heldBike = (s: Pick<FarmStore, 'slots' | 'hand'>): BikeId | null => {
+  const item = heldItem(s)
+  return isBikeItem(item) ? item : null
+}
 /** Món trên tay dùng được trên ruộng (đất / hạt giống), hoặc null */
 export const heldPlantable = (s: Pick<FarmStore, 'slots' | 'hand'>): ItemId | null => {
   const item = heldItem(s)
@@ -139,6 +151,24 @@ function slotsFromCounts(counts: [ItemKey, number][], selected: ItemKey | null) 
 const MAX_UNLOCK_LEVEL = Math.max(...CROP_IDS.map((id) => CROPS[id].level))
 
 let toastId = 0
+
+/** Trừ tiền và cho món đồ vào túi; tay đang trống thì cầm luôn. Trả về false nếu thiếu tiền / túi đầy. */
+function purchase(item: ItemKey, qty: number, cost: number) {
+  const s = useFarm.getState()
+  if (s.coins < cost) {
+    s.notify('Not enough coins')
+    return false
+  }
+  const r = addItem(s.slots, item, qty, s.bagSize)
+  if (r.left > 0) {
+    s.notify('Your inventory is full — press B to make room')
+    return false
+  }
+  const slot = r.slots.findIndex((x, i) => i < HOTBAR && x?.item === item)
+  const hand = heldItem(s) === null && slot >= 0 ? slot : s.hand
+  useFarm.setState({ coins: s.coins - cost, slots: r.slots, hand })
+  return true
+}
 
 export const useFarm = create<FarmStore>()(
   persist(
@@ -170,16 +200,23 @@ export const useFarm = create<FarmStore>()(
 
       buy: (item, qty) => {
         const s = get()
-        const cost = itemPrice(item) * qty
         if (item !== 'soil' && s.level < CROPS[item].level) return s.notify(`Reach level ${CROPS[item].level} to unlock ${CROPS[item].name.toLowerCase()}`)
-        if (s.coins < cost) return s.notify('Not enough coins')
-        const r = addItem(s.slots, item, qty, s.bagSize)
-        if (r.left > 0) return s.notify('Your inventory is full — press B to make room')
-        // tay đang không cầm gì: cầm luôn món vừa mua nếu nó vào ô trên tay
-        const slot = r.slots.findIndex((x, i) => i < HOTBAR && x?.item === item)
-        const hand = heldItem(s) === null && slot >= 0 ? slot : s.hand
-        set({ coins: s.coins - cost, slots: r.slots, hand })
-        s.notify(`Bought ${qty} × ${itemName(item).toLowerCase()}`)
+        if (purchase(item, qty, itemPrice(item) * qty)) s.notify(`Bought ${qty} × ${itemName(item).toLowerCase()}`)
+      },
+
+      buySeasonal: (crop, qty) => {
+        const s = get()
+        if (!inSeason(crop)) return s.notify(`${CROPS[crop].name} is out of season`)
+        if (s.level < CROPS[crop].level) return s.notify(`Reach level ${CROPS[crop].level} to unlock ${CROPS[crop].name.toLowerCase()}`)
+        if (purchase(crop, qty, seasonalSeedPrice(crop) * qty)) s.notify(`Bought ${qty} × ${itemName(crop).toLowerCase()} (in season)`)
+      },
+
+      buyBike: (bike) => {
+        const s = get()
+        const info = BIKES[bike]
+        if (countOf(s.slots, bike) > 0) return s.notify(`You already have the ${info.name.toLowerCase()}`)
+        if (s.level < info.level) return s.notify(`Reach level ${info.level} to buy the ${info.name.toLowerCase()}`)
+        if (purchase(bike, 1, info.price)) s.notify(`Bought the ${info.name.toLowerCase()} 🚲 — hold it in your hotbar to ride`)
       },
 
       select: (hand) => set({ hand }),
@@ -296,8 +333,9 @@ export const useFarm = create<FarmStore>()(
             return false
           }
           plots[i] = isPerennial(plot.crop) ? { ...plot, harvestedAt: Date.now() } : { crop: null, plantedAt: 0 }
-          set({ plots, coins: s.coins + info.sellPrice })
-          s.notify(`Harvested ${info.name.toLowerCase()} +${info.sellPrice} coins · +${info.xp} XP`)
+          const price = harvestPrice(plot.crop)
+          set({ plots, coins: s.coins + price })
+          s.notify(`Harvested ${info.name.toLowerCase()} +${price} coins${price > info.sellPrice ? ' (in season!)' : ''} · +${info.xp} XP`)
           s.gainXp(info.xp)
           return true
         }

@@ -16,7 +16,8 @@ import { Animals } from './Animals'
 import { Pens } from './Pens'
 import { River } from './River'
 import { RiverPath } from './RiverPath'
-import { FishShop, FISH_SHOP_COLLIDERS } from './FishShop'
+import { Town } from './Town'
+import { Water } from './Water'
 import { HorizonTrees } from './HorizonTrees'
 
 const PERF = new URLSearchParams(location.search).has('perf')
@@ -26,7 +27,7 @@ export function Scene() {
     <>
       {/* Bầu trời hoàng hôn thật (HDRI) làm nền và nguồn ánh sáng môi trường */}
       <Environment files={SKY_HDRI} background backgroundIntensity={0.55} environmentIntensity={0.6} />
-      {/* Sương mù thảo nguyên: tan dần từ 70 m, chân trời mờ ở 400 m */}
+      {/* Sương biển: tan dần từ 70 m, chân trời mờ ở 400 m */}
       <fog attach="fog" args={[FOG_COLOR, 70, 400]} />
 
       {/* Nhân vật kèm đèn mặt trời đi theo để luôn có bóng đổ quanh chỗ đứng */}
@@ -48,16 +49,17 @@ export function Scene() {
       <Placed id="market" colliders={MARKET_COLLIDERS}>
         <Market />
       </Placed>
-      <Placed id="fish" colliders={FISH_SHOP_COLLIDERS}>
-        <FishShop />
-      </Placed>
       {/* Sông sau nhà: câu cá ở cầu câu hoặc trên bờ */}
       <River />
       <RiverPath />
       {/* Chuồng nuôi (mua ở chợ) và gà, cừu, bò trong chuồng */}
       <Pens />
       <Animals />
+      {/* Thị trấn ngoài cổng phía nam: tiệm xe đạp, sạp nông sản theo mùa, tiệm cá */}
+      <Town />
+      {/* Rừng cây phần còn lại của đảo, biển bao quanh */}
       <HorizonTrees />
+      <Water />
       <Fence />
       {SHOW_TREES && <Trees />}
     </>

@@ -2,10 +2,10 @@
 export const WORLD_SIZE = 120 // cạnh của lưới địa hình
 export const WORLD_SEGMENTS = 220 // độ chi tiết địa hình
 export const PLAY_RADIUS = 48 // bán kính vùng chơi (có cỏ, đá); xa hơn là đồi núi phong cảnh
-export const FAR_SIZE = 2400 // cạnh lưới địa hình phong cảnh xa (đồng cỏ tới chân trời)
-export const FAR_SEGMENTS = 240
+export const FAR_SIZE = 480 // cạnh lưới địa hình phần còn lại của đảo và đáy biển quanh đảo
+export const FAR_SEGMENTS = 160 // ô 3 m: đủ mịn cho bãi cát
 export const FLAT_RADIUS = 10 // vùng đất phẳng ở giữa để làm nông trại
-export const WATER_LEVEL = -2 // không còn biển; giữ để code cũ (cây) vẫn chạy
+export const WATER_LEVEL = -0.4 // mặt biển quanh đảo (thấp hơn mặt sông một chút)
 
 // Lưới ô ruộng
 export const PLOT_COLS = 8
@@ -39,7 +39,7 @@ export const PLAYER = {
   runSpeed: 6.5,
   start: { x: 0, z: 8, yaw: 0 }, // đứng ở mép nam ruộng, nhìn về phía bắc
 }
-export const WORLD_LIMIT = PLAY_RADIUS - 6 // giới hạn đi lại (ngoài nữa là đồi dốc)
+export const WORLD_LIMIT = PLAY_RADIUS - 6 // vùng cỏ quanh nông trại; rừng thưa mọc từ đây ra tới bãi biển
 
 // Tạm tắt cây cho đỡ lag; đổi thành true để bật lại
 export const SHOW_TREES = false
@@ -48,8 +48,6 @@ export const SHOW_TREES = false
 export const SHOP = { x: -8.6, z: 2.5, rotY: Math.PI / 2 }
 // Chợ gia súc gia cầm: phía đông nhà kho, quay mặt về phía nam (+z, đón nắng)
 export const MARKET = { x: 10, z: -7, rotY: 0 }
-// Quầy bán cá: sát hàng rào phía tây, cạnh cổng ra bến câu, quay mặt vào vườn (+x)
-export const FISH_SHOP = { x: -21, z: -2.6, rotY: Math.PI / 2 }
 export const SHOP_REACH = 1.2 // đứng cách quầy (tính từ mép) bao nhiêu mét thì vào được cửa hàng
 
 // Nhà kho (barn): phía bắc ruộng, mặt trước (cửa lùa) quay về phía ruộng (+z)

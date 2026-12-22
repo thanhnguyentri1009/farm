@@ -1,6 +1,8 @@
 import { createNoise2D } from 'simplex-noise'
-import { FENCE_PAD, FLAT_RADIUS, LAND, PLOT_COLS, PLOT_ROWS, SEED, TILE_SIZE } from './config'
+import { FENCE_PAD, FLAT_RADIUS, LAND, PLAY_RADIUS, PLOT_COLS, PLOT_ROWS, SEED, TILE_SIZE } from './config'
 import { RIVER, backPathDistance, carveRiver, riverDistance, westPathDistance } from './river'
+import { TOWN, inTownPaved, townFlatness } from './town'
+import { beachAmount, shapeIsland } from './island'
 
 /** Bộ sinh số ngẫu nhiên có seed để thế giới lần nào cũng giống nhau */
 export function mulberry32(seed: number) {
@@ -41,17 +43,21 @@ function naturalHeight(x: number, z: number): number {
   const inFence = Math.abs(x) < FENCE_HALF_W + 0.5 && Math.abs(z) < FENCE_HALF_D + 0.5
   if (!inFence) h += noise(x * 0.35, z * 0.35) * 0.025
 
-  return h
+  // Thị trấn: san phẳng để mặt đường, vỉa hè và nhà phố nằm sát đất
+  const flat = townFlatness(x, z)
+  return flat > 0 ? h + (TOWN.ground - h) * flat : h
 }
 
-/** Độ cao mặt đất tại toạ độ (x, z), đã khoét lòng sông. `coarse`: dùng cho lưới thưa ở xa */
-export function getHeight(x: number, z: number, coarse = false): number {
-  return carveRiver(x, z, naturalHeight(x, z), coarse)
+/** Độ cao mặt đất tại toạ độ (x, z), đã khoét lòng sông và tạo bãi biển */
+export function getHeight(x: number, z: number): number {
+  // bờ biển làm sau cùng để cửa sông thông ra biển
+  return shapeIsland(x, z, carveRiver(x, z, naturalHeight(x, z)))
 }
 
 /** Đường đất từ cổng hàng rào đi xuống bờ biển phía nam */
 export function pathDistance(x: number, z: number): number {
-  if (z < FENCE_HALF_D) return Infinity
+  // lối đất chỉ nối cổng nông trại với đầu phố thị trấn
+  if (z < FENCE_HALF_D || z > TOWN.z0 + 1) return Infinity
   return Math.abs(x - pathCenter(z))
 }
 
@@ -60,19 +66,26 @@ export function pathCenter(z: number) {
   return Math.sin(z * 0.12) * 2.2 - Math.sin(FENCE_HALF_D * 0.12) * 2.2
 }
 
+/** Ngoài vùng có ngọn cỏ 3D: 0 → 1, mặt đất tô thành bãi cỏ xanh (ngoại ô) */
+export function lawnAmount(x: number, z: number) {
+  return smoothstep(PLAY_RADIUS - 12, PLAY_RADIUS - 2, Math.hypot(x, z))
+}
+
 /** Tỉ lệ pha trộn [cỏ, đất, cát] của mặt đất */
 export function getGroundWeights(x: number, z: number, h: number): [number, number, number] {
-  // Bờ sông: cát ướt sát mép nước
-  const sand = 1 - smoothstep(RIVER.halfWidth + 0.4, RIVER.halfWidth + 2.2, riverDistance(x, z))
+  // Bờ sông: cát ướt sát mép nước; ven đảo: bãi biển
+  const sand = Math.max(1 - smoothstep(RIVER.halfWidth + 0.4, RIVER.halfWidth + 2.2, riverDistance(x, z)), beachAmount(x, z))
 
-  // Mảng đất trống lốm đốm
-  let dirt = smoothstep(0.7, 0.95, dirtNoise(x * 0.05, z * 0.05)) * 0.55
+  // Mảng đất trống lốm đốm (ngoài vùng chơi là bãi cỏ xén nên ít hẳn)
+  let dirt = smoothstep(0.7, 0.95, dirtNoise(x * 0.05, z * 0.05)) * 0.55 * (1 - lawnAmount(x, z) * 0.85)
   // Đất mòn dọc lối đi
   dirt = Math.max(dirt, 1 - smoothstep(0.7, 1.4, pathDistance(x, z)))
   // Lối mòn từ cổng tây ra bến câu
   dirt = Math.max(dirt, 1 - smoothstep(0.5, 1.1, westPathDistance(x, z)))
   // Lối đi lát đá sau nhà ra bờ sông
   dirt = Math.max(dirt, 1 - smoothstep(0.55, 1.0, backPathDistance(x, z)))
+  // Mặt đường / vỉa hè / nền nhà trong thị trấn: không mọc cỏ
+  if (inTownPaved(x, z)) dirt = 1
   void h
 
   const grass = Math.max(0, 1 - dirt) * (1 - sand)

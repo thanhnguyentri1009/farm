@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import { useTexture } from '@react-three/drei'
 import * as THREE from 'three'
 import { PIER, RIVER, riverCenterX } from '../game/river'
-import { EXTENT, ROAD_HALF, ROAD_Z } from '../game/countryside'
+import { coastDistance } from '../game/island'
 import { getHeight, mulberry32 } from '../game/terrain'
 import { usePbr } from '../game/usePbr'
 import { board } from '../game/meshUtils'
@@ -11,7 +11,7 @@ import { StaticMerge } from './StaticMerge'
 
 /*
  * Dòng sông sau nhà: mặt nước trôi chậm theo dòng (normal map), bờ có lau sậy và đá, lá súng sát mép,
- * một cầu câu bằng gỗ đâm ra giữa dòng ngay trước cổng tây, và cây cầu gỗ chỗ đường làng bắc qua sông.
+ * và một cầu câu bằng gỗ đâm ra giữa dòng ngay trước cổng tây. Sông chảy ra biển ở hai đầu đảo.
  */
 
 const WATER_HALF = RIVER.halfWidth + 3 // mặt nước rộng hơn lòng sông, phần thừa nằm dưới bờ đất
@@ -21,8 +21,13 @@ function waterGeometry() {
   const pos: number[] = []
   const uv: number[] = []
   const idx: number[] = []
+  // mặt sông chỉ trong đảo: ra tới biển thì mặt biển (thấp hơn chút) tiếp nối
+  let z0 = 0
+  while (coastDistance(riverCenterX(z0 - STEP), z0 - STEP) < -1) z0 -= STEP
+  let z1 = 0
+  while (coastDistance(riverCenterX(z1 + STEP), z1 + STEP) < -1) z1 += STEP
   let i = 0
-  for (let z = -EXTENT; z <= EXTENT; z += STEP, i++) {
+  for (let z = z0; z <= z1; z += STEP, i++) {
     const c = riverCenterX(z)
     for (const s of [-1, 1]) {
       pos.push(c + s * WATER_HALF, RIVER.waterY, z)
@@ -52,7 +57,8 @@ function bankDetails() {
   const pads: Inst[] = []
   const q = new THREE.Quaternion()
   const e = new THREE.Euler()
-  const nearPier = (x: number, z: number) => Math.abs(z - PIER.z) < 2.2 && x > PIER.x0 - 1.5
+  // gần cầu câu hoặc đã ra tới bãi biển thì không mọc
+  const skip = (x: number, z: number) => (Math.abs(z - PIER.z) < 2.2 && x > PIER.x0 - 1.5) || coastDistance(x, z) > -4
   for (let z = -60; z <= 60; z += r(0.6, 1.6)) {
     const c = riverCenterX(z)
     for (const side of [-1, 1]) {
@@ -61,7 +67,7 @@ function bankDetails() {
         const n = 3 + Math.floor(rand() * 6)
         const bx = c + side * (RIVER.halfWidth + r(-0.4, 0.5))
         const bz = z + r(-0.4, 0.4)
-        if (nearPier(bx, bz)) continue
+        if (skip(bx, bz)) continue
         for (let k = 0; k < n; k++) {
           const x = bx + r(-0.35, 0.35)
           const zz = bz + r(-0.35, 0.35)
@@ -78,7 +84,7 @@ function bankDetails() {
       if (rand() < 0.12) {
         const x = c + side * (RIVER.halfWidth + r(0, 1.4))
         const zz = z + r(-0.5, 0.5)
-        if (nearPier(x, zz)) continue
+        if (skip(x, zz)) continue
         const s = r(0.15, 0.45)
         e.set(r(0, 3), r(0, 6.28), r(0, 3))
         rocks.push({
@@ -90,7 +96,7 @@ function bankDetails() {
       if (rand() < 0.18) {
         const x = c + side * r(RIVER.halfWidth - 1.6, RIVER.halfWidth - 0.4)
         const zz = z + r(-0.5, 0.5)
-        if (nearPier(x, zz)) continue
+        if (skip(x, zz)) continue
         const s = r(0.18, 0.32)
         e.set(0, r(0, 6.28), 0)
         pads.push({
@@ -190,14 +196,6 @@ export function River() {
     return { len, planks, posts, sillY, beam: board(len, 0.1, 0.1, 'x') }
   }, [])
 
-  // cầu gỗ chỗ đường làng bắc qua sông
-  const bridge = useMemo(() => {
-    const c = riverCenterX(ROAD_Z)
-    const half = RIVER.halfWidth + RIVER.bank + 2
-    const y = Math.max(getHeight(c - half, ROAD_Z), getHeight(c + half, ROAD_Z)) + 0.2
-    return { c, half, y, w: ROAD_HALF * 2 + 0.6 }
-  }, [])
-
   return (
     <>
       <mesh geometry={geometry} material={water} receiveShadow renderOrder={1} />
@@ -258,29 +256,6 @@ export function River() {
         </group>
       </group>
 
-      {/* cầu gỗ qua sông trên đường làng */}
-      <group position={[bridge.c, bridge.y, ROAD_Z]}>
-        <mesh material={mats.deck} castShadow receiveShadow>
-          <boxGeometry args={[bridge.half * 2, 0.2, bridge.w]} />
-        </mesh>
-        {[-1, 1].map((s) => (
-          <group key={s} position-z={s * (bridge.w / 2 - 0.08)}>
-            <mesh material={mats.post} position-y={0.75}>
-              <boxGeometry args={[bridge.half * 2, 0.1, 0.1]} />
-            </mesh>
-            {Array.from({ length: 9 }, (_, k) => (
-              <mesh key={k} material={mats.post} position={[-bridge.half + 0.2 + (k * (bridge.half * 2 - 0.4)) / 8, 0.4, 0]}>
-                <boxGeometry args={[0.12, 0.7, 0.12]} />
-              </mesh>
-            ))}
-          </group>
-        ))}
-        {[-1, 0, 1].map((k) => (
-          <mesh key={k} material={mats.post} position={[k * (RIVER.halfWidth - 0.5), -1, 0]}>
-            <boxGeometry args={[0.3, 2, bridge.w - 0.4]} />
-          </mesh>
-        ))}
-      </group>
       </StaticMerge>
     </>
   )

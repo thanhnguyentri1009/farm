@@ -3,9 +3,7 @@ import { Canvas, useThree } from '@react-three/fiber'
 import { Environment } from '@react-three/drei'
 import { FOG_COLOR, SKY_HDRI, SUN_COLOR, SUN_INTENSITY, SUN_POSITION } from '../game/config'
 import { Barn, BARN_COLLIDERS } from './Barn'
-import { Countryside } from './Countryside'
 import { Fence } from './Fence'
-import { FishShop, FISH_SHOP_COLLIDERS } from './FishShop'
 import { Grass } from './Grass'
 import { House, HOUSE_COLLIDERS } from './House'
 import { Market, MARKET_COLLIDERS } from './Market'
@@ -14,6 +12,9 @@ import { River } from './River'
 import { RiverPath } from './RiverPath'
 import { Shop, SHOP_COLLIDERS } from './Shop'
 import { Terrain } from './Terrain'
+import { Town } from './Town'
+import { Water } from './Water'
+import { HorizonTrees } from './HorizonTrees'
 
 /** Camera cố định nhìn vào trang trại từ góc cao đông-nam */
 function CameraSetup() {
@@ -45,11 +46,12 @@ export function LoginScene() {
       <Placed id="barn"   colliders={BARN_COLLIDERS}>    <Barn />      </Placed>
       <Placed id="house"  colliders={HOUSE_COLLIDERS}>   <House />     </Placed>
       <Placed id="market" colliders={MARKET_COLLIDERS}>  <Market />    </Placed>
-      <Placed id="fish"   colliders={FISH_SHOP_COLLIDERS}><FishShop /> </Placed>
 
       <River />
       <RiverPath />
-      <Countryside />
+      <Town />
+      <HorizonTrees />
+      <Water />
     </Canvas>
   )
 }

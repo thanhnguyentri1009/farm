@@ -7,10 +7,14 @@ import { extractGaits, sampleGait, type GaitPose } from '../game/gait'
 import { hairCapGeometry, hairLockGeometries, hairMaterials as HAIR } from './farmerHair'
 import type { FishPhase } from '../game/fishing'
 import { type RodId } from '../game/fish'
+import type { BikeId } from '../game/bikes'
+import { CRANK, GRIP, SADDLE } from '../game/bikeModel'
 import { EYE, browGeometry, eyeballGeometry, faceMaterials as F, headGeometry, onFace } from './farmerHead'
 
+/** Xe đang đạp; `pedal`: góc giò đạp, `wheel`: góc bánh xe (radian, tăng khi đi tới) */
+export type BikeMotion = { riding: BikeId | null; pedal: number; wheel: number }
 /** Trạng thái chuyển động mà Player cập nhật mỗi khung hình */
-export type ChibiMotion = { speed: number; busy: number; fishing?: FishPhase; holdingRod?: RodId | null }
+export type ChibiMotion = { speed: number; busy: number; fishing?: FishPhase; holdingRod?: RodId | null } & Partial<BikeMotion>
 /** Thời gian một nhát cuốc (giây) */
 export const WORK_TIME = 0.8
 
@@ -155,6 +159,7 @@ const LID_BLINK = 1.45 // góc xoay thêm khi nhắm mắt
 
 const REST = {
   hipY: 0,
+  hipZ: 0,
   lean: 0,
   twist: 0,
   legL: 0,
@@ -205,6 +210,28 @@ const hash = (n: number) => {
 }
 
 const HIP_HEIGHT = 0.5
+// Chiều dài chân: hông → gối, gối → đế ủng (để tính chân đặt lên bàn đạp)
+const THIGH = 0.17
+const SHIN = 0.33
+const RIDE_LEAN = 0.35 // cúi người tới tay lái
+const RIDE_HIP = { y: SADDLE.y, z: SADDLE.z }
+
+/**
+ * Góc đùi và gối để đế ủng chạm điểm (fy, fz) khi hông ở (hy, hz): IK hai đoạn trong mặt phẳng dọc.
+ * Ghi vào out[0] (đùi, âm = đưa tới trước) và out[1] (gối, dương = gập ra sau).
+ */
+const ik: [number, number] = [0, 0]
+function legIk(hy: number, hz: number, fy: number, fz: number) {
+  const down = hy - fy
+  const fwd = fz - hz
+  const d = Math.min(THIGH + SHIN - 0.005, Math.max(SHIN - THIGH + 0.01, Math.hypot(down, fwd)))
+  const phi = Math.atan2(fwd, down)
+  const alpha = Math.acos((THIGH * THIGH + d * d - SHIN * SHIN) / (2 * THIGH * d))
+  const beta = Math.acos((THIGH * THIGH + SHIN * SHIN - d * d) / (2 * THIGH * SHIN))
+  ik[0] = -(phi + alpha)
+  ik[1] = Math.PI - beta
+  return ik
+}
 
 // Dáng đi / chạy: hoạt ảnh motion-capture (rig Mixamo) chỉ dùng để lấy góc khớp, không hiển thị model
 const GAIT_URL = '/assets/models/farmer-anims.glb'
@@ -258,7 +285,31 @@ export function ChibiFarmer({ motion, rodTip }: { motion: RefObject<ChibiMotion>
     }
     a.fishT += dt
 
-    if (fish !== 'idle' && m.busy === 0) {
+    if (m.riding) {
+      // Đạp xe: ngồi trên yên, chân bám theo bàn đạp, tay nắm ghi đông
+      tgt.hipY = RIDE_HIP.y - HIP_HEIGHT
+      tgt.hipZ = RIDE_HIP.z
+      tgt.lean = RIDE_LEAN
+      const c = m.pedal ?? 0
+      const py = Math.cos(c) * CRANK.arm
+      const pz = Math.sin(c) * CRANK.arm
+      // bàn đạp trái (x > 0) ở nửa vòng ngược với bàn đạp phải
+      const l = legIk(RIDE_HIP.y, RIDE_HIP.z, CRANK.y - py + 0.01, CRANK.z - pz)
+      tgt.legL = l[0]
+      tgt.kneeL = l[1]
+      const r = legIk(RIDE_HIP.y, RIDE_HIP.z, CRANK.y + py + 0.01, CRANK.z + pz)
+      tgt.legR = r[0]
+      tgt.kneeR = r[1]
+      // vai (đã cúi người) → tay nắm
+      const sy = RIDE_HIP.y + 0.31 * Math.cos(RIDE_LEAN)
+      const sz = RIDE_HIP.z + 0.31 * Math.sin(RIDE_LEAN)
+      const arm = -(Math.atan2(GRIP.z - sz, sy - GRIP.y) + RIDE_LEAN)
+      tgt.armL = tgt.armR = arm
+      tgt.elbowL = tgt.elbowR = -0.15
+      tgt.spreadL = tgt.spreadR = 0
+      tgt.headX = -0.2
+      follow = 40
+    } else if (fish !== 'idle' && m.busy === 0) {
       // Câu cá: tay phải cầm cần chĩa ra trước, tay trái đặt ở ống cuộn dây
       let arm = -1.0
       if (fish === 'casting') {
@@ -328,7 +379,7 @@ export function ChibiFarmer({ motion, rodTip }: { motion: RefObject<ChibiMotion>
     }
 
     // Gán tư thế vào các khớp
-    if (p.hips) p.hips.position.y = HIP_HEIGHT + pose.hipY
+    if (p.hips) p.hips.position.set(0, HIP_HEIGHT + pose.hipY, pose.hipZ)
     p.torso?.rotation.set(pose.lean, pose.twist, 0)
     p.head?.rotation.set(pose.headX - pose.lean * 0.4, pose.headY - pose.twist * 0.6, pose.headZ)
     p.legL?.rotation.set(pose.legL, 0, 0)

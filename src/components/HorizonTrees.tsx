@@ -1,9 +1,14 @@
-import { useLayoutEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { getHeight, mulberry32 } from '../game/terrain'
+import { WORLD_LIMIT } from '../game/config'
+import { addColliders, type Collider } from '../game/colliders'
+import { ISLAND, coastDistance } from '../game/island'
+import { RIVER, riverDistance } from '../game/river'
+import { HEDGE_X, PARK_Z1 } from '../game/town'
 
-const COUNT = 500
+const COUNT = 90 // thưa: đứng trong vùng chơi vẫn thấy biển qua kẽ cây
 
 /*
  * Texture cụm lá: 120 hình elip nhỏ (hình lá thật) xếp ngẫu nhiên trong vòng tròn.
@@ -137,6 +142,7 @@ function buildLayout() {
   const acaciaMats:   THREE.Matrix4[] = []
   const acaciaColors: THREE.Color[]   = []
   const trunkMats:    THREE.Matrix4[] = []
+  const colliders:    Collider[]      = []
 
   const q = new THREE.Quaternion()
   const e = new THREE.Euler()
@@ -144,15 +150,18 @@ function buildLayout() {
   let placed = 0, tries = 0
   while (placed < COUNT && tries < COUNT * 30) {
     tries++
-    const angle = rand() * Math.PI * 2
-    // Dày ở d=70-150, thưa ra tới d=270 (tổng hai uniform → phân phối hình thang)
-    const r = 70 + rand() * 80 + rand() * 120
-    const x = Math.cos(angle) * r
-    const z = Math.sin(angle) * r
+    // Rừng phần còn lại của đảo: ngoài vùng đi lại, chưa tới bãi cát, tránh sông và thị trấn
+    const x = ISLAND.cx + (rand() * 2 - 1) * ISLAND.rx * 1.1
+    const z = ISLAND.cz + (rand() * 2 - 1) * ISLAND.rz * 1.1
+    if (Math.hypot(x, z) < WORLD_LIMIT + 7) continue
+    if (coastDistance(x, z) > -ISLAND.beach - 1.5) continue
+    if (riverDistance(x, z) < RIVER.halfWidth + RIVER.bank + 1.5) continue
+    if (Math.abs(x) < HEDGE_X + 1.5 && z > 12 && z < PARK_Z1 + 1.5) continue
 
     const trunkH  = 1.4 + rand() * 2.2
     const canopyR = 1.1 + rand() * 1.5
     const y       = getHeight(x, z)
+    colliders.push({ kind: 'circle', x, z, r: 0.35 }) // thân cây: đi khắp đảo nên không cho đi xuyên
 
     e.set(0, rand() * Math.PI * 2, 0)
     q.setFromEuler(e)
@@ -199,7 +208,7 @@ function buildLayout() {
     placed++
   }
 
-  return { oakMats, oakColors, pineMats, pineColors, acaciaMats, acaciaColors, trunkMats }
+  return { oakMats, oakColors, pineMats, pineColors, acaciaMats, acaciaColors, trunkMats, colliders }
 }
 
 export function HorizonTrees() {
@@ -208,6 +217,8 @@ export function HorizonTrees() {
   const acaciaRef = useRef<THREE.InstancedMesh>(null)
   const trunkRef  = useRef<THREE.InstancedMesh>(null)
   const layout    = useMemo(() => buildLayout(), [])
+
+  useEffect(() => addColliders(layout.colliders), [layout])
 
   useLayoutEffect(() => {
     const fill = (mesh: THREE.InstancedMesh, mats: THREE.Matrix4[], colors?: THREE.Color[]) => {
