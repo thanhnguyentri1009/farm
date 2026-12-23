@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import {
+  FARM_STALL,
   IS_MOBILE,
   PLAYER,
   SHOP_REACH,
@@ -16,7 +17,7 @@ import { resolveCollisions } from '../game/colliders'
 import { gridIndex, heldBike, heldPlantable, heldRod, tileCenter, useFarm, type ShopKind } from '../game/store'
 import { ANIMALS, type Animal } from '../game/animals'
 import { motions } from '../game/animalMotion'
-import { allIds, areaRect, canPlace, defOf, distToRect, dropOrWarn, live, usePlacement, type BuildingId } from '../game/placement'
+import { allIds, areaRect, canPlace, defOf, distToRect, dropOrWarn, live, usePlacement, type BuildingId, type Rect } from '../game/placement'
 import { ChibiFarmer, WORK_TIME, type BikeMotion, type ChibiMotion } from './ChibiFarmer'
 import { Bicycle } from './Bicycle'
 import { BIKES } from '../game/bikes'
@@ -31,6 +32,8 @@ const PLAYER_RADIUS = 0.3 // bề ngang nhân vật khi va chạm
 const CAMERA_TARGET_HEIGHT = 1.1 // camera nhìn vào khoảng vai nhân vật
 const GEAR = 2.4 // bánh xe quay bao nhiêu vòng mỗi vòng đạp
 const TOWN_SHOPS = Object.entries(TOWN_SHOP_RECTS) as [ShopKind, (typeof TOWN_SHOP_RECTS)['bike']][]
+// Vùng tương tác của gian hàng nông trại (toạ độ thế giới)
+const FARM_STALL_RECT: Rect = { cx: FARM_STALL.x, cz: FARM_STALL.z - 0.5, hw: 1.75, hd: 1.5, rot: 0 }
 
 // Vị trí bắt đầu; có thể ghi đè bằng ?pos=x,z&yaw=độ&pitch=độ trên URL (tiện khi kiểm tra)
 const params = new URLSearchParams(location.search)
@@ -249,7 +252,7 @@ export function Player() {
     // Đứng sát quầy (phía nào cũng được) thì vào được cửa hàng đó
     let near: ShopKind | null = null
     if (!build.carrying) {
-      for (const k of ['shop', 'market'] as const) if (distToRect(p.x, p.z, areaRect(k, live[k])) < SHOP_REACH) near = k
+      if (distToRect(p.x, p.z, FARM_STALL_RECT) < SHOP_REACH) near = 'farmstall'
       for (const [k, r] of TOWN_SHOPS) if (distToRect(p.x, p.z, r) < SHOP_REACH) near = k
     }
     if (farm.nearShop !== near) farm.setNearShop(near)

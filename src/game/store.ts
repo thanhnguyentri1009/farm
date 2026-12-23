@@ -29,13 +29,19 @@ import {
   type Slots,
 } from './items'
 
-/** Các cửa hàng: quầy hạt giống, chợ gia súc gia cầm (trong vườn) và các cửa hàng trong thị trấn */
-export type ShopKind = 'shop' | 'market' | TownShopKind
+/** Các cửa hàng: gian hàng nông trại (trước cổng) và các cửa hàng trong thị trấn */
+export type ShopKind = 'farmstall' | TownShopKind
+
+/** Số ô tối đa trên gian hàng và số lượng tối đa mỗi ô */
+export const MAX_STALL_SLOTS = 6
+export const STALL_MAX_QTY = 10
 /** Bảng đang mở: một cửa hàng hoặc túi đồ ('bag'); đang mở thì nhân vật đứng yên */
 export type PanelKind = ShopKind | 'bag'
 
 /** Đồ mua ở quầy hạt giống: đất trồng hoặc hạt giống của từng loại cây */
 export type ItemId = 'soil' | CropId
+/** Một mặt hàng đang bày bán ở gian hàng nông trại */
+export type StallListing = { item: ItemKey; qty: number; price: number }
 /** Một ô đất đã đặt trên ruộng (null = chưa có đất) */
 export type Plot = { crop: CropId | null; plantedAt: number; harvestedAt?: number }
 
@@ -55,6 +61,7 @@ type FarmStore = {
   aimAnimal: number | null // con vật ngay trước mặt nhân vật
   carryPlot: number | null // ô đất đang nhấc lên để dời đi (chỗ cũ)
   toast: { text: string; id: number } | null
+  stallListings: StallListing[]
 
   buy: (item: ItemId, qty: number) => void
   /** Mua hạt giống đúng mùa (giảm giá) ở sạp nông sản */
@@ -77,6 +84,12 @@ type FarmStore = {
   dropPlot: (to: number | null) => boolean
   cancelPlot: () => void
   notify: (text: string) => void
+  /** Đưa đồ từ túi vào gian hàng để bán */
+  listItem: (item: ItemKey, qty: number, price: number) => void
+  /** Rút đồ về túi từ gian hàng */
+  unlistItem: (index: number) => void
+  /** Mua 1 đơn vị từ gian hàng (trừ tiền, lấy đồ về túi) */
+  stallBuy: (index: number) => void
   /** Cộng kinh nghiệm; báo khi lên cấp */
   gainXp: (amount: number) => void
   /** Làm việc với ô trước mặt (đặt đất / gieo hạt / thu hoạch). Trả về true nếu có làm gì đó. */
@@ -188,6 +201,7 @@ export const useFarm = create<FarmStore>()(
       aimAnimal: null,
       carryPlot: null,
       toast: null,
+      stallListings: [],
 
       notify: (text) => set({ toast: { text, id: ++toastId } }),
 
@@ -430,6 +444,45 @@ export const useFarm = create<FarmStore>()(
         s.notify(`Unlocked ${BAG_ROW} more inventory slots 🎒`)
       },
 
+      listItem: (item, qty, price) => {
+        const s = get()
+        if (s.stallListings.length >= MAX_STALL_SLOTS) return s.notify('Farm stand is full — remove a slot first')
+        if (qty > STALL_MAX_QTY) return s.notify(`Can only list up to ${STALL_MAX_QTY} of each item`)
+        const owned = countOf(s.slots, item)
+        if (owned < qty) return s.notify(`Not enough ${itemName(item).toLowerCase()} to list`)
+        const slots = removeItem(s.slots, item, qty)
+        if (!slots) return
+        set({ slots, stallListings: [...s.stallListings, { item, qty, price }] })
+        s.notify(`Listed ${qty} × ${itemName(item).toLowerCase()} · ${price} coins each`)
+      },
+
+      unlistItem: (index) => {
+        const s = get()
+        const listing = s.stallListings[index]
+        if (!listing) return
+        const r = addItem(s.slots, listing.item, listing.qty, s.bagSize)
+        if (r.left > 0) return s.notify('No space in inventory — make room first')
+        const stallListings = s.stallListings.filter((_, i) => i !== index)
+        set({ slots: r.slots, stallListings })
+        s.notify(`Removed ${listing.qty} × ${itemName(listing.item).toLowerCase()} from stall`)
+      },
+
+      stallBuy: (index) => {
+        const s = get()
+        const listing = s.stallListings[index]
+        if (!listing) return
+        if (s.coins < listing.price) return s.notify('Not enough coins')
+        const r = addItem(s.slots, listing.item, 1, s.bagSize)
+        if (r.left > 0) return s.notify('No space in inventory — make room first')
+        const newQty = listing.qty - 1
+        const stallListings =
+          newQty > 0
+            ? s.stallListings.map((l, i) => (i === index ? { ...l, qty: newQty } : l))
+            : s.stallListings.filter((_, i) => i !== index)
+        set({ coins: s.coins - listing.price, slots: r.slots, stallListings })
+        s.notify(`Bought 1 × ${itemName(listing.item).toLowerCase()} · −${listing.price} coins`)
+      },
+
       clearPlant: (i) => {
         const s = get()
         const plot = s.plots[i]
@@ -521,6 +574,7 @@ export const useFarm = create<FarmStore>()(
         hand: s.hand,
         animals: s.animals,
         nextAnimalId: s.nextAnimalId,
+        stallListings: s.stallListings,
       }),
     },
   ),

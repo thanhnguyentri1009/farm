@@ -44,10 +44,8 @@ export const WORLD_LIMIT = PLAY_RADIUS - 6 // vùng cỏ quanh nông trại; r�
 // Tạm tắt cây cho đỡ lag; đổi thành true để bật lại
 export const SHOW_TREES = false
 
-// Quầy cửa hàng: phía tây hàng rào, quay mặt về phía ruộng (+x)
-export const SHOP = { x: -8.6, z: 2.5, rotY: Math.PI / 2 }
-// Chợ gia súc gia cầm: phía đông nhà kho, quay mặt về phía nam (+z, đón nắng)
-export const MARKET = { x: 10, z: -7, rotY: 0 }
+// Gian hàng nông trại: ngay trước cổng (ngoài hàng rào), mặt quay về phía thị trấn (+z)
+export const FARM_STALL = { x: 4, z: 23, rotY: 0 }
 export const SHOP_REACH = 1.2 // đứng cách quầy (tính từ mép) bao nhiêu mét thì vào được cửa hàng
 
 // Nhà kho (barn): phía bắc ruộng, mặt trước (cửa lùa) quay về phía ruộng (+z)

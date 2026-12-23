@@ -1,31 +1,23 @@
-import { defOf, dropOrWarn, PENS, usePlacement, type BuildingId } from '../game/placement'
-import { buyAnimal, buyPen, penCount, pensOf, sellPen } from '../game/ranch'
+import { defOf, dropOrWarn, usePlacement, type BuildingId } from '../game/placement'
 import { useEffect, useState } from 'react'
 import { IS_MOBILE } from '../game/config'
-import { CROPS, CROP_IDS, cropStatus, plantName, type CropKind } from '../game/crops'
-import { heldBike, heldPlantable, heldRod, itemName, itemPrice, useFarm, type ItemId } from '../game/store'
-import { HOTBAR, countOf, itemInfo } from '../game/items'
+import { CROPS, cropStatus, plantName } from '../game/crops'
+import { heldBike, heldPlantable, heldRod, useFarm } from '../game/store'
+import { HOTBAR, countOf } from '../game/items'
 import { Holding, Hotbar, InventoryPanel } from './Inventory'
 import { toggleBag } from '../game/panels'
-import { ANIMAL_IDS, ANIMALS, GOOD_IDS, GOODS, MAX_ANIMALS, plural, sellBackPrice } from '../game/animals'
+import { ANIMALS, GOODS } from '../game/animals'
 import { useNow } from '../game/useNow'
 import { xpToNext } from '../game/level'
 import { PlayerAvatar } from './PlayerAvatar'
 import { currentUser, logout } from '../game/auth'
-import { BAIT, FISH, FISH_IDS, ROD_IDS } from '../game/fish'
+import { BAIT, FISH, ROD_IDS } from '../game/fish'
 import { reelMarker, useFishing } from '../game/fishing'
 import { BIKES } from '../game/bikes'
 import { SEASONS, harvestPrice, inSeason, seasonAt, timeLeft } from '../game/seasons'
 import { BikePanel, FishPanel, ProducePanel } from './TownPanels'
 import { SHOP_PROMPT, actionKey, closeShop, fmt, openShop, useCount } from './shopUi'
-
-const SHOP_GROUPS: { kind: CropKind; title: string; note: string }[] = [
-  { kind: 'crop', title: 'Vegetables & grains', note: '— harvest once, then replant' },
-  { kind: 'bush', title: 'Berry bushes', note: '— plant once, pick berries again and again' },
-  { kind: 'tree', title: 'Fruit trees', note: '— plant once, blossoms then fruit every season' },
-]
-const itemIcon = (item: ItemId) => itemInfo(item).icon
-
+import { FarmStallPanel } from './FarmStallUi'
 /** Gợi ý việc có thể làm với ô trước mặt */
 function useActionHint(): string | null {
   const aim = useFarm((s) => s.aimTile)
@@ -64,194 +56,6 @@ function useActionHint(): string | null {
   return selected && selected !== 'soil'
     ? `${actionKey}: plant ${plantName(selected).toLowerCase()}`
     : 'Empty soil — select seeds on your hotbar to plant'
-}
-
-function ShopRow({ item }: { item: ItemId }) {
-  const coins = useFarm((s) => s.coins)
-  const level = useFarm((s) => s.level)
-  const owned = useCount(item)
-  const buy = useFarm((s) => s.buy)
-  const price = itemPrice(item)
-  const info = item === 'soil' ? null : CROPS[item]
-  const locked = !!info && level < info.level
-  return (
-    <div className={`shop-item${locked ? ' locked' : ''}`}>
-      <div className="shop-icon">{itemIcon(item)}</div>
-      <div className="shop-info">
-        <b>{itemName(item)}</b>
-        <small>
-          {!info
-            ? 'Place on the field to grow crops'
-            : info.kind === 'crop'
-              ? `Grows in ${info.growSec}s · sells for ${fmt(info.sellPrice)} coins`
-              : `Grows in ${info.growSec}s · fruit every ${info.regrowSec}s · ${fmt(info.sellPrice)} coins a harvest`}
-        </small>
-        <small>{locked ? `🔒 Unlocks at level ${info.level}` : `Owned: ${owned}`}</small>
-      </div>
-      <div className="shop-buy">
-        {locked ? (
-          <button disabled>🔒 Level {info.level}</button>
-        ) : (
-          <button disabled={coins < price} onClick={() => buy(item, 1)}>
-            Buy 1 · {fmt(price)} coins
-          </button>
-        )}
-        {!locked && info?.kind !== 'tree' && (
-          <button disabled={coins < price * 5} onClick={() => buy(item, 5)}>
-            Buy 5 · {fmt(price * 5)} coins
-          </button>
-        )}
-      </div>
-    </div>
-  )
-}
-
-function ShopPanel() {
-  const coins = useFarm((s) => s.coins)
-  return (
-    <div className="shop-backdrop" onClick={closeShop}>
-      <div className="shop" onClick={(e) => e.stopPropagation()}>
-        <div className="shop-head">
-          <h2>🏪 Farm Shop</h2>
-          <span className="coins">💰 {fmt(coins)} coins</span>
-          <button className="shop-close" onClick={closeShop} aria-label="Close">
-            ✕
-          </button>
-        </div>
-        <div className="shop-list">
-          <ShopRow item="soil" />
-        </div>
-        {SHOP_GROUPS.map((grp) => (
-          <div key={grp.kind}>
-            <h3 className="shop-section">
-              {grp.title} <small>{grp.note}</small>
-            </h3>
-            <div className="shop-list">
-              {CROP_IDS.filter((id) => CROPS[id].kind === grp.kind).map((id) => (
-                <ShopRow key={id} item={id} />
-              ))}
-            </div>
-          </div>
-        ))}
-        <p className="shop-foot">Close: Esc / E · Harvests are sold automatically · Level up to unlock more plants</p>
-      </div>
-    </div>
-  )
-}
-
-/** Chợ gia súc gia cầm: mua / bán chuồng, vật nuôi, bán trứng, len, sữa */
-function MarketPanel() {
-  const coins = useFarm((s) => s.coins)
-  const animals = useFarm((s) => s.animals)
-  const slots = useFarm((s) => s.slots)
-  const pens = usePlacement((s) => s.pens)
-  const full = animals.length >= MAX_ANIMALS
-  return (
-    <div className="shop-backdrop" onClick={closeShop}>
-      <div className="shop" onClick={(e) => e.stopPropagation()}>
-        <div className="shop-head">
-          <h2>🐄 Livestock Market</h2>
-          <span className="coins">💰 {fmt(coins)} coins</span>
-          <button className="shop-close" onClick={closeShop} aria-label="Close">
-            ✕
-          </button>
-        </div>
-
-        <h3 className="shop-section">
-          Pens <small>— animals live in pens, buy one first</small>
-        </h3>
-        <div className="shop-list">
-          {ANIMAL_IDS.map((kind) => {
-            const def = PENS[kind]
-            const owned = pensOf(kind, pens)
-            const used = owned.reduce((n, id) => n + penCount(id, animals), 0)
-            return (
-              <div className="shop-item" key={kind}>
-                <div className="shop-icon">🏡</div>
-                <div className="shop-info">
-                  <b>{def.name}</b>
-                  <small>
-                    Wooden fenced pen · holds {def.capacity} {plural(kind)}
-                  </small>
-                  <small>
-                    Owned: {owned.length}
-                    {owned.length ? ` · ${used}/${owned.length * def.capacity} places used` : ''}
-                  </small>
-                </div>
-                <div className="shop-buy">
-                  <button disabled={coins < def.price} onClick={() => buyPen(kind)}>
-                    Buy · {fmt(def.price)} coins
-                  </button>
-                  <button disabled={!owned.length} onClick={() => sellPen(kind)}>
-                    Sell empty · {fmt(Math.round(def.price * 0.5))} coins
-                  </button>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-
-        <h3 className="shop-section">
-          Animals <small>({animals.length}/{MAX_ANIMALS} on your farm)</small>
-        </h3>
-        <div className="shop-list">
-          {ANIMAL_IDS.map((kind) => {
-            const info = ANIMALS[kind]
-            const good = GOODS[info.good]
-            const owned = animals.filter((a) => a.kind === kind).length
-            const penList = pensOf(kind, pens)
-            const room = penList.reduce((n, id) => n + PENS[kind].capacity - penCount(id, animals), 0)
-            return (
-              <div className="shop-item" key={kind}>
-                <div className="shop-icon">{info.icon}</div>
-                <div className="shop-info">
-                  <b>{info.name}</b>
-                  <small>
-                    1 {good.name.toLowerCase()} {good.icon} every {info.produceSec}s · sells for {fmt(good.sellPrice)} coins
-                  </small>
-                  <small>
-                    Owned: {owned} · {penList.length ? `${room} free place${room === 1 ? '' : 's'} in pens` : `needs a ${PENS[kind].name.toLowerCase()}`}
-                  </small>
-                </div>
-                <div className="shop-buy">
-                  <button disabled={coins < info.price || full || room <= 0} onClick={() => buyAnimal(kind)}>
-                    Buy · {fmt(info.price)} coins
-                  </button>
-                  <button disabled={!owned} onClick={() => useFarm.getState().sellAnimal(kind)}>
-                    Sell 1 · {fmt(sellBackPrice(kind))} coins
-                  </button>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-
-        <h3 className="shop-section">Sell produce</h3>
-        <div className="shop-list">
-          {GOOD_IDS.map((id) => {
-            const good = GOODS[id]
-            const n = countOf(slots, id)
-            return (
-              <div className="shop-item" key={id}>
-                <div className="shop-icon">{good.icon}</div>
-                <div className="shop-info">
-                  <b>{good.name}</b>
-                  <small>{fmt(good.sellPrice)} coins each</small>
-                  <small>You have: {n}</small>
-                </div>
-                <div className="shop-buy">
-                  <button disabled={!n} onClick={() => useFarm.getState().sellGoods(id)}>
-                    Sell all · {fmt(n * good.sellPrice)} coins
-                  </button>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-        <p className="shop-foot">Close: Esc / E · Walk into a pen and click an animal to collect its produce</p>
-      </div>
-    </div>
-  )
 }
 
 /** Câu cá: trạng thái phao + mini-game kéo cần (bấm khi kim nằm trong vùng xanh) */
@@ -304,22 +108,6 @@ function FishingUi() {
         </div>
       )}
     </div>
-  )
-}
-
-/** Cá trong giỏ + mồi câu */
-function FishBar() {
-  const n = useFarm((s) => FISH_IDS.reduce((sum, id) => sum + countOf(s.slots, id), 0))
-  const bait = useCount('bait')
-  const hasRod = useFarm((s) => ROD_IDS.some((id) => countOf(s.slots, id) > 0))
-  if (!hasRod && !n) return null
-  return (
-    <p className="goods">
-      <span>🐟 {n}</span>
-      <span>
-        {BAIT.icon} {bait}
-      </span>
-    </p>
   )
 }
 
@@ -545,7 +333,6 @@ export function Hud() {
     <>
       <div className="hud">
         <PlayerCard />
-        <FishBar />
       </div>
       {showProfile && <ProfileModal onClose={() => setShowProfile(false)} />}
 
@@ -585,8 +372,7 @@ export function Hud() {
         </div>
       )}
 
-      {shopOpen === 'shop' && <ShopPanel />}
-      {shopOpen === 'market' && <MarketPanel />}
+      {shopOpen === 'farmstall' && <FarmStallPanel />}
       {shopOpen === 'fish' && <FishPanel />}
       {shopOpen === 'bike' && <BikePanel />}
       {shopOpen === 'produce' && <ProducePanel />}
