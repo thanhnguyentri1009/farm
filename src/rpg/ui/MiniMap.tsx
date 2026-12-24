@@ -1,69 +1,107 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { questDef } from '../data/quests'
 import { player } from '../entities/playerState'
 import { useRpg } from '../systems/rpgStore'
-import { mapLayers, type MapLayer } from '../world/mapData'
+import { mapLayers } from '../world/mapData'
+import { drawMap } from './mapDraw'
 
 /*
- * Bản đồ nhỏ góc phải trên (canvas 2D, vẽ lại 5 lần/giây) và bản đồ lớn khi bấm M.
+ * Bản đồ nhỏ góc phải trên và bản đồ lớn khi bấm M (canvas 2D, vẽ lại 5 / 10 lần mỗi giây).
  */
 
 const SIZE = 150
+const MINI_SCALE = 2.4
 
-function draw(g: CanvasRenderingContext2D, layers: MapLayer, w: number, h: number, scale: number, cx: number, cz: number) {
-  g.clearRect(0, 0, w, h)
-  g.fillStyle = 'rgba(30, 22, 14, 0.75)'
-  g.fillRect(0, 0, w, h)
-  const tx = (x: number) => w / 2 + (x - cx) * scale
-  const tz = (z: number) => h / 2 - (z - cz) * scale
-  for (const r of layers.rects) {
-    g.fillStyle = r.color
-    g.fillRect(tx(r.x0), tz(r.z1), (r.x1 - r.x0) * scale, (r.z1 - r.z0) * scale)
+/** Khớp độ phân giải canvas với kích thước hiển thị (nét trên màn hình mật độ cao) */
+function fit(c: HTMLCanvasElement, w: number, h: number) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1)
+  const pw = Math.round(w * dpr)
+  const ph = Math.round(h * dpr)
+  if (c.width !== pw || c.height !== ph) {
+    c.width = pw
+    c.height = ph
   }
-  for (const p of layers.points) {
-    g.fillStyle = p.color
-    g.beginPath()
-    g.arc(tx(p.x), tz(p.z), p.r ?? 2.5, 0, Math.PI * 2)
-    g.fill()
-    if (p.label && scale > 2) {
-      g.font = '10px system-ui'
-      g.fillStyle = '#f3e6c8'
-      g.fillText(p.label, tx(p.x) + 4, tz(p.z) + 3)
-    }
-  }
-  // người chơi: mũi tên theo hướng mặt
-  g.save()
-  g.translate(tx(player.x), tz(player.z))
-  g.rotate(Math.PI - player.facing)
-  g.fillStyle = '#ffd34d'
-  g.beginPath()
-  g.moveTo(0, -6)
-  g.lineTo(4, 4)
-  g.lineTo(-4, 4)
-  g.closePath()
-  g.fill()
-  g.restore()
+  const g = c.getContext('2d')!
+  g.setTransform(dpr, 0, 0, dpr, 0, 0)
+  return g
 }
 
 export function MiniMap() {
-  const ref = useRef<HTMLCanvasElement>(null)
   const big = useRpg((s) => s.panel === 'map')
+  return big ? <BigMap /> : <SmallMap />
+}
+
+function SmallMap() {
+  const ref = useRef<HTMLCanvasElement>(null)
   const open = useRpg((s) => s.openPanel)
   useEffect(() => {
     const c = ref.current
     if (!c) return
-    const g = c.getContext('2d')!
-    const t = setInterval(() => {
-      const layers = mapLayers()
-      if (big) draw(g, layers, c.width, c.height, Math.min(c.width / layers.w, c.height / layers.h) * 0.9, layers.cx, layers.cz)
-      else draw(g, layers, SIZE, SIZE, 2.2, player.x, player.z)
-    }, 200)
+    const paint = () => drawMap(fit(c, SIZE, SIZE), mapLayers(), { w: SIZE, h: SIZE, scale: MINI_SCALE, cx: player.x, cz: player.z, mini: true })
+    paint()
+    const t = setInterval(paint, 200)
     return () => clearInterval(t)
-  }, [big])
-  if (big)
-    return (
-      <div className="rpg-window-back" onClick={() => open(null)}>
-        <canvas ref={ref} width={700} height={560} className="rpg-bigmap" />
+  }, [])
+  return <canvas ref={ref} className="rpg-minimap" aria-label="Open map" onClick={() => open('map')} />
+}
+
+function BigMap() {
+  const open = useRpg((s) => s.openPanel)
+  const quests = useRpg((s) => s.game.quests.active)
+  const box = useRef<HTMLDivElement>(null)
+  const ref = useRef<HTMLCanvasElement>(null)
+  // tên, chú thích không đổi khi đang mở bản đồ
+  const [info] = useState(mapLayers)
+  useEffect(() => {
+    const c = ref.current
+    const b = box.current
+    if (!c || !b) return
+    const paint = () => {
+      const w = b.clientWidth
+      const h = b.clientHeight
+      const l = mapLayers()
+      drawMap(fit(c, w, h), l, { w, h, scale: Math.min(w / l.w, h / l.h), cx: l.cx, cz: l.cz, mini: false })
+    }
+    paint()
+    const t = setInterval(paint, 100)
+    return () => clearInterval(t)
+  }, [])
+  return (
+    <div className="rpg-window-back" onClick={() => open(null)}>
+      <div className="rpg-panel rpg-mapwin" onClick={(e) => e.stopPropagation()}>
+        <header className="rpg-shop-head">
+          <h2>🗺️ {info.title}</h2>
+          <small>{info.subtitle}</small>
+          <button className="rpg-btn close" onClick={() => open(null)}>Close ✕</button>
+        </header>
+        <div className="rpg-map-body">
+          <div className="rpg-map-view" ref={box}>
+            <canvas ref={ref} />
+          </div>
+          <aside className="rpg-map-side">
+            <h3>Legend</h3>
+            <ul>
+              <li><i className="you">➤</i> You are here</li>
+              {info.legend.map((e) => (
+                <li key={e.label}>
+                  {e.color ? <i className="gem" style={{ background: e.color }} /> : <i>{e.icon}</i>} {e.label}
+                </li>
+              ))}
+            </ul>
+            <h3>Quests</h3>
+            {quests.length === 0 && <p>No active quests. Visit the guild for work.</p>}
+            {quests.map((p) => {
+              const d = questDef(p.id)
+              return d ? (
+                <p key={p.id}>
+                  <b className={p.status === 'ready' ? 'ready' : ''}>{p.status === 'ready' ? '?' : '!'}</b> {d.title}
+                  <small>{p.status === 'ready' ? 'Turn in at the guild' : d.where}</small>
+                </p>
+              ) : null
+            })}
+          </aside>
+        </div>
       </div>
-    )
-  return <canvas ref={ref} width={SIZE} height={SIZE} className="rpg-minimap" onClick={() => open('map')} />
+    </div>
+  )
 }

@@ -4,7 +4,7 @@ import { C, type GuildMat, type Kit, ball, box, cyl } from '../../shared/guild/k
 import type { Box } from '../../shared/guild/layout'
 import type { Collider } from '../../shared/engine/colliders'
 import { mulberry32 } from '../../shared/engine/random'
-import { FOUNTAIN, GATE_Z, LOTS, MARKET_RECT, NPCS, PLAZA, PLAZA_RECT, STREET, STREET_RECT, TOWN_WALL_T, WALLS_RECT, type Rect } from '../data/town'
+import { COURT_TREES, FOUNTAIN, GATE_Z, LOTS, MARKET_RECT, NPCS, PLAZA, PLAZA_RECT, STREET, STREET_RECT, TOWN_WALL_T, WALL_TREES, WALLS_RECT, type Rect } from '../data/town'
 import { stall } from './townStalls'
 import { coachStation, dungeonGate, innHouse, storageHouse } from './townBuildings'
 import { GATE_CELL, cellPlane } from './townAtlas'
@@ -46,7 +46,7 @@ function fountain(k: Kit, rounds: Round[]) {
   // các tia nước: que mảnh màu sáng
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2
-    k.add('glass', new THREE.CylinderGeometry(0.03, 0.05, 1.2, 4), null, at(x + Math.cos(a) * 0.75, 2.6, z + Math.sin(a) * 0.75, Math.sin(a) * 0.6, 0, -Math.cos(a) * 0.6))
+    k.add('paint', new THREE.CylinderGeometry(0.03, 0.05, 1.2, 4), '#a9d8ea', at(x + Math.cos(a) * 0.75, 2.6, z + Math.sin(a) * 0.75, Math.sin(a) * 0.6, 0, -Math.cos(a) * 0.6))
   }
   rounds.push({ x, z, r: r + 0.1, y1: 3.5 })
 }
@@ -151,16 +151,10 @@ export function buildTown(): TownBuild {
   for (const z of [4, -7, -18, -29]) for (const s of [-1, 1]) streetLamp(k, rounds, STREET.cx + s * 3.8, z)
   for (const z of [4, -7, -18]) streetLamp(k, rounds, MARKET_RECT.x0 + 0.8, z)
   for (const z of [4, -7, -18, -29]) streetLamp(k, rounds, MARKET_RECT.x1 - 0.8, z)
-  for (const z of [9.5, -1.5, -12.5]) for (const s of [-1, 1]) tree(k, rounds, rand, STREET.cx + s * 10, z)
+  for (const [x, z] of COURT_TREES) tree(k, rounds, rand, x, z)
   for (const z of [-1.5, -12.5]) for (const s of [-1, 1]) bench(k, boxes, STREET.cx + s * 10, z + 2.6, true)
 
-  // cây: dọc tường thành và các khoảng trống sau sạp
-  const spots: [number, number][] = [
-    [15, 60], [15, 50], [15, 40], [15, -22], [15, -30],
-    [58, 60], [58, 50], [58, 40], [58, -31],
-    [20, 14], [53, 15], [49, 64], [18, 64],
-  ]
-  for (const [x, z] of spots) tree(k, rounds, rand, x, z)
+  for (const [x, z] of WALL_TREES) tree(k, rounds, rand, x, z)
 
   // chủ tiệm, lính gác: hình KayKit vẽ ở TownNpcs; ở đây chỉ khối chặn
   for (const n of NPCS) {

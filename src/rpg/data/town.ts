@@ -87,6 +87,13 @@ export function lotPlacement(l: Lot) {
 /** Kho đồ (tây quảng trường) và quán trọ (đông quảng trường): mặt tiền quay vào quảng trường */
 export const STORAGE_HOUSE = { x: PLAZA_RECT.x0 - 4.5, z: PLAZA.cz, rotY: Math.PI / 2, w: 9, d: 7 }
 export const INN_HOUSE = { x: PLAZA_RECT.x1 + 5, z: PLAZA.cz, rotY: -Math.PI / 2, w: 11, d: 8 }
+/** Cây bóng mát giữa sân chợ; cây dọc tường thành và các khoảng trống sau sạp */
+export const COURT_TREES: [number, number][] = [9.5, -1.5, -12.5].flatMap((z) => [-1, 1].map((s): [number, number] => [STREET.cx + s * 10, z]))
+export const WALL_TREES: [number, number][] = [
+  [15, 60], [15, 50], [15, 40], [15, -22], [15, -30],
+  [58, 60], [58, 50], [58, 40], [58, -31],
+  [20, 14], [53, 15], [49, 64], [18, 64],
+]
 /** Cổng hầm ngục (tây cổng thành) và trạm xe (đông cổng thành) */
 export const DUNGEON_GATE = { x: STREET.cx - 13, z: GATE_Z + 6, rotY: 0 }
 export const COACH_STATION = { x: STREET.cx + 13, z: GATE_Z + 4.5, rotY: 0 }

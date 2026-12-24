@@ -25,7 +25,7 @@ export function worldBox(p: Placement, x0: number, x1: number, z0: number, z1: n
 }
 
 function glassPane(k: Kit, x: number, y: number, z: number, w: number, h: number) {
-  k.add('glass', new THREE.PlaneGeometry(w, h), null, at(x, y, z + 0.03))
+  k.add('glass', new THREE.PlaneGeometry(w, h), '#ffffff', at(x, y, z + 0.03))
   box(k, 'wood', C.darkWood, x - w / 2 - 0.08, x + w / 2 + 0.08, y - h / 2 - 0.1, y - h / 2, z, z + 0.12, 'x')
   box(k, 'wood', C.darkWood, x - w / 2 - 0.08, x + w / 2 + 0.08, y + h / 2, y + h / 2 + 0.08, z, z + 0.06, 'x')
   box(k, 'wood', C.darkWood, x - 0.03, x + 0.03, y - h / 2, y + h / 2, z, z + 0.06)

@@ -41,15 +41,18 @@ function StatusPanel() {
     <div className="rpg-status">
       <div className="rpg-name">
         <span className="rpg-portrait">🧝</span>
-        <span className="rpg-level">Lv {game.level}</span> Adventurer
+        <span className="rpg-level">Lv {game.level}</span>
+        <span className="rpg-charname" title={game.name}>{game.name}</span>
         {game.points > 0 && <span className="rpg-points" title="Unspent stat points (C)">+{game.points}</span>}
-        <GoldCounter value={game.gold} />
       </div>
       <Bar kind="hp" value={game.hp} max={st.maxHp} />
       <Bar kind="mp" value={game.mp} max={st.maxMp} />
       <Bar kind="sp" value={stamina} max={MAX_STAMINA} />
       <Bar kind="xp" value={game.xp} max={xpToNext(game.level)} />
-      <div className="rpg-clock">{clockText(game.clock)}</div>
+      <div className="rpg-status-foot">
+        <span className="rpg-clock">{clockText(game.clock)}</span>
+        <GoldCounter value={game.gold} />
+      </div>
     </div>
   )
 }

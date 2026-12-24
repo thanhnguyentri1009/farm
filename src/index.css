@@ -1277,6 +1277,27 @@ body,
   font-weight: 700;
 }
 
+/* chỉ tên được co lại (…); cấp, điểm, vàng luôn nguyên một dòng */
+.rpg-name > * { flex: none; }
+.rpg-name .rpg-charname {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rpg-name .rpg-points { margin-left: auto; }
+
+.rpg-status-foot {
+  display: flex;
+  flex-wrap: wrap; /* điện thoại + nhiều vàng: vàng xuống dòng riêng */
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 8px;
+  margin-top: 6px;
+  white-space: nowrap;
+}
+
 .rpg-level {
   padding: 1px 6px;
   border-radius: 4px;

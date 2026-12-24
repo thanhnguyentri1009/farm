@@ -3,9 +3,12 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { addColliders, type Collider } from '../../shared/engine/colliders'
 import { usePbr } from '../../shared/engine/usePbr'
+import type { GuildMat } from '../../shared/guild/kit'
+import { useGuildMaterials } from '../../shared/guild/materials'
 import { IS_MOBILE } from '../../shared/engine/config'
 import { cityOf } from '../data/cities'
 import { ORES, itemDef } from '../data/items'
+import { MONSTERS } from '../data/monsters'
 import { OUT, OUT_GATE, outskirtsOf, trailX, type Outskirts as Layout } from '../data/outskirts'
 import { questDef } from '../data/quests'
 import { STREET, GATE_Z } from '../data/town'
@@ -20,6 +23,8 @@ import { useRpg, type Interactable } from '../systems/rpgStore'
 import { seedOf } from '../core/rng'
 import { sfx } from '../core/audio'
 import { cancelMining, startMining, stepMining, strikeMining, useGather } from './gather'
+import { GATE_HALF, WALL_Z, buildOuterWall, outerWallColliders } from './outerWall'
+import { gateSignTex } from './townSigns'
 import { runtime, type SceneRuntime } from './runtime'
 import { setMapProvider, townLayer, type MapLayer } from './mapData'
 import { travelTo } from './travel'
@@ -42,32 +47,16 @@ const ORE_MAT = new THREE.MeshStandardMaterial({ roughness: 0.6, metalness: 0.25
 const HERB_MAT = new THREE.MeshStandardMaterial({ roughness: 0.8, flatShading: true })
 const SPOT_GEO = new THREE.BoxGeometry(0.7, 0.5, 0.5).translate(0, 0.25, 0)
 const SPOT_MAT = new THREE.MeshStandardMaterial({ color: '#9a6a3a', emissive: '#5a3a10', emissiveIntensity: 0.4 })
-const WALL_MAT = new THREE.MeshStandardMaterial({ color: '#9a9184', roughness: 0.95 })
-const DOOR_MAT = new THREE.MeshStandardMaterial({ color: '#5a4030', roughness: 0.9 })
 const HERB_COLORS: Record<string, string> = { 'herb-moonleaf': '#b9e6c4', 'herb-sunroot': '#e0a24a', 'herb-frostcap': '#8fc6ea' }
 
 const floorAt = () => 0
-
-/** Tường thành phía bắc với cổng mở ở giữa (đứng ở cổng bấm E để về thị trấn) */
-const WALL_Z = 1.6
-const GATE_HALF = 2.4
-function wallBoxes(): Collider[] {
-  const w0 = (OUT.x0 - 4 + -GATE_HALF) / 2
-  const hw = (-GATE_HALF - (OUT.x0 - 4)) / 2
-  return [
-    { kind: 'box', x: w0, z: WALL_Z, rotY: 0, hw, hd: 0.6 },
-    { kind: 'box', x: -w0, z: WALL_Z, rotY: 0, hw, hd: 0.6 },
-    // cổng đóng phía sau người chơi (không đi xuyên ra khỏi scene)
-    { kind: 'box', x: 0, z: WALL_Z + 0.6, rotY: 0, hw: GATE_HALF, hd: 0.2 },
-  ]
-}
 
 function nodeColliders(l: Layout): Collider[] {
   return [
     ...l.trees.map((t): Collider => ({ kind: 'circle', x: t.x, z: t.z, r: 0.35 * t.s })),
     ...l.rocks.filter((r) => r.s > 0.8).map((r): Collider => ({ kind: 'circle', x: r.x, z: r.z, r: 0.5 * r.s })),
     ...l.ores.map((o): Collider => ({ kind: 'circle', x: o.x, z: o.z, r: 0.6 })),
-    ...wallBoxes(),
+    ...outerWallColliders(),
   ]
 }
 
@@ -110,22 +99,50 @@ function trailGeometry() {
 }
 const TRAIL_GEO = trailGeometry()
 
+/** Đường mòn cho bản đồ (cùng công thức với TRAIL_GEO) */
+const TRAIL_PTS = Array.from({ length: 41 }, (_, i) => ({ x: trailX(-i * 2.9), z: -i * 2.9 }))
+
+/** Phần tĩnh của bản đồ ngoại ô, dựng một lần khi vào scene */
 function outskirtsMap(l: Layout): MapLayer {
+  const c = cityOf(l.city)
+  const ores = [...new Set(l.ores.map((o) => o.ore))]
   return {
+    title: `${c.name} Outskirts`,
+    subtitle: `Recommended level ${c.levels[0]}–${c.levels[1]}`,
+    theme: 'land',
     rects: [
-      { x0: OUT.x0, x1: OUT.x1, z0: OUT.z0, z1: OUT.z1, color: '#4d6b3a' },
-      { x0: -GATE_HALF, x1: GATE_HALF, z0: 0, z1: 2.5, color: '#a39887' },
+      { x0: OUT.x0, x1: OUT.x1, z0: OUT.z0, z1: 0, color: '#b3c486', kind: 'ground' },
+      { x0: OUT.x0, x1: -GATE_HALF, z0: 0, z1: 1.6, color: '#a89c88', kind: 'building' },
+      { x0: GATE_HALF, x1: OUT.x1, z0: 0, z1: 1.6, color: '#a89c88', kind: 'building' },
     ],
-    points: [
-      ...l.ores.map((o) => ({ x: o.x, z: o.z, color: ORES[o.ore].color, r: 2 })),
-      ...l.camps.map((c) => ({ x: c.x, z: c.z, color: '#d8433a', r: 3.5 })),
-      { x: OUT_GATE.x, z: OUT_GATE.z, color: '#ffe9a8', r: 3, label: 'To town' },
-      ...l.spots.map((s) => ({ x: s.x, z: s.z, color: '#ffd34d', r: 3, label: '?' })),
+    paths: [
+      { pts: TRAIL_PTS, width: 4, color: '#a98d5c' },
+      { pts: TRAIL_PTS, width: 3, color: '#d2b985' },
+    ],
+    trees: l.trees.map((t) => ({ x: t.x, z: t.z, r: t.s * 1.5 })),
+    places: [
+      ...l.herbs.map((h) => ({ x: h.x, z: h.z, icon: '', color: '#5fd06a', small: true })),
+      ...l.ores.map((o) => ({ x: o.x, z: o.z, icon: '', color: ORES[o.ore].color, small: true })),
+      { x: l.landmark.x, z: l.landmark.z, icon: '🏚️', label: 'Old Windmill', color: '#8a5a34' },
+      ...l.camps.map((k) => {
+        const m = MONSTERS[k.mobs[0].id]
+        return { x: k.x, z: k.z, icon: k.mobs.some((b) => b.elite) ? '👹' : '⚔️', label: `${m.name} Lv ${m.level}`, color: '#c0392b' }
+      }),
+      { x: OUT_GATE.x, z: OUT_GATE.z, icon: '🚪', label: `To ${c.name}`, color: '#8a5a34' },
+    ],
+    marks: [],
+    legend: [
+      { icon: '🚪', label: 'Town gate' },
+      { icon: '⚔️', label: 'Monster camp' },
+      { icon: '👹', label: 'Elite camp' },
+      { icon: '🏚️', label: 'Landmark' },
+      { icon: '', label: 'Herbs', color: '#5fd06a' },
+      ...ores.map((o) => ({ icon: '', label: ORES[o].name, color: ORES[o].color })),
     ],
     cx: 0,
     cz: (OUT.z0 + OUT.z1) / 2,
-    w: OUT.x1 - OUT.x0 + 8,
-    h: OUT.z1 - OUT.z0 + 8,
+    w: OUT.x1 - OUT.x0 + 6,
+    h: OUT.z1 - OUT.z0 + 6,
   }
 }
 
@@ -210,7 +227,8 @@ export function Outskirts() {
       },
     }
     runtime.current = rt
-    setMapProvider(() => outskirtsMap(l))
+    const map = outskirtsMap(l)
+    setMapProvider(() => ({ ...map, marks: activeSpots(l).map((s) => ({ x: s.x, z: s.z, text: '!' as const })) }))
     const offExit = onInteract('exit', () => travelTo('town', { x: STREET.cx, z: GATE_Z + 3.2, facing: 0 }, c.name))
     const offNode = onInteract('node', (t) => {
       if (t.kind !== 'node') return
@@ -253,19 +271,7 @@ export function Outskirts() {
         <planeGeometry args={[W, D]} />
       </mesh>
       <mesh geometry={TRAIL_GEO} material={trailMat} receiveShadow />
-      {/* tường thành phía sau cổng */}
-      <mesh position={[(OUT.x0 - 4 - GATE_HALF) / 2, 1.6, WALL_Z]} material={WALL_MAT} castShadow receiveShadow>
-        <boxGeometry args={[-GATE_HALF - (OUT.x0 - 4), 3.2, 1.2]} />
-      </mesh>
-      <mesh position={[(OUT.x1 + 4 + GATE_HALF) / 2, 1.6, WALL_Z]} material={WALL_MAT} castShadow receiveShadow>
-        <boxGeometry args={[OUT.x1 + 4 - GATE_HALF, 3.2, 1.2]} />
-      </mesh>
-      <mesh position={[0, 4, WALL_Z]} material={WALL_MAT} castShadow>
-        <boxGeometry args={[GATE_HALF * 2 + 1.6, 1.6, 1.4]} />
-      </mesh>
-      <mesh position={[0, 1.6, WALL_Z + 0.7]} material={DOOR_MAT}>
-        <boxGeometry args={[GATE_HALF * 2, 3.2, 0.1]} />
-      </mesh>
+      <CityWall name={c.name} roof={c.palette.roof} awning={c.palette.awning} />
       <instancedMesh ref={trunks} args={[TRUNK_GEO, TRUNK_MAT, l.trees.length]} castShadow={!IS_MOBILE} />
       <instancedMesh ref={crowns} args={[CROWN_GEO, crownMat, l.trees.length]} castShadow={!IS_MOBILE} />
       <instancedMesh ref={rocks} args={[ROCK_GEO, ROCK_MAT, l.rocks.length]} castShadow receiveShadow />
@@ -276,6 +282,27 @@ export function Outskirts() {
       <MobViews floorAt={floorAt} />
       <BattleFx floorAt={floorAt} />
       <WorldLabels floorAt={floorAt} />
+    </>
+  )
+}
+
+const SIGN_GEO = new THREE.PlaneGeometry(3.6, 0.9).rotateY(Math.PI)
+/** Vật liệu nào đổ bóng */
+const WALL_CAST: Partial<Record<GuildMat, boolean>> = { stone: true, roof: true, plaster: !IS_MOBILE }
+
+/** Tường thành + cổng phía bắc (đứng ở cổng bấm E để về thị trấn) */
+function CityWall({ name, roof, awning }: { name: string; roof: string; awning: string }) {
+  const mats = useGuildMaterials()
+  const geos = useMemo(() => buildOuterWall({ roof, awning }), [roof, awning])
+  const sign = useMemo(() => new THREE.MeshStandardMaterial({ map: gateSignTex(name), roughness: 0.8 }), [name])
+  useEffect(() => () => Object.values(geos).forEach((g) => g.dispose()), [geos])
+  useEffect(() => () => sign.dispose(), [sign])
+  return (
+    <>
+      {(Object.keys(geos) as GuildMat[]).map((key) => (
+        <mesh key={key} geometry={geos[key]} material={mats[key]} castShadow={WALL_CAST[key] ?? false} receiveShadow />
+      ))}
+      <mesh geometry={SIGN_GEO} material={sign} position={[0, 5.55, WALL_Z - 0.86]} />
     </>
   )
 }

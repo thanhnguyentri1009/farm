@@ -306,7 +306,22 @@
   pointer-events: auto;
   cursor: pointer;
 }
-.rpg-bigmap { max-width: calc(100vw - 24px); max-height: calc(100vh - 24px); border: 3px solid var(--rpg-gold); border-radius: 10px; }
+.rpg-mapwin.rpg-panel { width: min(980px, calc(100vw - 24px)); height: min(760px, calc(100vh - 24px)); }
+.rpg-mapwin .rpg-shop-head small { opacity: 0.8; font-style: italic; }
+.rpg-map-body { flex: 1; min-height: 0; display: flex; }
+.rpg-map-view { position: relative; flex: 1; min-width: 0; min-height: 0; }
+.rpg-map-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rpg-map-side { width: 220px; padding: 12px 14px; overflow-y: auto; border-left: 3px solid #8a5a34; background: #e3d0a2; color: var(--rpg-ink); font-size: 14px; }
+.rpg-map-side h3 { margin: 0 0 6px; padding-bottom: 4px; border-bottom: 1px solid #b39a6c; font-size: 16px; }
+.rpg-map-side ul { list-style: none; margin: 0 0 14px; padding: 0; }
+.rpg-map-side li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.rpg-map-side i { flex: none; width: 20px; text-align: center; font-style: normal; }
+.rpg-map-side i.you { color: #e0402a; transform: rotate(-90deg); }
+.rpg-map-side i.gem { width: 10px; height: 10px; margin: 0 5px; border: 1px solid #3b2a1a; transform: rotate(45deg); }
+.rpg-map-side p { margin: 0 0 8px; }
+.rpg-map-side p b { display: inline-block; width: 18px; border-radius: 9px; background: #f0b52a; text-align: center; }
+.rpg-map-side p b.ready { background: #4fa04a; color: #fff; }
+.rpg-map-side p small { display: block; margin-left: 22px; opacity: 0.75; }
 
 /* ─── Chiến đấu ─── */
 .rpg-skills {
@@ -368,6 +383,9 @@
   .rpg-trade, .rpg-craft, .rpg-char { grid-template-columns: 1fr; }
   .rpg-tracker { top: auto; bottom: 150px; width: 200px; }
   .rpg-minimap { width: 100px; height: 100px; }
+  .rpg-map-body { flex-direction: column; }
+  .rpg-map-side { width: auto; max-height: 26%; border-left: 0; border-top: 3px solid #8a5a34; }
+  .rpg-map-side ul { display: grid; grid-template-columns: 1fr 1fr; }
   .rpg-help { display: none; }
 }
 

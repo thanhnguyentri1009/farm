@@ -1,3 +1,4 @@
+import type * as THREE from 'three'
 import { canvasTexture } from '../../shared/engine/meshUtils'
 import { SERVICES } from '../data/town'
 import { GATE_CELL, GROTTO_CELL, SERVICE_ORDER, TOWN_ATLAS, boardCell, iconCell, type Cell } from './townAtlas'
@@ -51,6 +52,14 @@ function roundIcon(g: CanvasRenderingContext2D, [x, y, w, h]: Cell, icon: string
   g.textAlign = 'center'
   g.textBaseline = 'middle'
   g.fillText(icon, cx, cy + 4)
+}
+
+const gateSigns = new Map<string, THREE.CanvasTexture>()
+/** Biển tên thành phố treo ngoài cổng (mỗi thành phố một texture nhỏ, dùng lại) */
+export function gateSignTex(city: string) {
+  let t = gateSigns.get(city)
+  if (!t) gateSigns.set(city, (t = canvasTexture(512, 128, (g) => board(g, [0, 0, 512, 128], city, '#C2933F'))))
+  return t
 }
 
 export const townSignTex = canvasTexture(TOWN_ATLAS, TOWN_ATLAS, (g) => {

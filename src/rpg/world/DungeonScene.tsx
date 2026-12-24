@@ -11,7 +11,7 @@ import { BattleFx, WorldLabels } from '../entities/BattleFx'
 import { MobViews } from '../entities/MobViews'
 import { player } from '../entities/playerState'
 import { bossCleared, drinkFountain, openChest } from '../systems/dungeon'
-import { generateFloor, roomAt, type Floor } from '../systems/dungeonGen'
+import { CORRIDOR, generateFloor, roomAt, type Floor } from '../systems/dungeonGen'
 import { nodeReady } from '../systems/gathering'
 import { onInteract } from '../systems/interact'
 import { useRpg, type Interactable } from '../systems/rpgStore'
@@ -61,18 +61,54 @@ const REACH = 2
 /** Trạng thái phòng trong tầng (biến module của scene, dựng lại mỗi tầng) */
 type RoomState = { cleared: boolean; locked: boolean; visited: boolean; used: boolean; mobs: Mob[] }
 
-function dungeonMap(f: Floor, rooms: RoomState[]): MapLayer {
+const ROOM_ICON: Record<Floor['rooms'][number]['type'], [icon: string, label: string] | null> = {
+  start: ['🌀', 'Entrance'],
+  stairs: ['🪜', 'Stairs down'],
+  boss: ['👑', 'Boss'],
+  treasure: ['💰', 'Treasure'],
+  rest: ['💧', 'Healing spring'],
+  mining: ['⛏️', 'Mining room'],
+  combat: null,
+}
+
+/** Phòng đã vào hiện đầy đủ; phòng kề chưa vào chỉ hiện khung nét đứt */
+function dungeonMap(f: Floor, rooms: RoomState[], name: string): MapLayer {
   const rects: MapLayer['rects'] = []
-  const points: MapLayer['points'] = []
+  const paths: MapLayer['paths'] = []
+  const places: MapLayer['places'] = []
+  const hinted = new Set<number>()
+  for (const [a, b] of f.links) {
+    if (!rooms[a].visited && !rooms[b].visited) continue
+    paths.push({ pts: [f.rooms[a], f.rooms[b]].map((r) => ({ x: r.x, z: r.z })), width: CORRIDOR, color: '#5d5366' })
+    for (const i of [a, b]) if (!rooms[i].visited) hinted.add(i)
+  }
   for (const rm of f.rooms) {
-    if (!rooms[rm.i].visited) continue
-    rects.push({ x0: rm.x - rm.w / 2, x1: rm.x + rm.w / 2, z0: rm.z - rm.d / 2, z1: rm.z + rm.d / 2, color: rooms[rm.i].locked ? '#7a3a32' : '#6a6458' })
-    const icon = { start: '#c7a0ff', stairs: '#7fd3ff', boss: '#ff5b4a', treasure: '#ffd34d', rest: '#6fd0ff', mining: '#c07a45', combat: '' }[rm.type]
-    if (icon) points.push({ x: rm.x, z: rm.z, color: icon, r: 3.5 })
+    const { visited, locked } = rooms[rm.i]
+    if (!visited && !hinted.has(rm.i)) continue
+    rects.push({
+      x0: rm.x - rm.w / 2, x1: rm.x + rm.w / 2, z0: rm.z - rm.d / 2, z1: rm.z + rm.d / 2,
+      color: locked ? '#7a3a32' : visited ? '#6d6275' : '#352e3d', kind: visited ? 'room' : 'unknown',
+    })
+    const icon = visited ? ROOM_ICON[rm.type] : (['❓', ''] as const)
+    if (icon) places.push({ x: rm.x, z: rm.z, icon: icon[0], label: icon[1], color: visited ? '#c9b78e' : '#75697f' })
   }
   const xs = f.rooms.map((r) => r.x)
   const zs = f.rooms.map((r) => r.z)
-  return { rects, points, cx: (Math.min(...xs) + Math.max(...xs)) / 2, cz: (Math.min(...zs) + Math.max(...zs)) / 2, w: Math.max(...xs) - Math.min(...xs) + 30, h: Math.max(...zs) - Math.min(...zs) + 30 }
+  return {
+    title: name,
+    subtitle: `Floor ${f.floor}`,
+    theme: 'cave',
+    rects,
+    paths,
+    trees: [],
+    places,
+    marks: [],
+    legend: [...Object.values(ROOM_ICON).flatMap((v) => (v ? [{ icon: v[0], label: v[1] }] : [])), { icon: '❓', label: 'Unexplored' }, { icon: '', label: 'Locked — defeat all monsters', color: '#7a3a32' }],
+    cx: (Math.min(...xs) + Math.max(...xs)) / 2,
+    cz: (Math.min(...zs) + Math.max(...zs)) / 2,
+    w: Math.max(...xs) - Math.min(...xs) + 30,
+    h: Math.max(...zs) - Math.min(...zs) + 30,
+  }
 }
 
 export function DungeonScene() {
@@ -209,7 +245,7 @@ export function DungeonScene() {
       findNear,
       area: () => `${c.dungeon} — Floor ${f.floor}${f.last ? ' (deepest)' : ''}`,
     }
-    setMapProvider(() => dungeonMap(f, rooms))
+    setMapProvider(() => dungeonMap(f, rooms, c.dungeon))
     const off = onInteract('node', (t) => {
       if (t.kind !== 'node') return
       if (useGather.getState().active) return strikeMining()
