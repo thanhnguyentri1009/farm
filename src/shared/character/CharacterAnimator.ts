@@ -159,8 +159,9 @@ export class CharacterAnimator {
 
   dispose() {
     this.mixer.removeEventListener('finished', this.onFinished)
+    // không uncacheRoot: StrictMode gắn lại effect và restart() cần dùng lại các action này.
+    // Mixer thuộc riêng instance nên được dọn cùng instance.
     this.mixer.stopAllAction()
-    this.mixer.uncacheRoot(this.mixer.getRoot())
     this.current = null
   }
 

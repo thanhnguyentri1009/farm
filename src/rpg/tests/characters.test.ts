@@ -136,6 +136,17 @@ describe('KayKit characters', () => {
     ch.dispose()
   })
 
+  it('survives dispose + restart (React StrictMode remounts effects)', () => {
+    const ch = createCharacter(prepareScene(models.Knight!.scene, scale), clips, weapons)
+    ch.animator.restart()
+    ch.dispose()
+    ch.animator.restart()
+    ch.animator.setMotion(3)
+    ch.animator.update(0.1)
+    expect(ch.animator.state).toBe('walk')
+    ch.dispose()
+  })
+
   it('two NPCs of the same model animate independently', () => {
     const p = prepareScene(models.Barbarian!.scene, scale)
     const a = createCharacter(p, clips, weapons, { npc: true })
