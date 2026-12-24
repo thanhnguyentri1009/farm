@@ -4,6 +4,7 @@ import { MONSTERS } from '../data/monsters'
 import { itemDef } from '../data/items'
 import { NPCS } from '../data/town'
 import { lootSeed, onDeath, onKill, pickUp, rollLoot } from '../systems/combat'
+import { endlessVitals } from '../systems/perks'
 import { useRpg } from '../systems/rpgStore'
 import { clone } from '../systems/state'
 import { travelTo } from '../world/travel'
@@ -67,6 +68,7 @@ export function BattleDriver({ zone, inDungeon, seed }: { zone: number; inDungeo
     battle.onHurt = (amount) => {
       const st = useRpg.getState()
       if (dead) return
+      if (endlessVitals()) return sfx('hurt')
       const g = clone(st.game)
       g.hp = Math.max(0, g.hp - Math.max(1, Math.round(amount * guardFactor())))
       st.setGame(g)

@@ -1,13 +1,15 @@
 import { MONSTERS } from '../data/monsters'
 import { BASIC, DODGE, SKILLS, WIND_SPEED, type Skill } from '../data/skills'
 import { attackPower, weaponKind } from '../systems/combat'
+import { endlessVitals } from '../systems/perks'
 import { playerStats } from '../systems/stats'
 import { useRpg } from '../systems/rpgStore'
 import { clone } from '../systems/state'
 import { sfx } from '../core/audio'
-import { addMark, addNum, addShot, battle, explode, hitMob, nearestMob } from './battle'
+import { addNum, addShot, battle, explode, hitMob, nearestMob } from './battle'
 import { player } from './playerState'
 import { playerFx } from './playerFx'
+import { castFx } from './skillFx'
 import { runtime } from '../world/runtime'
 
 /*
@@ -46,6 +48,7 @@ function faceTarget(range: number) {
 }
 
 function spendMp(cost: number) {
+  if (endlessVitals()) return true
   const st = useRpg.getState()
   if (st.game.mp < cost) {
     st.notify('Not enough MP', true)
@@ -111,7 +114,6 @@ function castSkill(i: number) {
   const fz = Math.cos(player.facing)
   switch (e.type) {
     case 'aoe':
-      addMark(player.x, player.z, e.radius, 0.3)
       for (const m of battle.mobs) if (m.state !== 'dead' && Math.hypot(m.x - player.x, m.z - player.z) < e.radius + 0.4 * MONSTERS[m.id].size) hitMob(m, atk, e.mult, ps.crit, { slow: e.slow })
       sfx('magic')
       break
@@ -174,6 +176,9 @@ function castSkill(i: number) {
       break
     }
   }
+  // sau switch: hướng nhìn đã xoay về mục tiêu
+  castFx(sk, player.x, player.z, player.facing)
+  if (sk.id === 'moon' || sk.id === 'rain' || sk.id === 'storm') battle.shake = Math.max(battle.shake, 0.3)
   pc.swing = 1
   if (e.type !== 'heal' && e.type !== 'buff') playerFx.attack++
   else playerFx.interact++
@@ -191,8 +196,11 @@ export function stepPlayerCombat(dt: number, stamina: { value: number }, moveX: 
   if (pc.mpRegen >= 2) {
     pc.mpRegen = 0
     const st = useRpg.getState()
-    const max = playerStats(st.game).maxMp
-    if (st.game.mp < max) {
+    const { maxHp, maxMp: max } = playerStats(st.game)
+    if (endlessVitals()) {
+      // bù cả phần thiếu từ trước (bản lưu cũ, vừa lên cấp hoặc đổi đồ)
+      if (st.game.hp < maxHp || st.game.mp < max) st.setGame({ ...clone(st.game), hp: maxHp, mp: max })
+    } else if (st.game.mp < max) {
       const g = clone(st.game)
       g.mp = Math.min(max, g.mp + 1)
       st.setGame(g)

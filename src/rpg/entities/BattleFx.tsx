@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { MONSTERS } from '../data/monsters'
 import { RARITY } from '../data/items'
 import { battle } from './battle'
+import { SkillFxView } from './SkillFxView'
 import type { SceneRuntime } from '../world/runtime'
 
 /*
@@ -104,6 +105,7 @@ export function BattleFx({ floorAt }: { floorAt: SceneRuntime['floorAt'] }) {
       <instancedMesh ref={poison} args={[DISC_GEO, POISON_MAT, battle.marks.length]} frustumCulled={false} renderOrder={1} />
       <instancedMesh ref={lines} args={[LINE_GEO, MARK_MAT, battle.marks.length]} frustumCulled={false} renderOrder={1} />
       <instancedMesh ref={pillars} args={[PILLAR_GEO, PILLAR_MAT, battle.pickups.length]} frustumCulled={false} />
+      <SkillFxView />
     </>
   )
 }

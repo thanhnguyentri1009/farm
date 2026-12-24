@@ -4,6 +4,7 @@ import { resolveCollisions } from '../../shared/engine/colliders'
 import { damage, monsterStats, type Drop } from '../systems/combat'
 import { player } from './playerState'
 import { playerFx } from './playerFx'
+import { fireBurst, hitFx } from './skillFx'
 
 /*
  * Trạng thái trận đánh của scene hiện tại (biến module, đổi mỗi bước, không qua React).
@@ -174,6 +175,7 @@ export function hitMob(m: Mob, atk: number, mult: number, crit: number, extra: {
   const r = damage(atk, mult * armored * flying, m.def, battle.rand, crit)
   m.hp -= r.amount
   m.flash = 0.15
+  hitFx(m.x, m.z, MONSTERS[m.id].size, r.crit, !!extra.poison)
   if (extra.poison) {
     m.poisonUntil = battle.time + 5
     m.poisonDps = Math.max(1, Math.round(atk * 0.06))
@@ -216,6 +218,13 @@ export function hurtPlayer(atk: number, mult: number, fromX: number, fromZ: numb
 
 // ─── Đạn ───
 
+/** Cầu lửa nổ tại chỗ */
+function burstShot(s: Shot, atk: number, crit: number) {
+  fireBurst(s.x, s.z, s.explode)
+  battle.shake = Math.max(battle.shake, 0.18)
+  explode(s.x, s.z, s.explode, atk, s.mult, crit)
+}
+
 export function stepShots(dt: number, playerAtk: number, crit: number) {
   for (const s of battle.shots) {
     if (!s.alive) continue
@@ -223,13 +232,13 @@ export function stepShots(dt: number, playerAtk: number, crit: number) {
     s.z += s.dz * s.speed * dt
     s.life -= dt
     if (s.life <= 0) {
-      if (s.player && s.explode) explode(s.x, s.z, s.explode, playerAtk, s.mult, crit)
+      if (s.player && s.explode) burstShot(s, playerAtk, crit)
       s.alive = false
       continue
     }
     const block = resolveCollisions(s.x, s.z, 0.05, 0)
     if (Math.abs(block.x - s.x) + Math.abs(block.z - s.z) > 1e-4) {
-      if (s.player && s.explode) explode(s.x, s.z, s.explode, playerAtk, s.mult, crit)
+      if (s.player && s.explode) burstShot(s, playerAtk, crit)
       s.alive = false
       continue
     }
@@ -238,7 +247,7 @@ export function stepShots(dt: number, playerAtk: number, crit: number) {
         if (m.state === 'dead') continue
         const r = 0.5 * MONSTERS[m.id].size + 0.2
         if (Math.hypot(m.x - s.x, m.z - s.z) < r) {
-          if (s.explode) explode(s.x, s.z, s.explode, playerAtk, s.mult, crit)
+          if (s.explode) burstShot(s, playerAtk, crit)
           else hitMob(m, playerAtk, s.mult, crit, { poison: s.poison, slow: s.slow })
           s.alive = false
           break
@@ -252,7 +261,6 @@ export function stepShots(dt: number, playerAtk: number, crit: number) {
 }
 
 export function explode(x: number, z: number, radius: number, atk: number, mult: number, crit: number, slow = 0) {
-  addMark(x, z, radius, 0.25)
   for (const m of battle.mobs) if (m.state !== 'dead' && Math.hypot(m.x - x, m.z - z) < radius + 0.4 * MONSTERS[m.id].size) hitMob(m, atk, mult, crit, { slow })
 }
 
