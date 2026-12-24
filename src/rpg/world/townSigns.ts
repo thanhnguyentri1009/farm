@@ -1,0 +1,64 @@
+import { canvasTexture } from '../../shared/engine/meshUtils'
+import { SERVICES } from '../data/town'
+import { GATE_CELL, GROTTO_CELL, SERVICE_ORDER, TOWN_ATLAS, boardCell, iconCell, type Cell } from './townAtlas'
+
+/** Texture biển hiệu của Deerbrook: biển tên gỗ viền màu cửa hàng + biển tròn biểu tượng */
+
+const SERIF = 'Georgia, "Times New Roman", serif'
+
+function fitText(g: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number, size: number, color: string) {
+  g.font = `bold ${size}px ${SERIF}`
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  const w = g.measureText(text).width
+  g.save()
+  g.translate(x, y)
+  g.scale(Math.min(1, maxW / w), 1)
+  g.fillStyle = color
+  g.fillText(text, 0, 0)
+  g.restore()
+}
+
+function board(g: CanvasRenderingContext2D, [x, y, w, h]: Cell, text: string, color: string, icon?: string) {
+  g.fillStyle = '#2B1D14'
+  g.fillRect(x, y, w, h)
+  g.strokeStyle = color
+  g.lineWidth = 10
+  g.strokeRect(x + 6, y + 6, w - 12, h - 12)
+  g.strokeStyle = '#C2933F'
+  g.lineWidth = 3
+  g.strokeRect(x + 16, y + 16, w - 32, h - 32)
+  if (icon) {
+    g.font = `64px ${SERIF}`
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.fillText(icon, x + 70, y + h / 2 + 4)
+  }
+  fitText(g, text.toUpperCase(), x + (icon ? w / 2 + 40 : w / 2), y + h / 2 + 3, w - (icon ? 170 : 60), 54, '#F0E3C4')
+}
+
+function roundIcon(g: CanvasRenderingContext2D, [x, y, w, h]: Cell, icon: string, color: string) {
+  const cx = x + w / 2
+  const cy = y + h / 2
+  g.fillStyle = color
+  g.beginPath()
+  g.arc(cx, cy, w / 2 - 4, 0, Math.PI * 2)
+  g.fill()
+  g.strokeStyle = '#C2933F'
+  g.lineWidth = 6
+  g.stroke()
+  g.font = `70px ${SERIF}`
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  g.fillText(icon, cx, cy + 4)
+}
+
+export const townSignTex = canvasTexture(TOWN_ATLAS, TOWN_ATLAS, (g) => {
+  SERVICE_ORDER.forEach((id, i) => {
+    const s = SERVICES[id]
+    board(g, boardCell(i), s.name, s.color, s.icon)
+    roundIcon(g, iconCell(i), s.icon, s.color)
+  })
+  board(g, GATE_CELL, 'Deerbrook', '#C2933F')
+  board(g, GROTTO_CELL, 'Slime Grotto', '#4F8A4C', '🕳️')
+})

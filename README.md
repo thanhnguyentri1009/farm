@@ -30,3 +30,19 @@ If you are developing a production application, we recommend enabling type-aware
 ```
 
 See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+
+## Adventurer RPG mode (default)
+
+The app now opens in RPG mode. Add `?farm` to the URL to play the farm instead.
+
+- `npm run dev`, then open http://localhost:5173
+- `npm test` runs the logic tests (economy, quests, combat, dungeon generator over 1000 seeds, town reachability)
+- Controls: WASD move, Shift run, click to lock the mouse, left click attack (outside town), right click block/aim,
+  Space dodge, 1–4 skills, Q/R potions, E interact, I bag, C character, J quests, M map, Esc menu.
+  On phones every action has a HUD button.
+- Loop: take a quest at the guild (north end of town) → buy a pickaxe and potions at the market → leave through the
+  south gate to the outskirts (mining, herbs, monsters) → enter the dungeon gate inside town → turn in at the guild,
+  promote, and take the coach to the next city.
+- Code: `src/rpg/` (`data/` tables, `systems/` pure game logic, `world/` scenes, `entities/` player and monsters, `ui/` HUD and windows).
+  The save is `rpg-save-v1` (cloud-synced like the farm save).
+- In dev, press the backquote key to open the dev panel (gold, levels, items, next day).

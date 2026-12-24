@@ -20,18 +20,24 @@ Stack: Vite + React 19 + TypeScript + Three.js (@react-three/fiber, drei) + zust
 
 ## Structure
 
-- `src/game/`: pure data and logic (config, store, terrain, river, fish, fishing, placement, colliders…). No JSX.
-- `src/components/`: 3D components (`Scene.tsx` assembles everything) and the HUD (`Hud.tsx`, HTML layered over the canvas)
-- `src/game/config.ts`: every layout constant (building positions, land size, sun, grass…). Don't scatter magic numbers elsewhere.
-- `src/game/store.ts`: main state (`useFarm`, persisted to localStorage). `placement.ts`: building positions (`usePlacement`, persisted).
-  `fishing.ts`: fishing state (not persisted). `items.ts`: slot inventory (6 hand slots + 24–48 backpack slots, stacks of 99).
+- `src/main.tsx`: login, then opens the RPG (`src/rpg/`) or the farm with `?farm` (`src/farm/FarmApp.tsx`).
+- `src/shared/`: used by both modes.
+  `account/` (Supabase login, `cloudSave.ts`), `engine/` (`config.ts`, `input.ts`, `colliders.ts`, `geoKit.ts`, `usePbr.ts`,
+  `StaticMerge`, `TouchControls`, `PerfProbe`), `character/` (chibi model), `guild/` (the Adventurers' Guild building).
+- `src/farm/`: the farming game.
+  `data/` pure tables (crops, animals, fish, bikes, seasons… no store imports), `state/` zustand stores and game logic,
+  `world/` layout and geometry helpers (no JSX), `scene/` 3D components (`Scene.tsx` assembles everything), `ui/` HTML HUD.
+- `src/shared/engine/config.ts`: every layout constant (building positions, land size, sun, grass…). Don't scatter magic numbers elsewhere.
+- `src/farm/state/farmStore.ts`: main state (`useFarm`, persisted to localStorage). `placement.ts`: building positions (`usePlacement`, persisted).
+  `fishingStore.ts`: fishing state (not persisted). `inventory.ts`: slot inventory (6 hand slots + 24–48 backpack slots, stacks of 99).
   Every item lives in `slots`. Read counts with `countOf`, change them only through `addItem` / `removeItem`, and handle "inventory full".
-- `src/game/town.ts`: layout of the town south of the gate (lots, shop areas, colliders, ground flattening).
+- `src/farm/world/town.ts`: layout of the town south of the gate (lots, shop areas, colliders, ground flattening).
   `townParts.ts` builds the whole town into ~9 merged meshes (one per material, colours in vertex colours).
-  `seasons.ts`: seasons change daily; in-season crops pay more. `bikes.ts` / `bikeModel.ts`: holding a bike = riding it.
-- `src/game/island.ts`: the world is an island (farm + river + town) in the sea (`Water.tsx`). `coastDistance` shapes the
+  `farm/data/seasons.ts`: seasons change daily; in-season crops pay more. `bikes.ts` / `world/bikeModel.ts`: holding a bike = riding it.
+- `src/farm/world/island.ts`: the world is an island (farm + river + town) in the sea (`scene/Water.tsx`). `coastDistance` shapes the
   beach in `getHeight`, and the player walks anywhere on land up to the waterline (`keepOnIsland`). The town is fenced by hedge
   colliders and entered from the farm gate. Beyond the grass radius the ground is tinted as lawn (`lawnAmount`).
+- `src/rpg/`: the RPG. `data/` tables, `systems/` pure logic + `rpgStore.ts`, `world/` scenes, `entities/` player and monsters, `ui/` HUD and windows, `tests/` (vitest).
 - `public/assets/`: PBR textures (Poly Haven), HDRI, GLB models
 
 ---
@@ -64,7 +70,7 @@ report.** If a change goes over budget, optimize it before calling it done.
 
 **Per-frame loop (`useFrame`)**
 - Don't allocate in `useFrame`: no `new THREE.Vector3()`, no new arrays or objects. Create them once with `useMemo` / `useRef` and reuse them.
-- Don't call React or zustand `setState` every frame. Only `set` when the value **actually changes**: compare first, as `setAim` and `canCast` do in `Player.tsx`.
+- Don't call React or zustand `setState` every frame. Only `set` when the value **actually changes**: compare first, as `setAim` and `canCast` do in `farm/scene/Player.tsx`.
 - Inside loops, read stores with `useX.getState()`, not through hooks.
 - Positions that change continuously (a building being carried, animals walking around) live in module variables (`live`, `motions`), not in React state.
 - Heavy work (building geometry, generating tree, grass or field positions) runs once, in `useMemo` / `useLayoutEffect` or at module level.
@@ -88,11 +94,11 @@ report.** If a change goes over budget, optimize it before calling it done.
 
 - **Strict TypeScript**, no `any`. Keep types next to their data (`type FishId = ...`, `Record<FishId, FishInfo>`).
 - **Language:** player-facing text (HUD, toasts, signs) is in **English**. **Code comments are in Vietnamese** (the existing convention): short, and explaining *why*, not restating the code.
-- **Separate data, logic and rendering:** data tables (crops, animals, fish, rods) live in plain `src/game/*.ts` files that don't import the store, which avoids import cycles. Logic lives in the store or game modules. Components only render.
-- **Layout constants go in `config.ts`** or the module that owns them (`river.ts`). Pure geometry helpers (`getHeight`, `riverCenterX`, `inWater`…) are shared by terrain, grass and collision. Don't reimplement them per file.
+- **Separate data, logic and rendering:** data tables (crops, animals, fish, rods) live in plain `data/*.ts` files that don't import the store, which avoids import cycles. Logic lives in the store or game modules. Components only render.
+- **Layout constants go in `config.ts`** or the module that owns them (`farm/world/river.ts`). Pure geometry helpers (`getHeight`, `riverCenterX`, `inWater`…) are shared by terrain, grass and collision. Don't reimplement them per file.
 - **Seeded world:** generate scenery with `mulberry32(seed)` so the world is the same every time. Use `Math.random()` only for unimportant detail.
-- **Collision:** register obstacles through `addColliders` / `useColliders` (`colliders.ts`), and remove them on unmount.
-- **New movable buildings:** add them to `BUILDINGS` + `DEFAULTS` in `placement.ts` and wrap them in `<Placed>`. Grass hides under the footprint automatically, based on `floor`.
+- **Collision:** register obstacles through `addColliders` / `useColliders` (`shared/engine/colliders.ts`), and remove them on unmount.
+- **New movable buildings:** add them to `BUILDINGS` + `DEFAULTS` in `farm/state/placement.ts` and wrap them in `<Placed>`. Grass hides under the footprint automatically, based on `floor`.
 - **Never break player saves** (`farm-save-v*` and `farm-buildings-v1` in localStorage):
   - New fields: add them to `partialize`, and merge new records in `merge` so old saves keep working.
   - Structural changes: bump `version` and write a `migrate`.
@@ -102,7 +108,7 @@ report.** If a change goes over budget, optimize it before calling it done.
 
 ## Workflow
 
-1. Read the relevant code before changing it. Follow the existing patterns (`Market.tsx`, `Pens.tsx` and `River.tsx` are good references).
+1. Read the relevant code before changing it. Follow the existing patterns (`farm/scene/Market.tsx`, `Pens.tsx` and `River.tsx` are good references).
 2. After a change, `npx tsc -b` and `npm run lint` must be clean (no new errors or warnings).
 3. For visual changes, run `npm run dev`, check it visually (or with a screenshot), and measure `?perf` before and after.
 4. Report briefly: what changed, the `?perf` numbers, and anything you couldn't verify.
