@@ -214,6 +214,7 @@ function DevPanel() {
       <div className="rpg-row wrap">
         <button className="rpg-btn" onClick={() => run((s) => (s.gold += 1000), '+1000 gold')}>+1000 gold</button>
         <button className="rpg-btn" onClick={() => run((s) => void gainXp(s, xpToNext(s.level) - s.xp), 'Level up')}>+1 level</button>
+        <button className="rpg-btn" onClick={() => run((s) => void gainXp(s, Infinity), 'Max level')}>Max level</button>
         <button className="rpg-btn" onClick={() => act((g) => ({ ok: true, state: advanceClock(g, 1440), msg: 'Next day' }))}>Next day</button>
         <button className="rpg-btn" onClick={() => run((s) => (s.guild.rank = Math.min(6, s.guild.rank + 1)), 'Rank up')}>+1 rank</button>
         <button className="rpg-btn" onClick={() => run((s) => (s.hp = playerStats(s).maxHp), 'Healed')}>Heal</button>

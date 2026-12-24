@@ -63,13 +63,20 @@ function step(dt: number, m: { speed: number }) {
   const dirZ = -mx * sin - mz * cos
   st.stam.value = st.stamina
   let speedK = 1
-  if (rt.combat && !blocked) {
-    const g = rpg.game
-    battle.pdef = playerStats(g).def
+  if (!blocked) {
     speedK = stepPlayerCombat(dt, st.stam, dirX, dirZ)
     battle.time += dt
-    stepMobs(dt)
-    stepShots(dt, attackPower(g), playerStats(g).crit)
+    if (rt.combat) {
+      const g = rpg.game
+      const ps = playerStats(g)
+      battle.pdef = ps.def
+      stepMobs(dt)
+      stepShots(dt, attackPower(g), ps.crit)
+    } else {
+      // thị trấn không có quái: chỉ cho đạn bay và vùng kỹ năng tan dần, khỏi tính chỉ số mỗi bước
+      stepMobs(dt)
+      stepShots(dt, 0, 0)
+    }
   }
   st.stamina = st.stam.value
   if (speedK === 0) {

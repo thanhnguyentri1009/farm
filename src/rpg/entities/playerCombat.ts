@@ -148,7 +148,8 @@ function castSkill(i: number) {
       sfx('magic')
       break
     case 'heal': {
-      const g = clone(st.game)
+      // đọc lại store: st.game là bản trước khi trừ MP
+      const g = clone(useRpg.getState().game)
       const amount = Math.round(ps.maxHp * e.pct)
       g.hp = Math.min(ps.maxHp, g.hp + amount)
       st.setGame(g)
@@ -223,7 +224,8 @@ export function stepPlayerCombat(dt: number, stamina: { value: number }, moveX: 
     return 0
   }
   const wind = pc.windUntil > battle.time ? 1 + WIND_SPEED : 1
-  return (combatInput.block ? 0.5 : 1) * wind
+  // thị trấn không có đỡ / ngắm: giữ chuột phải không làm đi chậm
+  return (combatInput.block && runtime.current.combat ? 0.5 : 1) * wind
 }
 
 /** Giảm sát thương nhận vào do Hộ Thể */
@@ -236,12 +238,20 @@ export function resetPlayerCombat() {
   combatInput.skill = -1
 }
 
-/** Phím chiến đấu: Space lăn né, 1–4 kỹ năng (chỉ ngoài thị trấn) */
+/** Hàng số hoặc numpad; bộ gõ tiếng Việt có thể gửi phím không kèm code nên xét thêm e.key */
+const SKILL_KEY = /^(?:Digit|Numpad)([1-4])$/
+
+/** Phím chiến đấu: 1–4 kỹ năng (mọi nơi, kể cả thị trấn), Space lăn né (chỉ nơi có quái) */
 export function combatKey(e: KeyboardEvent) {
+  const n = SKILL_KEY.exec(e.code)?.[1] ?? (/^[1-4]$/.test(e.key) ? e.key : null)
+  if (n) {
+    combatInput.skill = Number(n) - 1
+    return
+  }
   if (!runtime.current.combat) return
   if (e.code === 'Space') {
     e.preventDefault()
     combatInput.dodge = true
-  } else if (e.code >= 'Digit1' && e.code <= 'Digit4') combatInput.skill = Number(e.code.slice(5)) - 1
+  }
 }
 

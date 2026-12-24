@@ -9,19 +9,24 @@ import { useRpg } from '../systems/rpgStore'
 import { useWorld } from '../world/travel'
 
 /*
- * Thanh kỹ năng 1–4, nút lăn né / đỡ cho cảm ứng, thanh máu trùm. Chỉ hiện ở nơi có quái.
- * Hồi chiêu đọc từ biến module 10 lần / giây (chỉ khi đang hiện), không qua store.
+ * Thanh kỹ năng 1–4, nút lăn né / đỡ cho cảm ứng, thanh máu trùm.
+ * Thanh kỹ năng hiện ở mọi nơi; nút lăn né / đỡ chỉ hiện ở nơi có quái.
+ * Hồi chiêu đọc từ biến module 10 lần / giây, không qua store; trong thị trấn chỉ vẽ lại khi đang hồi chiêu.
  */
 
 type Boss = { name: string; hp: number; max: number } | null
 
-function useTicker(on: boolean) {
+function useTicker(always: boolean) {
   const [, set] = useState(0)
   useEffect(() => {
-    if (!on) return
-    const t = setInterval(() => set((n) => n + 1), 100)
+    let was = false
+    const t = setInterval(() => {
+      const busy = always || pc.cds.some((c) => c > 0)
+      if (busy || was) set((n) => n + 1) // thêm một nhịp sau cùng để xoá số đếm
+      was = busy
+    }, 100)
     return () => clearInterval(t)
-  }, [on])
+  }, [always])
 }
 
 export function SkillBar() {
@@ -31,7 +36,6 @@ export function SkillBar() {
   const mp = useRpg((s) => s.game.mp)
   const on = scene !== 'town'
   useTicker(on)
-  if (!on) return null
   let boss: Boss = null
   for (const m of battle.mobs) if (MONSTERS[m.id].boss && m.state !== 'dead' && m.state !== 'idle') boss = { name: MONSTERS[m.id].name, hp: Math.max(0, m.hp), max: m.max }
   return (
@@ -62,7 +66,7 @@ export function SkillBar() {
             </button>
           )
         })}
-        {IS_MOBILE && (
+        {IS_MOBILE && on && (
           <>
             <button className="rpg-skill" onPointerDown={() => (combatInput.dodge = true)}>
               <span className="icon">💨</span>
