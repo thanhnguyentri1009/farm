@@ -24,13 +24,17 @@ import { Tips } from './Tips'
 import { clockText } from './labels'
 
 /** Thanh chỉ số có nhãn số */
-function Bar({ kind, value, max }: { kind: 'hp' | 'mp' | 'sp' | 'xp'; value: number; max: number }) {
-  const pct = Math.max(0, Math.min(100, (value / max) * 100))
+function Bar({ kind, value, max, shield = 0 }: { kind: 'hp' | 'mp' | 'sp' | 'xp'; value: number; max: number; shield?: number }) {
+  // có lá chắn: thanh tính trên max(HP tối đa, HP + lá chắn), phần lá chắn trắng nối tiếp sau phần máu
+  const total = Math.max(max, value + shield)
+  const pct = Math.max(0, Math.min(100, (value / total) * 100))
   return (
     <div className={`rpg-bar rpg-bar-${kind}`}>
       <div className="rpg-bar-fill" style={{ width: `${pct}%` }} />
+      {shield > 0 && <div className="rpg-bar-shield" style={{ left: `${pct}%`, width: `${(shield / total) * 100}%` }} />}
       <span>
         {kind.toUpperCase()} {Math.round(value)} / {max}
+        {shield > 0 && ` +${shield}`}
       </span>
     </div>
   )
@@ -77,10 +81,11 @@ function StatusPanel() {
 function Vitals() {
   const game = useRpg((s) => s.game)
   const stamina = useRpg((s) => s.stamina)
+  const shield = useRpg((s) => s.shield)
   const st = playerStats(game)
   return (
     <div className="rpg-vitals">
-      <Bar kind="hp" value={game.hp} max={st.maxHp} />
+      <Bar kind="hp" value={game.hp} max={st.maxHp} shield={shield} />
       <Bar kind="mp" value={game.mp} max={st.maxMp} />
       <Bar kind="sp" value={stamina} max={MAX_STAMINA} />
     </div>

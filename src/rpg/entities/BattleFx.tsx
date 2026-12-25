@@ -9,6 +9,7 @@ import { MONSTER_ART } from './monsterRig'
 import { sim } from './playerState'
 import { useRpg } from '../systems/rpgStore'
 import { SkillFxView } from './SkillFxView'
+import { canvasTexture } from '../../shared/engine/meshUtils'
 import type { SceneRuntime } from '../world/runtime'
 
 /*
@@ -38,7 +39,45 @@ const ARROW_MAT = new THREE.MeshLambertMaterial({ vertexColors: true, side: THRE
 const SHOT_COLORS = ['#ffffff', '#e8d8a8', '#8fd0ff', '#b86bff', '#ff8a2e', '#ffe27a', '#d9c2ff'].map((c) => new THREE.Color(c))
 const DISC_GEO = new THREE.CircleGeometry(1, 32).rotateX(-Math.PI / 2)
 const LINE_GEO = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
-const MARK_MAT = new THREE.MeshBasicMaterial({ color: '#ff3b2e', transparent: true, opacity: 0.35, depthWrite: false, toneMapped: false })
+// màu dấu báo đòn theo instanceColor: đỏ thường, tím = không đỡ được
+const MARK_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.35, depthWrite: false, toneMapped: false })
+const MARK_RED = new THREE.Color('#ff3b2e')
+const MARK_UNBLOCK = new THREE.Color('#b04cff')
+/** Biểu tượng khiên vỡ giữa dấu đòn không đỡ được (một InstancedMesh, nằm phẳng trên đất) */
+const BROKEN_GEO = new THREE.PlaneGeometry(1.1, 1.1).rotateX(-Math.PI / 2)
+const BROKEN_MAT = new THREE.MeshBasicMaterial({
+  map: canvasTexture(128, 128, (g) => {
+    g.translate(64, 64)
+    const shield = () => {
+      g.beginPath()
+      g.moveTo(0, -48)
+      g.quadraticCurveTo(40, -44, 42, -36)
+      g.quadraticCurveTo(42, 20, 0, 52)
+      g.quadraticCurveTo(-42, 20, -42, -36)
+      g.quadraticCurveTo(-40, -44, 0, -48)
+      g.closePath()
+    }
+    shield()
+    g.fillStyle = '#f4ecff'
+    g.fill()
+    g.lineWidth = 7
+    g.strokeStyle = '#3a1060'
+    g.stroke()
+    // vết nứt chéo qua khiên
+    g.beginPath()
+    g.moveTo(-6, -52)
+    g.lineTo(8, -16)
+    g.lineTo(-8, 6)
+    g.lineTo(10, 30)
+    g.lineTo(2, 56)
+    g.lineWidth = 9
+    g.strokeStyle = '#3a1060'
+    g.stroke()
+  }),
+  transparent: true,
+  depthWrite: false,
+  toneMapped: false,
+})
 const POISON_MAT = new THREE.MeshBasicMaterial({ color: '#7bd13a', transparent: true, opacity: 0.3, depthWrite: false, toneMapped: false })
 const PILLAR_GEO = new THREE.CylinderGeometry(0.12, 0.12, 3, 8, 1, true).translate(0, 1.5, 0)
 const PILLAR_MAT = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })
@@ -50,6 +89,11 @@ export function BattleFx({ floorAt }: { floorAt: SceneRuntime['floorAt'] }) {
   const poison = useRef<THREE.InstancedMesh>(null)
   const lines = useRef<THREE.InstancedMesh>(null)
   const pillars = useRef<THREE.InstancedMesh>(null)
+  const broken = useRef<THREE.InstancedMesh>(null)
+  // tạo sẵn bộ màu theo instance cho dấu báo đòn (tránh dựng lại shader khi dấu đầu tiên xuất hiện)
+  useEffect(() => {
+    for (const mesh of [discs.current, lines.current]) mesh?.setColorAt(0, MARK_RED)
+  }, [])
   const tmp = useMemo(() => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), p: new THREE.Vector3(), s: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), c: new THREE.Color() }), [])
 
   useFrame(({ clock }) => {
@@ -84,6 +128,7 @@ export function BattleFx({ floorAt }: { floorAt: SceneRuntime['floorAt'] }) {
     let nd = 0
     let np = 0
     let nl = 0
+    let nb = 0
     for (const k of battle.marks) {
       if (!k.alive) continue
       // vùng báo đòn lớn dần tới kích thước thật khi sắp đánh
@@ -94,6 +139,7 @@ export function BattleFx({ floorAt }: { floorAt: SceneRuntime['floorAt'] }) {
         q.setFromAxisAngle(up, k.angle)
         s.set(k.r * 2, 1, k.line * (0.3 + 0.7 * u))
         m.compose(p, q, s)
+        lines.current?.setColorAt(nl, k.unblockable ? MARK_UNBLOCK : MARK_RED)
         lines.current?.setMatrixAt(nl++, m)
       } else {
         p.set(k.x, y, k.z)
@@ -101,13 +147,22 @@ export function BattleFx({ floorAt }: { floorAt: SceneRuntime['floorAt'] }) {
         s.set(r, 1, r)
         m.compose(p, q.identity(), s)
         if (k.hurt) poison.current?.setMatrixAt(np++, m)
-        else discs.current?.setMatrixAt(nd++, m)
+        else {
+          discs.current?.setColorAt(nd, k.unblockable ? MARK_UNBLOCK : MARK_RED)
+          discs.current?.setMatrixAt(nd++, m)
+        }
+      }
+      if (k.unblockable && !k.hurt) {
+        p.set(k.x, y + 0.03, k.z)
+        m.compose(p, q.setFromAxisAngle(up, k.line ? k.angle : 0), s.setScalar(1))
+        broken.current?.setMatrixAt(nb++, m)
       }
     }
-    for (const [mesh, n] of [[discs.current, nd], [poison.current, np], [lines.current, nl]] as const) {
+    for (const [mesh, n] of [[discs.current, nd], [poison.current, np], [lines.current, nl], [broken.current, nb]] as const) {
       if (!mesh) continue
       mesh.count = n
       mesh.instanceMatrix.needsUpdate = true
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
     }
     const pl = pillars.current
     if (pl) {
@@ -136,6 +191,7 @@ export function BattleFx({ floorAt }: { floorAt: SceneRuntime['floorAt'] }) {
       <instancedMesh ref={discs} args={[DISC_GEO, MARK_MAT, battle.marks.length]} frustumCulled={false} renderOrder={1} />
       <instancedMesh ref={poison} args={[DISC_GEO, POISON_MAT, battle.marks.length]} frustumCulled={false} renderOrder={1} />
       <instancedMesh ref={lines} args={[LINE_GEO, MARK_MAT, battle.marks.length]} frustumCulled={false} renderOrder={1} />
+      <instancedMesh ref={broken} args={[BROKEN_GEO, BROKEN_MAT, battle.marks.length]} frustumCulled={false} renderOrder={2} />
       <instancedMesh ref={pillars} args={[PILLAR_GEO, PILLAR_MAT, battle.pickups.length]} frustumCulled={false} />
       <SkillFxView />
     </>

@@ -10,6 +10,7 @@ import { attackPower, rollEquipment } from '../systems/combat'
 import { newGame } from '../systems/state'
 import { playerStats } from '../systems/stats'
 import { createCharacter } from '../../shared/character/characterLoader'
+import { SKILLS } from '../data/skills'
 import { battle, resetBattle, spawnMob } from '../entities/battle'
 import { combatInput, resetPlayerCombat, stepPlayerCombat } from '../entities/playerCombat'
 import { player } from '../entities/playerState'
@@ -27,7 +28,9 @@ describe('four new classes', () => {
     for (const id of NEW) {
       const c = CLASSES[id]
       expect(c.passive, id).toBeTruthy()
-      expect(c.upcoming?.map((s) => s.level)).toEqual([3, 8, 15, 22])
+      // kỹ năng đã làm (Hộ vệ) hoặc danh sách "Coming soon": đều mở ở cấp 3, 8, 15, 22
+      const levels = SKILLS[c.weaponType].length ? SKILLS[c.weaponType].map((s) => s.level) : c.upcoming?.map((s) => s.level)
+      expect(levels, id).toEqual([3, 8, 15, 22])
     }
   })
 

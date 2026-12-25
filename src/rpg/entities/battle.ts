@@ -36,6 +36,10 @@ export type Mob = {
   attackX: number
   attackZ: number
   slowUntil: number
+  /** choáng: đứng yên, huỷ đòn đang báo (trùm miễn nhiễm) */
+  stunUntil: number
+  /** bị khiêu khích: đuổi theo người chơi, không quay về chỗ sinh (trùm miễn nhiễm) */
+  tauntUntil: number
   poisonUntil: number
   poisonDps: number
   flash: number
@@ -49,7 +53,8 @@ export type Mob = {
 }
 
 export type Shot = { alive: boolean; x: number; y: number; z: number; dx: number; dz: number; speed: number; life: number; player: boolean; mult: number; poison: boolean; explode: number; slow: number; atk: number; kind: number }
-export type Mark = { alive: boolean; x: number; z: number; r: number; t: number; dur: number; line: number; angle: number; hurt: number }
+/** unblockable: đòn không đỡ được (dấu màu khác + biểu tượng khiên vỡ) */
+export type Mark = { alive: boolean; x: number; z: number; r: number; t: number; dur: number; line: number; angle: number; hurt: number; unblockable: boolean }
 export type Num = { alive: boolean; x: number; y: number; z: number; t: number; text: string; color: string; big: boolean }
 export type Pickup = { alive: boolean; id: number; x: number; z: number; drop: Drop; t: number }
 
@@ -65,7 +70,7 @@ export const battle = {
   inDungeon: false,
   mobs: [] as Mob[],
   shots: Array.from({ length: N_SHOTS }, (): Shot => ({ alive: false, x: 0, y: 0, z: 0, dx: 0, dz: 0, speed: 0, life: 0, player: false, mult: 1, poison: false, explode: 0, slow: 0, atk: 0, kind: 0 })),
-  marks: Array.from({ length: N_MARKS }, (): Mark => ({ alive: false, x: 0, z: 0, r: 0, t: 0, dur: 0, line: 0, angle: 0, hurt: 0 })),
+  marks: Array.from({ length: N_MARKS }, (): Mark => ({ alive: false, x: 0, z: 0, r: 0, t: 0, dur: 0, line: 0, angle: 0, hurt: 0, unblockable: false })),
   nums: Array.from({ length: N_NUMS }, (): Num => ({ alive: false, x: 0, y: 0, z: 0, t: 0, text: '', color: '#fff', big: false })),
   pickups: Array.from({ length: N_PICKUPS }, (): Pickup => ({ alive: false, id: 0, x: 0, z: 0, drop: { kind: 'item', item: { id: 'mat-slime-gel', qty: 0 } }, t: 0 })),
   /** đổi khi danh sách quái đổi (sinh / chết): view dựng lại */
@@ -81,8 +86,12 @@ export const battle = {
   pickupTimer: 0,
   fullWarned: -99,
   invulnerable: () => false,
-  blocking: () => false,
+  /** đỡ đòn (gắn ở guard.ts): hệ số sát thương còn lại, 1 = không đỡ, 0 = phản đòn chặn hết */
+  block: (_fromX: number, _fromZ: number, _hit: PlayerHit): number => 1,
 }
+
+/** Đòn đánh vào người chơi: `melee` = quái đánh cận chiến (phản đòn được), `unblockable` = không đỡ được */
+export type PlayerHit = { melee?: Mob; unblockable?: boolean }
 
 export function resetBattle(zone: number, inDungeon: boolean, seed: number) {
   battle.active = true
@@ -102,7 +111,7 @@ export function spawnMob(id: string, x: number, z: number, opts: { elite?: boole
   const mob: Mob = {
     uid: battle.nextUid++, id, elite: !!opts.elite, x, z, y: 0, px: x, pz: z, homeX: x, homeZ: z, tx: x, tz: z, facing: battle.rand() * 6.28,
     hp: st.hp, max: st.hp, atk: st.atk, def: st.def, state: 'idle', timer: battle.rand() * 2, attackX: 0, attackZ: 0,
-    slowUntil: 0, poisonUntil: 0, poisonDps: 0, flash: 0, respawnAt: 0, minion: !!opts.minion, roam: !!opts.roam,
+    slowUntil: 0, stunUntil: 0, tauntUntil: 0, poisonUntil: 0, poisonDps: 0, flash: 0, respawnAt: 0, minion: !!opts.minion, roam: !!opts.roam,
     boss: m.boss ? { t: 4, t2: 10, phase: 0, stunned: 0, flying: 0, splits: 0, enraged: false } : null, hitBy: -1,
   }
   battle.mobs.push(mob)
@@ -132,7 +141,7 @@ export function addNum(x: number, y: number, z: number, text: string, color: str
   n.big = big
 }
 
-export function addMark(x: number, z: number, r: number, dur: number, line = 0, angle = 0, hurt = 0) {
+export function addMark(x: number, z: number, r: number, dur: number, line = 0, angle = 0, hurt = 0, unblockable = false) {
   const k = battle.marks.find((p) => !p.alive)
   if (!k) return
   k.alive = true
@@ -144,6 +153,7 @@ export function addMark(x: number, z: number, r: number, dur: number, line = 0, 
   k.line = line
   k.angle = angle
   k.hurt = hurt
+  k.unblockable = unblockable
 }
 
 export function addShot(x: number, z: number, dirX: number, dirZ: number, speed: number, range: number, fromPlayer: boolean, o: { mult?: number; poison?: boolean; explode?: number; slow?: number; atk?: number; kind?: number; y?: number } = {}) {
@@ -181,7 +191,7 @@ export function addPickup(x: number, z: number, drop: Drop) {
 
 // ─── Sát thương lên quái ───
 
-export function hitMob(m: Mob, atk: number, mult: number, crit: number, extra: { poison?: boolean; slow?: number } = {}) {
+export function hitMob(m: Mob, atk: number, mult: number, crit: number, extra: { poison?: boolean; slow?: number; stun?: number } = {}) {
   if (m.state === 'dead') return
   const armored = m.id === 'golem' && m.boss && m.boss.stunned <= 0 ? 0.25 : m.boss && m.boss.stunned > 0 ? 2 : 1
   const flying = m.boss && m.boss.flying > 0 ? 0.3 : 1
@@ -193,7 +203,12 @@ export function hitMob(m: Mob, atk: number, mult: number, crit: number, extra: {
     m.poisonUntil = battle.time + 5
     m.poisonDps = Math.max(1, Math.round(atk * 0.06))
   }
-  if (extra.slow) m.slowUntil = battle.time + extra.slow
+  // trùm chỉ chịu nửa thời gian làm chậm, miễn nhiễm choáng (new-classes.md mục 5)
+  if (extra.slow) m.slowUntil = battle.time + (m.boss ? extra.slow / 2 : extra.slow)
+  if (extra.stun && !m.boss) {
+    m.stunUntil = Math.max(m.stunUntil, battle.time + extra.stun)
+    addNum(m.x, 2 * MONSTERS[m.id].size, m.z, 'Stunned', '#ffe27a')
+  }
   addNum(m.x, 1.6 * MONSTERS[m.id].size, m.z, String(r.amount), r.crit ? '#ffd34d' : '#ffffff', r.crit)
   if (m.state === 'idle' || m.state === 'patrol' || m.state === 'return') {
     m.state = 'chase'
@@ -210,22 +225,19 @@ export function killMob(m: Mob) {
   battle.onKill?.(m)
 }
 
-/** Quái gây sát thương lên người chơi (đã tính né, đỡ phía trước) */
-export function hurtPlayer(atk: number, mult: number, fromX: number, fromZ: number) {
+/** Quái gây sát thương lên người chơi (đã tính né, đỡ phía trước, phản đòn) */
+export function hurtPlayer(atk: number, mult: number, fromX: number, fromZ: number, hit: PlayerHit = {}) {
   if (battle.invulnerable()) {
     addNum(player.x, 2, player.z, 'Dodge', '#9fd3ff')
     return
   }
-  let k = mult
-  if (battle.blocking()) {
-    const toMob = Math.atan2(fromX - player.x, fromZ - player.z)
-    const diff = Math.abs(Math.atan2(Math.sin(toMob - player.facing), Math.cos(toMob - player.facing)))
-    if (diff < Math.PI / 2) k *= 0.4
-  }
-  const r = damage(atk, k, battle.pdef, battle.rand, 0)
-  addNum(player.x, 2, player.z, String(r.amount), '#ff6b5b', false)
-  battle.shake = 0.25
-  playerFx.hit++
+  const blocked = battle.block(fromX, fromZ, hit)
+  if (blocked <= 0) return
+  const r = damage(atk, mult * blocked, battle.pdef, battle.rand, 0)
+  addNum(player.x, 2, player.z, String(r.amount), blocked < 1 ? '#c9d6e8' : '#ff6b5b', false)
+  battle.shake = blocked < 1 ? 0.1 : 0.25
+  // đỡ được thì không giật người (giữ tư thế giơ khiên)
+  if (blocked >= 1) playerFx.hit++
   battle.onHurt?.(r.amount, false)
 }
 
@@ -285,7 +297,7 @@ export function stepRespawn(seedBase: number) {
     // không hồi sinh ngay trước mắt người chơi
     if (Math.hypot(m.homeX - player.x, m.homeZ - player.z) < 18) continue
     const st = monsterStats(m.id, m.elite)
-    Object.assign(m, { x: m.homeX, z: m.homeZ, px: m.homeX, pz: m.homeZ, hp: st.hp, max: st.hp, state: 'idle', timer: rng(seedOf(seedBase, m.uid, battle.time))() * 2, slowUntil: 0, poisonUntil: 0 })
+    Object.assign(m, { x: m.homeX, z: m.homeZ, px: m.homeX, pz: m.homeZ, hp: st.hp, max: st.hp, state: 'idle', timer: rng(seedOf(seedBase, m.uid, battle.time))() * 2, slowUntil: 0, stunUntil: 0, tauntUntil: 0, poisonUntil: 0 })
     battle.version++
   }
 }

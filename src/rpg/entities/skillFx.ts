@@ -39,6 +39,7 @@ const C = {
   fire: new THREE.Color('#ff5a14'), ember: new THREE.Color('#ffb02e'), ice: new THREE.Color('#58c8ff'), snow: new THREE.Color('#d6f4ff'),
   volt: new THREE.Color('#8f7bff'), white: new THREE.Color('#ffffff'), leaf: new THREE.Color('#57ff7a'), venom: new THREE.Color('#9dff2e'),
   gold: new THREE.Color('#ffc53d'), wind: new THREE.Color('#6ff5e0'), moon: new THREE.Color('#a98bff'), arcane: new THREE.Color('#4f8dff'),
+  steel: new THREE.Color('#cfe0f2'), rage: new THREE.Color('#ff4a3a'), earth: new THREE.Color('#9a7448'), dust: new THREE.Color('#d8c3a0'),
 }
 export const FX_COLORS = C
 
@@ -266,6 +267,50 @@ export function castFx(sk: Skill, x: number, z: number, facing: number) {
       sfx('zap')
       sfx('boom')
       break
+    // ─── Hộ vệ ───
+    case 'bash': {
+      // bụi tung dọc đường lao + tia thép lóe ở mặt khiên
+      for (let i = 0; i < 18 * Q; i++) {
+        const d = (i / (18 * Q)) * 4
+        spark(x + dx * d + rnd(-0.3, 0.3), y + 0.1, z + dz * d + rnd(-0.3, 0.3), rnd(-1, 1), rnd(0.5, 1.6), rnd(-1, 1), -3, 0.5, 0.35, C.dust, d / 14)
+      }
+      flash(x + dx * 4.2, y + 1, z + dz * 4.2, 2.2, C.steel, 0.25)
+      burst(x + dx * 4.2, y + 1, z + dz * 4.2, 14, 4, 0.22, C.steel, 0.25)
+      sfx('swing')
+      break
+    }
+    case 'taunt':
+      // tiếng hô: vòng đỏ lan ra tới hết tầm
+      for (let i = 0; i < 3; i++) ring(x, y + 0.05, z, r * (0.45 + i * 0.3), 0.45, C.rage, i * 0.1)
+      flash(x, y + 1.6, z, 2.2, C.rage)
+      burst(x, y + 1.6, z, 16, 3, 0.25, C.rage, 0, -2)
+      sfx('crit')
+      break
+    case 'bulwark':
+      rune(x, y, z, 1.6, 1, C.steel)
+      ring(x, y, z, 1.9, 0.6, C.white)
+      swirl(x, y, z, 1, 32, C.steel)
+      flash(x, y + 1, z, 3, C.white)
+      sfx('magic')
+      break
+    case 'quake': {
+      // đá trồi lên thành vòng lan ra, bụi đất toé
+      ring(x, y, z, r, 0.7, C.earth)
+      const n = Math.round(40 * Q)
+      for (let i = 0; i < n; i++) {
+        const u = (i + 0.5) / n
+        const a = i * 2.4
+        const d = 0.9 + u * (r - 0.9)
+        const w = rnd(0.25, 0.45)
+        const f = put('spike', x + Math.sin(a) * d, y, z + Math.cos(a) * d, 0.9, w, w, i % 3 ? C.earth : C.dust, u * 0.3)
+        f.h = rnd(0.5, 1.1)
+        f.rot = a
+        f.tilt = 0.2
+      }
+      burst(x, y + 0.3, z, 40, 6, 0.32, C.dust, 0.05, -6)
+      sfx('boom')
+      break
+    }
   }
 }
 

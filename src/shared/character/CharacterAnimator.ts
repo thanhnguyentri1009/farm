@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { CHARACTER_ANIMATIONS, CLIP_SPEED, PRIORITY, type CharState } from './characterAnimations'
+import { STYLE_FALLBACK } from './rig/clips'
 
 /*
  * Điều khiển animation của một nhân vật: một AnimationMixer, chuyển clip bằng crossfade.
@@ -83,7 +84,9 @@ export class CharacterAnimator {
   /** Action của một trạng thái theo kiểu cầm đồ hiện tại (mixer tự cache action theo clip) */
   private actionOf(state: CharState, part?: Part): THREE.AnimationAction | null {
     const spec = CHARACTER_ANIMATIONS[state]
-    const full = (this.style && this.clips.get(`${spec.clip}_${this.style}`)) || this.clips.get(spec.clip)
+    const st = this.style
+    const alt = st ? STYLE_FALLBACK[st] : undefined
+    const full = (st && this.clips.get(`${spec.clip}_${st}`)) || (alt && this.clips.get(`${spec.clip}_${alt}`)) || this.clips.get(spec.clip)
     if (!full) return null
     const clip = part ? partOf(full, part) : full
     const a = this.mixer.clipAction(clip)

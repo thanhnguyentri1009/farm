@@ -202,6 +202,9 @@ const REST: Pose = {
   thighR: mir([0, 0, 1.5]),
 }
 
+/** Điểm IK tay cầm khiên (toạ độ tỉ lệ gốc), hướng khuỷu, hướng trục khiên, xoay cổ tay thêm */
+const GUARD_IK = { at: [0.14, 1.22, 0.34] as Euler3, pole: [1, -0.8, -0.2] as Euler3, up: [1, 0, 0] as Euler3, twist: -90 }
+
 /** Thêm vào tư thế nền theo vũ khí đang cầm */
 const STYLE: Record<string, Pose> = {
   sword: { upperArmR: [-8, 0, -6], foreArmR: [-24, 0, 0], handR: [42, 0, 0], upperArmL: [-14, 0, 8], foreArmL: [-48, -10, 0] },
@@ -209,7 +212,25 @@ const STYLE: Record<string, Pose> = {
   // cung cầm tay phải (tay trái kéo dây)
   bow: { foreArmR: [-14, 0, 0] },
   pick: { foreArmR: [-30, 0, 0] },
+  // giơ khiên đỡ đòn (Hộ vệ): tay phải giữ chùy thủ thế như kiếm, tay trái đưa khiên chắn trước ngực (IK)
+  guard: { upperArmR: [-8, 0, -6], foreArmR: [-24, 0, 0], handR: [42, 0, 0], ...shieldArm() },
 }
+
+/** Tay trái cầm khiên chắn trước ngực: giải IK, trả về độ lệch so với REST (STYLE cộng vào REST) */
+function shieldArm(): Pose {
+  const arm = reach({}, 'L', chibi([GUARD_IK.at[0], GUARD_IK.at[1], GUARD_IK.at[2]]), GUARD_IK.pole, GUARD_IK.up)
+  const out: Pose = {}
+  for (const [k, e] of Object.entries(arm) as [BoneName, Euler3][]) {
+    const r = REST[k] ?? [0, 0, 0]
+    out[k] = [e[0] - r[0], e[1] - r[1], e[2] - r[2]]
+  }
+  // xoay quanh trục khiên (trục Z của bàn tay) cho mặt khiên hướng ra trước
+  if (GUARD_IK.twist) out.handL = [out.handL?.[0] ?? 0, out.handL?.[1] ?? 0, (out.handL?.[2] ?? 0) + GUARD_IK.twist]
+  return out
+}
+
+/** Kiểu không có clip riêng thì dùng clip của kiểu này (giơ khiên vẫn chém như kiếm) */
+export const STYLE_FALLBACK: Record<string, string> = { guard: 'sword' }
 
 // ─── vòng lặp di chuyển ───
 
@@ -445,9 +466,9 @@ let all: Map<string, THREE.AnimationClip> | null = null
 export function rigClips(): Map<string, THREE.AnimationClip> {
   if (all) return all
   const list = [
-    idle(), idle('sword'), idle('staff'), idle('bow'), idle('pick'),
+    idle(), idle('sword'), idle('staff'), idle('bow'), idle('pick'), idle('guard'),
     walk(), run(), roll(),
-    ...(['sword', 'staff', 'bow', 'pick'] as const).flatMap((st) => [walk(st), run(st)]),
+    ...(['sword', 'staff', 'bow', 'pick', 'guard'] as const).flatMap((st) => [walk(st), run(st)]),
     attackFist(), attackSword(), attackBow(), attackStaff(), pickSwing('attack_pick', 0.6), pickSwing('mine', 0.9),
     hit(), death(), interact(), cheer(),
   ]

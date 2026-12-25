@@ -11,6 +11,7 @@ import { travelTo } from '../world/travel'
 import { sfx } from '../core/audio'
 import { addNum, addPickup, battle, resetBattle, run } from './battle'
 import { guardFactor, resetPlayerCombat } from './playerCombat'
+import { absorbShield } from './guard'
 import { player } from './playerState'
 import { playerFx } from './playerFx'
 import { CLASSES } from '../data/classes'
@@ -70,8 +71,11 @@ export function BattleDriver({ zone, inDungeon, seed }: { zone: number; inDungeo
       const st = useRpg.getState()
       if (dead) return
       if (endlessVitals()) return sfx('hurt')
+      // lá chắn hấp thụ trước, phần còn lại trừ HP
+      const rest = absorbShield(Math.max(1, Math.round(amount * guardFactor())))
+      if (rest <= 0) return sfx('hit')
       const g = clone(st.game)
-      g.hp = Math.max(0, g.hp - Math.max(1, Math.round(amount * guardFactor())))
+      g.hp = Math.max(0, g.hp - rest)
       st.setGame(g)
       sfx('hurt')
       if (g.hp <= 0) knockOut()

@@ -13,6 +13,7 @@ import { addNum, addShot, battle, explode, hitMob, nearestMob } from './battle'
 import { player } from './playerState'
 import { playerFx } from './playerFx'
 import { castFx } from './skillFx'
+import { blockDef, guardInput, guarding, raiseShield, reduceFactor, resetGuard, stepGuard, taunt } from './guard'
 import { runtime } from '../world/runtime'
 import { BOW_DRAW } from '../../shared/character/rig/clips'
 
@@ -49,7 +50,6 @@ export const pc = {
 }
 
 battle.invulnerable = () => pc.iframes > 0
-battle.blocking = () => combatInput.block && weaponKind(useRpg.getState().game) === 'sword'
 
 const near = (range: number) => nearestMob(player.x, player.z, range)
 
@@ -237,7 +237,7 @@ function castSkill(i: number) {
         const pz = m.z - player.z
         const along = px * pc.dodgeX + pz * pc.dodgeZ
         const side = Math.abs(px * pc.dodgeZ - pz * pc.dodgeX)
-        if (along > -0.5 && along < e.dist + 0.5 && side < 1.2) hitMob(m, atk, e.mult, ps.crit)
+        if (along > -0.5 && along < e.dist + 0.5 && side < 1.2) hitMob(m, atk, e.mult, ps.crit, { stun: e.stun })
       }
       sfx('swing')
       break
@@ -247,6 +247,14 @@ function castSkill(i: number) {
       else pc.windUntil = battle.time + e.seconds
       addNum(player.x, 2.2, player.z, sk.name, '#9fd3ff')
       sfx('magic')
+      break
+    case 'taunt':
+      taunt(e.radius, e.seconds, e.reduce)
+      addNum(player.x, 2.2, player.z, sk.name, '#ff8a7a')
+      break
+    case 'shield':
+      raiseShield(e.pct, e.seconds)
+      addNum(player.x, 2.2, player.z, sk.name, '#e8f0ff')
       break
     case 'heal': {
       // đọc lại store: st.game là bản trước khi trừ MP
@@ -284,9 +292,9 @@ function castSkill(i: number) {
   }
   // sau switch: hướng nhìn đã xoay về mục tiêu
   castFx(sk, player.x, player.z, player.facing)
-  if (sk.id === 'moon' || sk.id === 'rain' || sk.id === 'storm') battle.shake = Math.max(battle.shake, 0.3)
+  if (sk.id === 'moon' || sk.id === 'rain' || sk.id === 'storm' || sk.id === 'quake') battle.shake = Math.max(battle.shake, 0.3)
   pc.swing = 1
-  if (e.type !== 'heal' && e.type !== 'buff') playerFx.attack++
+  if (e.type !== 'heal' && e.type !== 'buff' && e.type !== 'taunt' && e.type !== 'shield') playerFx.attack++
   else playerFx.interact++
 }
 
@@ -297,6 +305,9 @@ export function stepPlayerCombat(dt: number, stamina: { value: number }, moveX: 
   pc.comboT = Math.max(0, pc.comboT - dt)
   pc.iframes = Math.max(0, pc.iframes - dt)
   pc.swing = Math.max(0, pc.swing - dt * 4)
+  guardInput.block = combatInput.block
+  guardInput.stamina = stamina
+  stepGuard()
   if (pc.release) {
     if (playerFx.hit !== pc.hitSeen || pc.dodgeT > 0) {
       // trúng đòn / lăn giữa lúc kéo: hoạt ảnh bị ngắt nên không có mũi tên; cho kéo lại ngay
@@ -362,15 +373,19 @@ export function stepPlayerCombat(dt: number, stamina: { value: number }, moveX: 
   // giữ dây cung căng: bước chậm lại
   if (pc.holding && pc.release && pc.drawT <= HOLD_LEFT) return 0.6 * wind
   // thị trấn không có đỡ / ngắm: giữ chuột phải không làm đi chậm
-  return (combatInput.block && runtime.current.combat ? 0.5 : 1) * wind
+  if (!combatInput.block || !runtime.current.combat) return wind
+  // vũ khí đỡ được: chậm theo BLOCKS (vỡ thế thì đi bình thường); cung / vũ khí phép: ngắm, chậm một nửa
+  const def = blockDef()
+  return (def ? (guarding() ? def.slow : 1) : 0.5) * wind
 }
 
-/** Giảm sát thương nhận vào do Hộ Thể */
-export const guardFactor = () => (pc.guardUntil > battle.time ? 0.7 : 1)
+/** Giảm sát thương nhận vào do Hộ Thể (kiếm) và Khiêu Khích (chùy) */
+export const guardFactor = () => (pc.guardUntil > battle.time ? 0.7 : 1) * reduceFactor()
 
 export function resetPlayerCombat() {
   Object.assign(pc, { attackT: 0, combo: 0, comboT: 0, dodgeT: 0, iframes: 0, guardUntil: 0, windUntil: 0, swing: 0, drawT: 0, release: null, holding: false })
   pc.cds.fill(0)
+  resetGuard()
   combatInput.attack = combatInput.held = combatInput.dodge = combatInput.block = false
   combatInput.skill = -1
 }

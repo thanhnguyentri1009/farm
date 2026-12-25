@@ -119,13 +119,7 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
     defaultAvatar: '🛡️',
     weaponNoun: 'a mace',
     role: 'Tank, counter',
-    passive: { name: 'Riposte', desc: 'Block just before a hit to stop it completely and strike back.' },
-    upcoming: [
-      { name: 'Shield Bash', icon: '🛡️', level: 3, desc: 'Charge 4 m, hit for 140% and stun for 1.5 seconds.' },
-      { name: 'Taunt', icon: '📢', level: 8, desc: 'Monsters within 8 m attack you; take 20% less damage.' },
-      { name: 'Bulwark', icon: '🏰', level: 15, desc: 'Gain a shield worth 25% of your max HP for 8 seconds.' },
-      { name: 'Earthquake', icon: '🌋', level: 22, desc: 'Smash the ground for 300% around you and slow enemies.' },
-    ],
+    passive: { name: 'Riposte', desc: 'Raise your shield within 0.25 s of a melee hit to stop it completely, strike back for 120% and recover 15 stamina.' },
   }),
   summoner: def({
     id: 'summoner',

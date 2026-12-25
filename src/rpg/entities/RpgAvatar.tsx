@@ -12,6 +12,7 @@ import { weaponKind } from '../systems/combat'
 import { countOf } from '../systems/inventory'
 import { buildHandItem, hasHandModel } from './handItems'
 import { pc } from './playerCombat'
+import { blockDef, guarding } from './guard'
 import { playerFx } from './playerFx'
 
 /*
@@ -83,7 +84,9 @@ export function RpgAvatar({ model, motion }: { model: LookId; motion: React.RefO
         )
     }
     // tư thế theo đồ cầm: cúp → bổ cúp; đồ thường → tay không; còn lại theo vũ khí (so sánh trong animator, không cấp phát)
-    const style: AnimStyle = item ? (item.startsWith('pick-') ? 'pick' : 'none') : (weapon ?? 'none')
+    // giơ khiên khi đang đỡ đòn bằng vũ khí có khiên
+    const shield = !item && guarding() && blockDef()?.shieldPose
+    const style: AnimStyle = item ? (item.startsWith('pick-') ? 'pick' : 'none') : shield ? 'guard' : (weapon ?? 'none')
     ch.setStyle(style)
 
     a.update(Math.min(dt, 0.1))

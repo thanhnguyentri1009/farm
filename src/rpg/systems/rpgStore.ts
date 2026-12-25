@@ -31,6 +31,8 @@ type RpgStore = {
   /** lỗi đọc bản lưu: còn lỗi thì không ghi đè */
   loadError: string | null
   stamina: number
+  /** lá chắn hiện có (Thành Lũy), không lưu */
+  shield: number
   near: Interactable | null
   area: string
   dialogue: Dialogue | null
@@ -59,6 +61,7 @@ export const useRpg = create<RpgStore>()(
       game: newGame(),
       loadError: null,
       stamina: MAX_STAMINA,
+      shield: 0,
       near: null,
       area: 'Deerbrook',
       dialogue: null,

@@ -1360,6 +1360,15 @@ body,
   transition: width 0.15s linear;
 }
 
+/* lá chắn: phần trắng nối tiếp sau phần máu */
+.rpg-bar-shield {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: linear-gradient(#ffffff, #c9d6e8);
+  transition: left 0.15s linear, width 0.15s linear;
+}
+
 .rpg-bar-hp .rpg-bar-fill { background: linear-gradient(#d65a4a, #8e2f2b); }
 .rpg-bar-mp .rpg-bar-fill { background: linear-gradient(#5a8fd6, #2f4f8e); }
 .rpg-bar-sp .rpg-bar-fill { background: linear-gradient(#d8c25a, #9a8226); }

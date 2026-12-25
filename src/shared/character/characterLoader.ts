@@ -87,7 +87,8 @@ export async function preloadCharacter(looks: LookId[], onProgress?: (done: numb
 }
 
 /** null = theo vũ khí đang gắn; 'none' = tay không / cầm đồ thường */
-export type AnimStyle = WeaponKind | 'pick' | 'none' | null
+/** guard = đang giơ khiên đỡ đòn */
+export type AnimStyle = WeaponKind | 'pick' | 'guard' | 'none' | null
 
 export type CharacterInstance = {
   /** Group cha: code di chuyển chỉ đặt vị trí / góc xoay của group này */
@@ -199,7 +200,7 @@ export function createCharacter(id: LookId, opts: { weapon?: WeaponKind | null; 
     // vũ khí mới mượn bộ hoạt ảnh gần nhất (song dao / chùy như kiếm, sách / thánh trượng như gậy)
     setStyle: (style) => {
       const st = style ?? weaponKind
-      animator.setStyle(st && st !== 'pick' && st !== 'none' ? ANIM_STYLE[st] : st)
+      animator.setStyle(st && st !== 'pick' && st !== 'guard' && st !== 'none' ? ANIM_STYLE[st] : st)
     },
     dispose: () => {
       animator.dispose()

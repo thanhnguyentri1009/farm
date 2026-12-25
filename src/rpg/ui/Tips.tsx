@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { CLASSES } from '../data/classes'
+import { BLOCKS } from '../data/skills'
 import { useRpg } from '../systems/rpgStore'
 import { countOf } from '../systems/inventory'
 import { clone, type GameState } from '../systems/state'
@@ -21,6 +22,8 @@ const TIPS: Tip[] = [
   { id: 'mine', text: 'Walk out the south gate to the fields by the windmill. Hold a pickaxe and click an ore rock; rare ores need more strikes.', when: (g) => g.quests.active.some((p) => p.id === 'f-copper') && countOf(g.bag, 'ore-copper') === 0 },
   { id: 'sell', text: 'Sell spare materials at the Trading Post. Prices change every morning.', when: (g) => g.bag.filter((x) => x && x.id.startsWith('ore-')).length > 0 && g.buyback.length === 0 },
   { id: 'turnin', text: 'A quest is ready! Turn it in at any guild reception.', when: (g) => g.quests.active.some((p) => p.status === 'ready') },
+  // class có phản đòn: nhắc cách giơ khiên đúng lúc (lấy từ dữ liệu class, không so classId)
+  { id: 'parry', text: (g) => `${CLASSES[g.classId].passive?.name}: hold right click (or 🛡️) to block. Raise it just before a melee hit to parry and strike back. Purple warnings cannot be blocked.`, when: (g) => !!g.equip.weapon && !!BLOCKS[CLASSES[g.classId].weaponType]?.parry },
   { id: 'points', text: 'You have stat points to spend. Press P to open your character sheet.', when: (g) => g.points > 0 },
 ]
 

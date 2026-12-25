@@ -48,7 +48,7 @@ function startWindup(m: Mob, scale = 1) {
 function strike(m: Mob) {
   const def = MONSTERS[m.id]
   if (def.range <= 3) {
-    if (Math.hypot(player.x - m.attackX, player.z - m.attackZ) < def.range * 0.65 + 0.3) hurtPlayer(m.atk, 1, m.x, m.z)
+    if (Math.hypot(player.x - m.attackX, player.z - m.attackZ) < def.range * 0.65 + 0.3) hurtPlayer(m.atk, 1, m.x, m.z, { melee: m })
   } else addShot(m.x, m.z, m.attackX - m.x, m.attackZ - m.z, 11, def.range * 1.6, false, { atk: m.atk, kind: 3 })
   m.state = 'recover'
   m.timer = 0.8 + battle.rand() * 0.6
@@ -83,7 +83,8 @@ function bossStep(m: Mob, dt: number, dist: number): boolean {
           m.y = 0
           b.phase = 0
           battle.shake = 0.5
-          if (Math.hypot(player.x - m.attackX, player.z - m.attackZ) < 3.4) hurtPlayer(m.atk, 1.5, m.x, m.z)
+          // dập từ trên cao xuống: không đỡ được
+          if (Math.hypot(player.x - m.attackX, player.z - m.attackZ) < 3.4) hurtPlayer(m.atk, 1.5, m.x, m.z, { unblockable: true })
           m.state = 'recover'
           m.timer = 1.2
         }
@@ -95,7 +96,7 @@ function bossStep(m: Mob, dt: number, dist: number): boolean {
         m.timer = 1.0
         m.attackX = player.x
         m.attackZ = player.z
-        addMark(player.x, player.z, 3.2, 1.0)
+        addMark(player.x, player.z, 3.2, 1.0, 0, 0, 0, true)
         return true
       }
       return false
@@ -132,7 +133,7 @@ function bossStep(m: Mob, dt: number, dist: number): boolean {
         m.x = r.x
         m.z = r.z
         if (Math.hypot(player.x - m.x, player.z - m.z) < 1.8 && m.hitBy !== -2) {
-          hurtPlayer(m.atk, 1.4, bx, bz)
+          hurtPlayer(m.atk, 1.4, bx, bz, { melee: m })
           m.hitBy = -2
         }
         if (hitWall) {
@@ -172,7 +173,7 @@ function bossStep(m: Mob, dt: number, dist: number): boolean {
       }
       if (b.t2 <= 0) {
         b.t2 = 6
-        addMark(player.x, player.z, 2.6, 6, 0, 0, Math.round(m.atk * 0.25))
+        addMark(player.x, player.z, 2.6, 6, 0, 0, Math.round(m.atk * 0.25), true)
       }
       return false
     }
@@ -188,13 +189,14 @@ function bossStep(m: Mob, dt: number, dist: number): boolean {
         // phun lửa: báo vệt cháy 0.8 s (phase 3) rồi gây sát thương ở đúng chỗ đã báo
         if (b.phase === 3 && m.timer <= 1.2) {
           b.phase = 0
-          if (Math.hypot(player.x - m.attackX, player.z - m.attackZ) < 3.2) hurtPlayer(m.atk, 1.6, m.x, m.z)
+          // lửa phun từ trên không: không đỡ được
+          if (Math.hypot(player.x - m.attackX, player.z - m.attackZ) < 3.2) hurtPlayer(m.atk, 1.6, m.x, m.z, { unblockable: true })
         }
         if (m.timer <= 0) {
           m.facing = Math.atan2(player.x - m.x, player.z - m.z)
           m.attackX = player.x
           m.attackZ = player.z
-          addMark(m.x + Math.sin(m.facing) * 6, m.z + Math.cos(m.facing) * 6, 3, 0.8, 12, m.facing)
+          addMark(m.x + Math.sin(m.facing) * 6, m.z + Math.cos(m.facing) * 6, 3, 0.8, 12, m.facing, 0, true)
           b.phase = 3
           m.timer = 2
         }
@@ -227,6 +229,16 @@ export function stepMobs(dt: number) {
         m.poisonUntil = 0
       }
     }
+    if (m.stunUntil > t) {
+      // choáng: huỷ đòn đang báo, đứng yên tới hết choáng
+      if (m.state === 'windup') {
+        m.state = 'recover'
+        m.timer = 0.3
+      }
+      continue
+    }
+    const taunted = m.tauntUntil > t
+    if (taunted && (m.state === 'idle' || m.state === 'patrol' || m.state === 'return')) m.state = 'chase'
     const dist = Math.hypot(player.x - m.x, player.z - m.z)
     const fromHome = Math.hypot(m.x - m.homeX, m.z - m.homeZ)
     const speed = def.speed * (m.slowUntil > t ? 0.5 : 1) * (m.boss?.enraged ? 1.5 : 1)
@@ -254,7 +266,7 @@ export function stepMobs(dt: number) {
         break
       }
       case 'chase': {
-        if (fromHome > mobLeash && !m.minion) {
+        if (fromHome > mobLeash && !m.minion && !taunted) {
           m.state = 'return'
           break
         }
@@ -286,7 +298,7 @@ export function stepMobs(dt: number) {
   for (const k of battle.marks) {
     if (!k.alive) continue
     k.t += dt
-    if (k.hurt && Math.hypot(player.x - k.x, player.z - k.z) < k.r && Math.floor((k.t - dt) * 2) !== Math.floor(k.t * 2)) hurtPlayer(k.hurt * 2, 0.5, k.x, k.z)
+    if (k.hurt && Math.hypot(player.x - k.x, player.z - k.z) < k.r && Math.floor((k.t - dt) * 2) !== Math.floor(k.t * 2)) hurtPlayer(k.hurt * 2, 0.5, k.x, k.z, { unblockable: true })
     if (k.t >= k.dur) k.alive = false
   }
 }

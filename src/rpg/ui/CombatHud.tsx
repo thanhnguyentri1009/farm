@@ -2,7 +2,7 @@ import { CLASSES } from '../data/classes'
 import { useEffect, useState } from 'react'
 import { IS_MOBILE } from '../../shared/engine/config'
 import { MONSTERS } from '../data/monsters'
-import { SKILLS, SKILL_KEYS } from '../data/skills'
+import { BLOCKS, SKILLS, SKILL_KEYS } from '../data/skills'
 import { battle } from '../entities/battle'
 import { combatInput, pc } from '../entities/playerCombat'
 import { weaponKind } from '../systems/combat'
@@ -96,7 +96,7 @@ export function SkillBar() {
             </button>
             <button className="rpg-skill" onPointerDown={() => (combatInput.block = true)} onPointerUp={() => (combatInput.block = false)} onPointerLeave={() => (combatInput.block = false)}>
               <span className="icon">🛡️</span>
-              <small>{kind === 'sword' ? 'Block' : 'Aim'}</small>
+              <small>{BLOCKS[kind] ? 'Block' : 'Aim'}</small>
             </button>
           </>
         )}

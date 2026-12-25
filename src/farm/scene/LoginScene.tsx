@@ -6,11 +6,9 @@ import { Barn, BARN_COLLIDERS } from './Barn'
 import { Fence } from './Fence'
 import { Grass } from './Grass'
 import { House, HOUSE_COLLIDERS } from './House'
-import { Market, MARKET_COLLIDERS } from './Market'
 import { Placed } from './Placed'
 import { River } from './River'
 import { RiverPath } from './RiverPath'
-import { Shop, SHOP_COLLIDERS } from './Shop'
 import { Terrain } from './Terrain'
 import { Town } from './Town'
 import { Water } from './Water'
@@ -42,10 +40,9 @@ export function LoginScene() {
       <Grass />
       <Fence />
 
-      <Placed id="shop"   colliders={SHOP_COLLIDERS}>    <Shop />      </Placed>
-      <Placed id="barn"   colliders={BARN_COLLIDERS}>    <Barn />      </Placed>
-      <Placed id="house"  colliders={HOUSE_COLLIDERS}>   <House />     </Placed>
-      <Placed id="market" colliders={MARKET_COLLIDERS}>  <Market />    </Placed>
+      {/* chỉ nhà + chuồng: tiệm và chợ đã chuyển vào thị trấn, không còn trong danh sách công trình (placement.ts) */}
+      <Placed id="barn" colliders={BARN_COLLIDERS}><Barn /></Placed>
+      <Placed id="house" colliders={HOUSE_COLLIDERS}><House /></Placed>
 
       <River />
       <RiverPath />
