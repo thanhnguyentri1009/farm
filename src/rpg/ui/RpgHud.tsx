@@ -1,24 +1,27 @@
+import { ItemIcon } from './ItemIcon'
 import { useEffect } from 'react'
 import { IS_MOBILE } from '../../shared/engine/config'
 import { itemDef } from '../data/items'
 import { MAX_STAMINA, xpToNext } from '../data/progression'
+import { CLASSES } from '../data/classes'
 import { questDef } from '../data/quests'
 import { interact } from '../systems/interact'
 import { useRpg, type Panel } from '../systems/rpgStore'
-import { advanceClock, consumeItem } from '../systems/character'
+import { advanceClock } from '../systems/character'
+import { TICK_MS, clockTick } from '../systems/dayNight'
 import { countOf } from '../systems/inventory'
 import { playerStats } from '../systems/stats'
 import { useWorld } from '../world/travel'
-import { SkillBar } from './CombatHud'
+import { BossBar, SkillBar } from './CombatHud'
+import { applyHeld, drinkItem, pressHand } from './itemActions'
+import { HAND_FIRST_KEY } from '../systems/state'
 import { combatKey } from '../entities/playerCombat'
 import { GoldCounter } from './components'
 import { ShopRouter } from './shops/ShopRouter'
 import { PanelRouter, RunSummary } from './Panels'
 import { MiniMap } from './MiniMap'
 import { Tips } from './Tips'
-import { MiningBar } from './MiningBar'
 import { clockText } from './labels'
-import { sfx } from '../core/audio'
 
 /** Thanh chỉ số có nhãn số */
 function Bar({ kind, value, max }: { kind: 'hp' | 'mp' | 'sp' | 'xp'; value: number; max: number }) {
@@ -33,26 +36,53 @@ function Bar({ kind, value, max }: { kind: 'hp' | 'mp' | 'sp' | 'xp'; value: num
   )
 }
 
+/** Ảnh đại diện: ảnh người chơi đặt, chưa có thì dùng avatar mặc định của class */
+function Portrait() {
+  const avatar = useRpg((s) => s.game.avatar)
+  const classId = useRpg((s) => s.game.classId)
+  const c = CLASSES[classId]
+  return (
+    <span className="rpg-portrait" style={{ ['--accent' as string]: c.accentColor }}>
+      {avatar ? <img src={avatar} alt="" draggable={false} /> : <span aria-hidden>{c.defaultAvatar}</span>}
+    </span>
+  )
+}
+
+/** Góc trên trái: avatar, tên, cấp, XP, giờ, vàng. Bấm vào để mở bảng nhân vật (phím C) */
 function StatusPanel() {
   const game = useRpg((s) => s.game)
-  const stamina = useRpg((s) => s.stamina)
-  const st = playerStats(game)
+  const openPanel = useRpg((s) => s.openPanel)
   return (
     <div className="rpg-status">
-      <div className="rpg-name">
-        <span className="rpg-portrait">🧝</span>
-        <span className="rpg-level">Lv {game.level}</span>
-        <span className="rpg-charname" title={game.name}>{game.name}</span>
-        {game.points > 0 && <span className="rpg-points" title="Unspent stat points (C)">+{game.points}</span>}
-      </div>
-      <Bar kind="hp" value={game.hp} max={st.maxHp} />
-      <Bar kind="mp" value={game.mp} max={st.maxMp} />
-      <Bar kind="sp" value={stamina} max={MAX_STAMINA} />
+      <button className="rpg-name" onClick={() => openPanel('character')} title="Character (P)" aria-label="Open character sheet">
+        <Portrait />
+        <span className="rpg-name-text">
+          <span className="rpg-charname" title={game.name}>{game.name}</span>
+          <span className="rpg-level">
+            Lv {game.level} {CLASSES[game.classId].name}
+          </span>
+        </span>
+        {game.points > 0 && <span className="rpg-points" title="Unspent stat points (P)">+{game.points}</span>}
+      </button>
       <Bar kind="xp" value={game.xp} max={xpToNext(game.level)} />
       <div className="rpg-status-foot">
         <span className="rpg-clock">{clockText(game.clock)}</span>
         <GoldCounter value={game.gold} />
       </div>
+    </div>
+  )
+}
+
+/** Góc phải dưới: máu, mana, thể lực */
+function Vitals() {
+  const game = useRpg((s) => s.game)
+  const stamina = useRpg((s) => s.stamina)
+  const st = playerStats(game)
+  return (
+    <div className="rpg-vitals">
+      <Bar kind="hp" value={game.hp} max={st.maxHp} />
+      <Bar kind="mp" value={game.mp} max={st.maxMp} />
+      <Bar kind="sp" value={stamina} max={MAX_STAMINA} />
     </div>
   )
 }
@@ -81,10 +111,13 @@ function Potions() {
     <div className="rpg-potions">
       {(['q', 'r'] as const).map((k) => {
         const id = game.hotkeys[k]
+        const n = id ? countOf(game.bag, id) : 0
+        const name = id ? itemDef(id).name : 'Empty slot (set at the potion shop)'
         return (
-          <button key={k} className="rpg-potion" onClick={() => drinkPotion(k)} disabled={!id || countOf(game.bag, id) === 0}>
+          <button key={k} className={`rpg-potion${id ? '' : ' empty'}`} onClick={() => drinkPotion(k)} disabled={!id || n === 0} title={`${name} (${k.toUpperCase()})`} aria-label={`${name}, ${n} left, key ${k.toUpperCase()}`}>
             <kbd>{k.toUpperCase()}</kbd>
-            {id ? `${itemDef(id).icon} ${countOf(game.bag, id)}` : '—'}
+            <span className="icon" aria-hidden>{id ? <ItemIcon id={id} /> : null}</span>
+            {id && <b className="qty">{n}</b>}
           </button>
         )
       })}
@@ -92,20 +125,65 @@ function Potions() {
   )
 }
 
-/** Hồi chiêu chung của mỗi nhóm thuốc (8 giây) */
-const potionReady = { q: 0, r: 0 }
 function drinkPotion(k: 'q' | 'r') {
-  const st = useRpg.getState()
-  const id = st.game.hotkeys[k]
-  if (!id) return
-  const now = performance.now()
-  if (now < potionReady[k]) return st.notify(`Potion cooldown: ${Math.ceil((potionReady[k] - now) / 1000)}s`, true)
-  const r = st.act((g) => consumeItem(g, id))
-  if (r.ok) {
-    potionReady[k] = now + 8000
-    sfx('magic')
-  }
+  const id = useRpg.getState().game.hotkeys[k]
+  if (id) drinkItem(id)
 }
+
+/** Giữa đáy màn hình: 5 ô tiện ích (phím 1–5). Bấm ô = cầm; bấm lại ô đang cầm hoặc F = dùng */
+function HandBar() {
+  const hand = useRpg((s) => s.game.hand)
+  const held = useRpg((s) => s.game.held)
+  const bag = useRpg((s) => s.game.bag)
+  const weapon = useRpg((s) => s.game.equip.weapon?.id ?? null)
+  const heldId = hand[held] && countOf(bag, hand[held]!) > 0 ? hand[held] : null
+  const click = IS_MOBILE ? 'tap ⚔' : 'click'
+  return (
+    <div className="rpg-handbar">
+      <div className="rpg-held" aria-live="polite">
+        {heldId ? (
+          itemDef(heldId).pick !== undefined ? (
+            <>
+              {itemDef(heldId).name} <small>{click} a rock to mine</small>
+            </>
+          ) : (
+            <>
+              {itemDef(heldId).name} {!IS_MOBILE && <kbd>F</kbd>}
+              <small>{IS_MOBILE ? 'tap again to use' : 'use'}</small>
+            </>
+          )
+        ) : (
+          <>
+            {weapon ? itemDef(weapon).name : 'Bare hands'} <small>{click} to attack</small>
+          </>
+        )}
+      </div>
+      <div className="rpg-hand">
+        {hand.map((id, i) => {
+          const n = id ? countOf(bag, id) : 0
+          const name = id ? itemDef(id).name : 'Empty'
+          return (
+            <button
+              key={i}
+              className={`rpg-handslot${i === held ? ' on' : ''}${id ? '' : ' empty'}${id && n === 0 ? ' out' : ''}`}
+              onClick={() => pressHand(i)}
+              title={`${name} (${HAND_FIRST_KEY + i})`}
+              aria-label={`Hand slot ${HAND_FIRST_KEY + i}: ${name}${id ? `, ${n}` : ''}`}
+              aria-pressed={i === held}
+            >
+              <kbd>{HAND_FIRST_KEY + i}</kbd>
+              <span className="icon" aria-hidden>{id ? <ItemIcon id={id} /> : null}</span>
+              {id && n > 1 && <b className="qty">{n}</b>}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+/** Phím 1–5 (hàng số hoặc numpad) chọn ô tiện ích; bộ gõ có thể không gửi code nên xét thêm e.key */
+const HAND_KEY = /^(?:Digit|Numpad)([1-5])$/
 
 function Prompt() {
   const near = useRpg((s) => s.near)
@@ -152,7 +230,8 @@ function SceneFade() {
   return <div className={`rpg-scene-fade${fading ? ' on' : ''}`}>{fading && label && <p>{label}</p>}</div>
 }
 
-const PANEL_KEYS: Record<string, Panel> = { KeyI: 'inventory', KeyC: 'character', KeyJ: 'quests', KeyM: 'map' }
+// C là kỹ năng thứ 3 (Z X C V) nên bảng nhân vật dùng P (Profile)
+const PANEL_KEYS: Record<string, Panel> = { KeyI: 'inventory', KeyP: 'character', KeyJ: 'quests', KeyM: 'map' }
 
 /** HUD của chế độ RPG + mọi cửa sổ. Phím tắt theo đặc tả mục 4. */
 export function RpgHud() {
@@ -177,19 +256,24 @@ export function RpgHud() {
       if (e.code === 'Backquote' && import.meta.env.DEV) return st.openPanel(st.panel === 'dev' ? null : 'dev')
       if (e.code === 'KeyQ') return drinkPotion('q')
       if (e.code === 'KeyR') return drinkPotion('r')
+      const hk = HAND_KEY.exec(e.code)?.[1] ?? (/^[1-5]$/.test(e.key) ? e.key : null)
+      if (hk) return pressHand(Number(hk) - HAND_FIRST_KEY, false)
+      if (e.code === 'KeyF') return applyHeld()
       combatKey(e)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  // thời gian game: 1 giây thật = 1 phút game (một ngày 24 phút)
+  // thời gian game: 1.25 giây thật = 1 phút game (một ngày 30 phút thật, xem dayNight.ts)
   useEffect(() => {
+    clockTick.at = performance.now()
     const t = setInterval(() => {
       const st = useRpg.getState()
       if (st.loadError) return
+      clockTick.at = performance.now()
       st.setGame(advanceClock(st.game, 1))
-    }, 1000)
+    }, TICK_MS)
     return () => clearInterval(t)
   }, [])
 
@@ -201,12 +285,31 @@ export function RpgHud() {
 
   return (
     <div className="rpg-hud">
-      <StatusPanel />
-      <AreaLabel />
-      <MiniMap />
-      <QuestTracker />
-      <SkillBar />
-      <Potions />
+      {/* lưới 3 cột × 2 hàng giữ các khối HUD cố định không đè nhau:
+          trên: thông tin | tên khu vực | bản đồ + nhiệm vụ — dưới: kỹ năng | ô tiện ích | thuốc + HP/MP/SP */}
+      <div className="rpg-layout">
+        <div className="rpg-cell-tl">
+          <StatusPanel />
+        </div>
+        <div className="rpg-cell-tc">
+          <AreaLabel />
+        </div>
+        <div className="rpg-right">
+          <MiniMap />
+          <QuestTracker />
+        </div>
+        <div className="rpg-cell-bl">
+          <SkillBar />
+        </div>
+        <div className="rpg-cell-bc">
+          <HandBar />
+        </div>
+        <div className="rpg-cell-br">
+          <Potions />
+          <Vitals />
+        </div>
+      </div>
+      <BossBar />
       <Prompt />
       <DialogueBox />
       <Tips />
@@ -214,9 +317,7 @@ export function RpgHud() {
       <ShopRouter />
       <PanelRouter />
       <RunSummary />
-      <MiningBar />
       <SceneFade />
-      {!IS_MOBILE && <div className="rpg-help">WASD move · Shift run · Click to look · E interact · I bag · C character · J quests · M map · Esc menu</div>}
     </div>
   )
 }

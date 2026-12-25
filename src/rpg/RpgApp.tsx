@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { IS_MOBILE } from '../shared/engine/config'
 import { TouchControls } from '../shared/engine/TouchControls'
 import { preloadCharacter } from '../shared/character/characterLoader'
-import type { ModelId } from '../shared/character/kaykitAssets'
+import type { LookId } from '../shared/character/rig/looks'
 import { CLASSES } from './data/classes'
 import { NPCS } from './data/town'
 import { useRpg } from './systems/rpgStore'
@@ -30,14 +30,14 @@ function Loader() {
 }
 
 /** Tải trước model / animation, có tiến độ và "Thử lại" khi lỗi */
-function usePreload(models: ModelId[], run: boolean) {
+function usePreload(models: LookId[], run: boolean) {
   const [p, setP] = useState({ done: 0, total: 1, ready: false, error: '' })
   const [attempt, setAttempt] = useState(0)
   const key = models.join(',')
   useEffect(() => {
     if (!run) return
     let alive = true
-    preloadCharacter(key.split(',') as ModelId[], ['sword', 'bow', 'staff'], (done, total) => alive && setP((x) => ({ ...x, done, total })))
+    preloadCharacter(key.split(',') as LookId[], (done, total) => alive && setP((x) => ({ ...x, done, total })))
       .then(() => alive && setP((x) => ({ ...x, ready: true, error: '' })))
       .catch(() => alive && setP((x) => ({ ...x, error: 'Could not load the characters. Check your connection.' })))
     return () => {
@@ -51,7 +51,7 @@ function usePreload(models: ModelId[], run: boolean) {
   return { ...p, retry }
 }
 
-const LOBBY_MODELS: ModelId[] = ['Knight', 'Ranger', 'Mage']
+const LOBBY_MODELS: LookId[] = ['warrior', 'ranger', 'mage']
 
 /** Màn hình chính + chọn class trên cảnh sảnh guild (cảnh nhẹ riêng) */
 function Lobby() {
@@ -87,7 +87,7 @@ function Lobby() {
 function Loading() {
   const go = useFlow((f) => f.go)
   const classId = useRpg((s) => s.game.classId)
-  const models = [...new Set<ModelId>([CLASSES[classId].modelId, ...NPCS.map((n) => n.model), 'Rogue', 'Barbarian', 'Rogue_Hooded', 'Mage', 'Ranger', 'Knight'])]
+  const models = [...new Set<LookId>([CLASSES[classId].modelId, ...NPCS.map((n) => n.model), 'villager', 'villager2', 'merchant', 'traveler', 'smith', 'scholar'])]
   const load = usePreload(models, true)
   useEffect(() => {
     if (load.ready) go('game')

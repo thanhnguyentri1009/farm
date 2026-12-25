@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { CLASSES } from '../data/classes'
 import { useRpg } from '../systems/rpgStore'
 import { countOf } from '../systems/inventory'
 import { clone, type GameState } from '../systems/state'
@@ -7,15 +8,20 @@ import { clone, type GameState } from '../systems/state'
  * Hướng dẫn theo tình huống (đặc tả mục 16): mỗi lần một ý, bỏ qua được, không hiện lại sau khi đã xong / bỏ qua.
  */
 
-type Tip = { id: string; text: string; when: (g: GameState) => boolean }
+type Tip = { id: string; text: string | ((g: GameState) => string); when: (g: GameState) => boolean }
 const TIPS: Tip[] = [
+  {
+    id: 'weapon',
+    text: (g) => `You have no weapon yet. Buy ${CLASSES[g.classId].weaponNoun} at the ${CLASSES[g.classId].weaponShop}, then equip it from your bag (I).`,
+    when: (g) => !g.equip.weapon,
+  },
   { id: 'meet', text: 'Visit Lyra at the guild reception (north end of town) to start your adventure.', when: (g) => g.quests.active.length === 0 && g.quests.claimed.length === 0 },
   { id: 'accept', text: 'Open the Quest board tab in the guild window and accept a rank F quest.', when: (g) => g.talked.includes('guild-desk') && g.quests.active.length === 0 && g.quests.claimed.length === 0 },
   { id: 'gear', text: 'Buy health potions at the Apothecary and a copper pickaxe at the General Store.', when: (g) => g.quests.active.length > 0 && countOf(g.bag, 'pick-copper') === 0 && countOf(g.bag, 'pot-hp-s') < 3 },
-  { id: 'mine', text: 'Leave through the south gate. Hold E next to an ore rock, then press E again in the bright zone for a bonus.', when: (g) => g.quests.active.some((p) => p.id === 'f-copper') && countOf(g.bag, 'ore-copper') === 0 },
+  { id: 'mine', text: 'Walk out the south gate to the fields by the windmill. Hold a pickaxe and click an ore rock; rare ores need more strikes.', when: (g) => g.quests.active.some((p) => p.id === 'f-copper') && countOf(g.bag, 'ore-copper') === 0 },
   { id: 'sell', text: 'Sell spare materials at the Trading Post. Prices change every morning.', when: (g) => g.bag.filter((x) => x && x.id.startsWith('ore-')).length > 0 && g.buyback.length === 0 },
   { id: 'turnin', text: 'A quest is ready! Turn it in at any guild reception.', when: (g) => g.quests.active.some((p) => p.status === 'ready') },
-  { id: 'points', text: 'You have stat points to spend. Press C to open your character sheet.', when: (g) => g.points > 0 },
+  { id: 'points', text: 'You have stat points to spend. Press P to open your character sheet.', when: (g) => g.points > 0 },
 ]
 
 export function Tips() {
@@ -30,7 +36,7 @@ export function Tips() {
   if (!tip) return null
   return (
     <div className="rpg-tip">
-      💡 {tip.text}
+      💡 {typeof tip.text === 'function' ? tip.text(game) : tip.text}
       <button className="rpg-btn small" onClick={() => dismiss(tip.id)}>Got it</button>
     </div>
   )

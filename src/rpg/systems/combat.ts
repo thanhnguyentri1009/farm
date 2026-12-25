@@ -1,8 +1,8 @@
 import { between, rng, seedOf, type Rng } from '../core/rng'
 import { MONSTERS, ELITE } from '../data/monsters'
-import { itemDef, RARITY, TIERS, equipId, type Tier, type WeaponKind, type ArmorKind } from '../data/items'
+import { itemDef, RARITY, TIERS, WEAPONS, WEAPON_KINDS, equipId, type Tier, type WeaponKind, type ArmorKind } from '../data/items'
 import { gainXp, clampVitals } from './character'
-import { addAll } from './inventory'
+import { addAll, countOf } from './inventory'
 import { recordKill, recordTrial } from './quests'
 import { rollAffixes, rollRarity } from './crafting'
 import { freshItem } from './economy'
@@ -22,12 +22,30 @@ export function damage(atk: number, mult: number, def: number, r: Rng, critChanc
   return { amount: Math.max(1, Math.round(base * (crit ? CRIT_MULT : 1))), crit }
 }
 
-export const weaponKind = (s: Pick<GameState, 'equip'>): WeaponKind => itemDef(s.equip.weapon?.id ?? 'eq-wood-sword').weapon ?? 'sword'
+/** Loại vũ khí đang cầm; null = tay không (nhân vật mới phải tự mua vũ khí ở tiệm rèn) */
+export const weaponKind = (s: Pick<GameState, 'equip'>): WeaponKind | null => (s.equip.weapon ? itemDef(s.equip.weapon.id).weapon ?? null : null)
 
-/** Chỉ số tấn công dùng cho đòn: gậy dùng MATK */
+/**
+ * Tay phải đang cầm gì khi bấm đánh:
+ * - 'weapon': ô trống (vũ khí đang trang bị, hoặc tay không) hoặc ô chứa đúng vũ khí đang trang bị → đánh
+ * - 'pick': cuốc → gõ mỏ quặng
+ * - 'other': vũ khí khác chưa trang bị, bình thuốc, đồ ăn… → không đánh được, phải đổi sang vũ khí
+ */
+export type HandMode = 'weapon' | 'pick' | 'other'
+export function handMode(s: Pick<GameState, 'hand' | 'held' | 'bag' | 'equip'>): HandMode {
+  const id = s.hand[s.held]
+  if (!id || countOf(s.bag, id) <= 0) return 'weapon'
+  if (id === s.equip.weapon?.id) return 'weapon'
+  const d = itemDef(id)
+  if (d.pick !== undefined) return 'pick'
+  return 'other'
+}
+
+/** Chỉ số tấn công dùng cho đòn: vũ khí phép (gậy, sách, thánh trượng) dùng MATK */
 export function attackPower(s: GameState) {
   const st = playerStats(s)
-  return weaponKind(s) === 'staff' ? st.matk : st.atk
+  const k = weaponKind(s)
+  return k && WEAPONS[k].stat === 'matk' ? st.matk : st.atk
 }
 
 export type MonsterStats = { hp: number; atk: number; def: number; xp: number; level: number }
@@ -45,30 +63,48 @@ export function dropTier(zone: number, r: Rng): Tier {
   return 'starsteel'
 }
 
-export function rollEquipment(r: Rng, zone: number, table: 'drop' | 'boss', ringChance = 0): Omit<Item, 'uid'> {
+const ARMORS: ArmorKind[] = ['body', 'head', 'feet']
+/** Tỉ lệ vũ khí rơi đúng loại của class người chơi (phần còn lại chia đều cho các loại khác) */
+export const OWN_WEAPON_DROP = 0.6
+
+/** Một nửa là vũ khí, một nửa là giáp; vũ khí ưu tiên loại của class (`own`) */
+function dropKind(r: Rng, own?: WeaponKind): WeaponKind | ArmorKind {
+  if (r() < 0.5) return ARMORS[Math.floor(r() * ARMORS.length)]
+  if (!own) return WEAPON_KINDS[Math.floor(r() * WEAPON_KINDS.length)]
+  if (r() < OWN_WEAPON_DROP) return own
+  const rest = WEAPON_KINDS.filter((k) => k !== own)
+  return rest[Math.floor(r() * rest.length)]
+}
+
+export function rollEquipment(r: Rng, zone: number, table: 'drop' | 'boss', ringChance = 0, own?: WeaponKind): Omit<Item, 'uid'> {
   const tier = dropTier(zone, r)
-  const kinds: (WeaponKind | ArmorKind)[] = ['sword', 'bow', 'staff', 'body', 'head', 'feet']
-  const id = ringChance && r() < ringChance ? `ring-${tier}` : equipId(tier, kinds[Math.floor(r() * kinds.length)])
+  const id = ringChance && r() < ringChance ? `ring-${tier}` : equipId(tier, dropKind(r, own))
   const rarity = rollRarity(r, table)
   return { id, qty: 1, rarity, plus: 0, affixes: rollAffixes(r, RARITY[rarity].affixes + (id.startsWith('ring') ? 1 : 0), TIERS.indexOf(tier)) }
 }
 
-export type Drop = { kind: 'gold'; amount: number } | { kind: 'item'; item: Omit<Item, 'uid'> }
+/** Quái không mang tiền: chỉ rơi đồ (bộ phận của quái để bán / chế tạo, đôi khi trang bị, thuốc) */
+export type Drop = { kind: 'item'; item: Omit<Item, 'uid'> }
 
-/** Đồ rơi khi hạ quái (đặc tả mục 14). `inDungeon`: nhẫn chỉ rơi trong hầm ngục */
-export function rollLoot(monster: string, elite: boolean, seed: number, inDungeon: boolean): Drop[] {
+/**
+ * Đồ rơi khi hạ quái. Luôn có bộ phận của chính con quái đó (tinh anh: 2), 30% thêm 1;
+ * tiền kiếm được bằng cách đem bán ở Trading Post. `inDungeon`: nhẫn chỉ rơi trong hầm ngục
+ */
+export function rollLoot(monster: string, elite: boolean, seed: number, inDungeon: boolean, own?: WeaponKind): Drop[] {
   const m = MONSTERS[monster]
   const r = rng(seed)
   const out: Drop[] = []
   if (m.boss) {
-    out.push({ kind: 'gold', amount: 20 * m.level })
     out.push({ kind: 'item', item: { id: m.mat, qty: 1 } })
-    out.push({ kind: 'item', item: rollEquipment(r, m.zone, 'boss', inDungeon ? 0.25 : 0) })
+    // trùm: chiến lợi phẩm + vài bộ phận quái thường của vùng (bù cho phần vàng trước đây)
+    const minions = Object.values(MONSTERS).filter((x) => x.zone === m.zone && !x.boss)
+    const extra = minions[Math.floor(r() * minions.length)]
+    if (extra) out.push({ kind: 'item', item: { id: extra.mat, qty: between(r, 2, 3) } })
+    out.push({ kind: 'item', item: rollEquipment(r, m.zone, 'boss', inDungeon ? 0.25 : 0, own) })
     return out
   }
-  out.push({ kind: 'gold', amount: between(r, m.level, m.level * 2) })
-  if (elite || r() < 0.45) out.push({ kind: 'item', item: { id: m.mat, qty: 1 } })
-  if (r() < (elite ? 0.4 : 0.12)) out.push({ kind: 'item', item: rollEquipment(r, m.zone, 'drop', inDungeon ? 0.15 : 0) })
+  out.push({ kind: 'item', item: { id: m.mat, qty: (elite ? 2 : 1) + (r() < 0.3 ? 1 : 0) } })
+  if (r() < (elite ? 0.4 : 0.12)) out.push({ kind: 'item', item: rollEquipment(r, m.zone, 'drop', inDungeon ? 0.15 : 0, own) })
   if (r() < 0.08) out.push({ kind: 'item', item: { id: m.zone >= 4 ? 'pot-hp-m' : 'pot-hp-s', qty: 1 } })
   return out
 }

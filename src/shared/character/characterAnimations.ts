@@ -1,6 +1,6 @@
 /*
- * Trạng thái nhân vật → tên clip thật trong bộ KayKit (xem docs/kaykit-inventory.md).
- * Bộ miễn phí thiếu clip đánh / lăn / ăn mừng / đào: dùng clip gần nhất (ghi chú "thay thế").
+ * Trạng thái nhân vật → clip tự viết (rig/clips.ts). Clip có biến thể theo kiểu cầm đồ: `${clip}_${style}`
+ * (vd attack_sword, idle_staff); không có biến thể thì dùng clip gốc.
  */
 
 export type CharState = 'idle' | 'walk' | 'run' | 'roll' | 'attack' | 'hit' | 'death' | 'interact' | 'mine' | 'cheer'
@@ -8,16 +8,16 @@ export type CharState = 'idle' | 'walk' | 'run' | 'roll' | 'attack' | 'hit' | 'd
 export type ClipSpec = { clip: string; loop: boolean; fade: number; speed?: number }
 
 export const CHARACTER_ANIMATIONS: Record<CharState, ClipSpec> = {
-  idle: { clip: 'Idle_A', loop: true, fade: 0.2 },
-  walk: { clip: 'Walking_A', loop: true, fade: 0.2 },
-  run: { clip: 'Running_A', loop: true, fade: 0.2 },
-  roll: { clip: 'Jump_Start', loop: false, fade: 0.1, speed: 1.4 }, // thay thế: chưa có clip lăn né
-  attack: { clip: 'Throw', loop: false, fade: 0.1, speed: 2 }, // thay thế: chưa có clip chém / bắn / phép
-  hit: { clip: 'Hit_A', loop: false, fade: 0.1 },
-  death: { clip: 'Death_A', loop: false, fade: 0.2 },
-  interact: { clip: 'Interact', loop: false, fade: 0.2 },
-  mine: { clip: 'Use_Item', loop: true, fade: 0.2 }, // thay thế: chưa có clip đào
-  cheer: { clip: 'Jump_Full_Short', loop: false, fade: 0.2 }, // thay thế: chưa có clip ăn mừng
+  idle: { clip: 'idle', loop: true, fade: 0.25 },
+  walk: { clip: 'walk', loop: true, fade: 0.2 },
+  run: { clip: 'run', loop: true, fade: 0.18 },
+  roll: { clip: 'roll', loop: false, fade: 0.08 },
+  attack: { clip: 'attack', loop: false, fade: 0.08 },
+  hit: { clip: 'hit', loop: false, fade: 0.06 },
+  death: { clip: 'death', loop: false, fade: 0.15 },
+  interact: { clip: 'interact', loop: false, fade: 0.2 },
+  mine: { clip: 'mine', loop: true, fade: 0.2 },
+  cheer: { clip: 'cheer', loop: false, fade: 0.2 },
 }
 
 /** Tốc độ di chuyển (m/s) mà clip đi / chạy được làm cho: tốc độ phát = tốc độ thật / số này (0.7–1.4) */

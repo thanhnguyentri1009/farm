@@ -12,14 +12,13 @@ import { MobViews } from '../entities/MobViews'
 import { player } from '../entities/playerState'
 import { bossCleared, drinkFountain, openChest } from '../systems/dungeon'
 import { CORRIDOR, generateFloor, roomAt, type Floor } from '../systems/dungeonGen'
-import { nodeReady } from '../systems/gathering'
 import { onInteract } from '../systems/interact'
 import { useRpg, type Interactable } from '../systems/rpgStore'
 import { clone } from '../systems/state'
 import { sfx } from '../core/audio'
 import { buildDungeon, gateCollider, WALL_H } from './dungeonLayout'
 import { dungeonRun, leaveDungeon, nextFloor, showSummary } from './dungeonRun'
-import { cancelMining, startMining, stepMining, strikeMining, useGather } from './gather'
+import { mining, nearestOre } from './gather'
 import { runtime } from './runtime'
 import { setMapProvider, townLayer, type MapLayer } from './mapData'
 
@@ -176,8 +175,7 @@ export function DungeonScene() {
   // khoá cửa khi bước vào phòng chiến đấu còn quái; gỡ khi dọn sạch
   const gateOff = useRef<(() => void) | null>(null)
   const current = useRef(-2)
-  useFrame((_, dt) => {
-    stepMining(Math.min(dt, 0.1), player.x, player.z)
+  useFrame(() => {
     const i = roomAt(f, player.x, player.z)
     if (lamp.current) lamp.current.position.set(player.x, 3, player.z)
     if (i !== current.current) {
@@ -198,7 +196,6 @@ export function DungeonScene() {
         if (changed) redraw((n) => n + 1)
       }
     }
-    if (useGather.getState().active) for (const m of battle.mobs) if (m.state === 'windup' && Math.hypot(m.x - player.x, m.z - player.z) < 3) cancelMining('You were attacked!')
   })
 
   // cửa khoá: khối va chạm + hình chấn song
@@ -235,20 +232,19 @@ export function DungeonScene() {
     }
     const findNear = (): Interactable | null => {
       for (const p of props()) if (Math.hypot(p.x - player.x, p.z - player.z) < REACH) return { kind: 'node', id: `dg:${p.id}`, label: p.label }
-      const game = useRpg.getState().game
-      for (const rm of f.rooms) for (const o of rm.ores) if (Math.hypot(o.x - player.x, o.z - player.z) < REACH) return { kind: 'node', id: o.key, label: nodeReady(game, o.key) ? `Mine ${ORES[o.ore].name}` : 'Depleted rock' }
       return null
     }
+    const ores = f.rooms.flatMap((rm) => rm.ores)
     runtime.current = {
       combat: true,
       floorAt,
       findNear,
       area: () => `${c.dungeon} — Floor ${f.floor}${f.last ? ' (deepest)' : ''}`,
+      oreNear: (x, z, facing) => nearestOre(ores, x, z, facing),
     }
     setMapProvider(() => dungeonMap(f, rooms, c.dungeon))
     const off = onInteract('node', (t) => {
       if (t.kind !== 'node') return
-      if (useGather.getState().active) return strikeMining()
       const st = useRpg.getState()
       if (t.id === 'dg:leave') return leaveDungeon()
       if (t.id === 'dg:stairs') return nextFloor()
@@ -262,11 +258,10 @@ export function DungeonScene() {
         }
         return
       }
-      for (const rm of f.rooms) for (const o of rm.ores) if (o.key === t.id) return startMining(o.key, o.ore, o.x, o.z)
     })
     return () => {
       off()
-      cancelMining()
+      mining.key = ''
       setMapProvider(townLayer)
     }
   }, [f, rooms, c])

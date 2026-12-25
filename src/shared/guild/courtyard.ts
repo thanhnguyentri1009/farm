@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { at } from '../engine/geoKit'
 import { mulberry32 } from '../engine/random'
 import { GUILD, GUILD_PAD, type Box } from './layout'
-import { C, type Kit, ball, box, boxAt, cyl, solid } from './kit'
+import { C, type Kit, box, boxAt, cyl, solid } from './kit'
 
 /*
  * Sân trước hội: lối lát đá từ thềm ra đường chợ, khoảng sân lát trước thềm, giếng nước,
@@ -61,16 +61,12 @@ function lamp(k: Kit, blocks: Box[], x: number, z: number) {
   solid(blocks, x - 0.2, x + 0.2, z - 0.2, z + 0.2, -1, 3)
 }
 
-function tree(k: Kit, blocks: Box[], rand: () => number, x: number, z: number) {
-  const h = 2.4 + rand() * 0.8
-  cyl(k, 'wood', '#5a3c26', x, G0, z, 0.2, h, 7, 0.14)
-  const greens = ['#4f7a3a', '#5d8a42', '#46703a']
-  for (let i = 0; i < 4; i++) {
-    const a = rand() * Math.PI * 2
-    ball(k, 'paint', greens[i % 3], x + Math.cos(a) * 0.5, G0 + h + 0.3 + rand() * 0.8, z + Math.sin(a) * 0.5, 1.0 + rand() * 0.4, 0.85)
-  }
-  solid(blocks, x - 0.3, x + 0.3, z - 0.3, z + 0.3, -1, 3)
-}
+/** Cây sân trước (toạ độ trong tòa hội): vẽ bằng ez-tree ở AdventurersGuild.tsx, ở đây chỉ khối chặn thân cây */
+export const COURTYARD_TREES = [
+  [-9.6, 13.2],
+  [10.2, 12.4],
+  [12.6, 8.4],
+] as const
 
 export function buildCourtyard(k: Kit): Box[] {
   const rand = mulberry32(5150)
@@ -97,8 +93,6 @@ export function buildCourtyard(k: Kit): Box[] {
   solid(blocks, 3.0, 5.45, 7.2, 8.5, -1, 3)
   lamp(k, blocks, -2.6, 13.6)
   lamp(k, blocks, 2.6, 13.6)
-  tree(k, blocks, rand, -9.6, 13.2)
-  tree(k, blocks, rand, 10.2, 12.4)
-  tree(k, blocks, rand, 12.6, 8.4)
+  for (const [x, z] of COURTYARD_TREES) solid(blocks, x - 0.3, x + 0.3, z - 0.3, z + 0.3, -1, 3)
   return blocks
 }

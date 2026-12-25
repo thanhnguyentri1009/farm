@@ -8,7 +8,7 @@ import { damage, monsterStats, onDeath, onKill, rollLoot } from '../systems/comb
 import { generateFloor, reachable, roomAt } from '../systems/dungeonGen'
 import { buildDungeon } from '../world/dungeonLayout'
 import { reachFloor, startFloors, openChest } from '../systems/dungeon'
-import { cannotMine, gatherHerb, mine, NODE_RESPAWN } from '../systems/gathering'
+import { cannotMine, gatherHerb, mine, mineHits, NODE_RESPAWN } from '../systems/gathering'
 import { accept } from '../systems/quests'
 import { countOf } from '../systems/inventory'
 import { newGame, type GameState, type Result } from '../systems/state'
@@ -110,6 +110,17 @@ describe('combat', () => {
     expect(s.guild.trials).toContain('boss-slime-king')
   })
 
+  it('monsters never drop gold, always drop their own part to sell', () => {
+    for (const id of Object.keys(MONSTERS)) {
+      for (let seed = 1; seed < 30; seed++) {
+        const loot = rollLoot(id, false, seed, false)
+        expect(loot.some((d) => (d as { kind: string }).kind === 'gold')).toBe(false)
+        expect(loot.some((d) => d.item.id === MONSTERS[id].mat), `${id} ${seed}`).toBe(true)
+      }
+    }
+    expect(rollLoot('field-wolf', true, 3, false).find((d) => d.item.id === 'mat-wolf-pelt')!.item.qty).toBeGreaterThanOrEqual(2) // tinh anh
+  })
+
   it('loot is seeded and bosses always drop their trophy and gear', () => {
     expect(rollLoot('slime', false, 5, false)).toEqual(rollLoot('slime', false, 5, false))
     const boss = rollLoot('slime-king', false, 9, true)
@@ -130,16 +141,34 @@ describe('combat', () => {
 })
 
 describe('gathering', () => {
-  it('needs a good enough pickaxe and respawns after 5 minutes', () => {
+  it('needs a good enough pickaxe held in hand and respawns after 5 minutes', () => {
     let s = newGame()
+    s.held = s.hand.indexOf('pick-wood')
     expect(cannotMine(s, 'n1', 'iron')).toMatch(/better pickaxe/)
-    s = ok(mine(s, 'n1', 'copper', true))
+    s = ok(mine(s, 'n1', 'copper'))
     const ore = countOf(s.bag, 'ore-copper')
-    expect(ore).toBeGreaterThanOrEqual(3)
-    expect(ore).toBeLessThanOrEqual(5)
+    expect(ore).toBeGreaterThanOrEqual(2)
+    expect(ore).toBeLessThanOrEqual(4)
     expect(cannotMine(s, 'n1', 'copper')).toMatch(/depleted/)
     s.clock += NODE_RESPAWN
     expect(cannotMine(s, 'n1', 'copper')).toBe('')
+  })
+
+  it('the pickaxe must be the held hand item, not just in the bag', () => {
+    const s = newGame()
+    s.held = s.hand.indexOf('pot-hp-s')
+    expect(cannotMine(s, 'n1', 'copper')).toMatch(/Hold your pickaxe/)
+    s.held = s.hand.indexOf('pick-wood')
+    expect(cannotMine(s, 'n1', 'copper')).toBe('')
+  })
+
+  it('rarer ores take more pickaxe hits; a better pickaxe takes fewer', () => {
+    expect(mineHits('copper', 0)).toBe(3)
+    expect(mineHits('iron', 1)).toBe(5)
+    expect(mineHits('silver', 2)).toBe(7)
+    expect(mineHits('starsteel', 3)).toBe(10)
+    expect(mineHits('copper', 3)).toBe(2) // cuốc tốt: gõ nhanh hơn nhưng tối thiểu 2 nhát
+    expect(mineHits('iron', 2)).toBeLessThan(mineHits('iron', 1))
   })
 
   it('herbs can be picked once until they regrow', () => {

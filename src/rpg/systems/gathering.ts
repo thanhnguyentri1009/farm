@@ -1,6 +1,6 @@
 import { between, rng, seedOf } from '../core/rng'
 import { itemDef, ORES, type OreId } from '../data/items'
-import { addAll } from './inventory'
+import { addAll, countOf } from './inventory'
 import { freshItem } from './economy'
 import { gainXp } from './character'
 import { recordExplore } from './quests'
@@ -11,9 +11,21 @@ import { clone, fail, type GameState, type Result } from './state'
  */
 
 export const NODE_RESPAWN = 300
-export const MINE_SECONDS = 2.5
-/** Vùng thưởng trên thanh đào: bấm E khi kim nằm trong vùng này thì được thêm quặng */
-export const BONUS_ZONE = [0.62, 0.8] as const
+/** Số nhát cuốc để đào hết một mỏ theo bậc quặng (đồng → starsteel): quặng hiếm cần gõ nhiều lần hơn */
+const ORE_HITS = [3, 4, 5, 7, 10]
+const ORE_RANK: Record<OreId, number> = { copper: 0, coal: 1, iron: 2, silver: 3, starsteel: 4 }
+
+/** Số nhát cần với cuốc bậc `pick`: mỗi bậc cuốc dư so với yêu cầu bớt 1 nhát (tối thiểu 2) */
+export function mineHits(ore: OreId, pick: number) {
+  return Math.max(2, ORE_HITS[ORE_RANK[ore]] - Math.max(0, pick - ORES[ore].pick))
+}
+
+/** Bậc của cuốc đang cầm trên tay (ô tiện ích đang chọn); -1 = không cầm cuốc */
+export function heldPick(s: GameState) {
+  const id = s.hand[s.held]
+  if (!id || countOf(s.bag, id) <= 0) return -1
+  return itemDef(id).pick ?? -1
+}
 
 export const nodeReady = (s: GameState, key: string) => (s.nodes[key] ?? 0) <= s.clock
 
@@ -27,25 +39,26 @@ export function bestPick(s: GameState) {
   return best
 }
 
+/** Lý do không đào được (rỗng = đào được). Phải cầm cuốc trên tay, cuốc đủ bậc với loại quặng */
 export function cannotMine(s: GameState, key: string, ore: OreId): string {
   if (!nodeReady(s, key)) return 'This rock is depleted. It will regrow soon.'
-  const p = bestPick(s)
-  if (p < 0) return 'You need a pickaxe. Buy one at the General Store.'
+  const p = heldPick(s)
+  if (p < 0) return bestPick(s) < 0 ? 'You need a pickaxe. Buy one at the General Store.' : 'Hold your pickaxe to mine: put it in a hand slot (1–5) and select it.'
   if (p < ORES[ore].pick) return `You need a better pickaxe for ${ORES[ore].name.toLowerCase()}.`
   return ''
 }
 
-/** Đào xong một mỏ: 2–4 quặng (+1 nếu trúng vùng thưởng), +XP nhỏ */
-export function mine(state: GameState, key: string, ore: OreId, bonus: boolean): Result<{ qty: number }> {
+/** Nhát cuốc cuối: mỏ cho 2–4 quặng, +XP nhỏ */
+export function mine(state: GameState, key: string, ore: OreId): Result<{ qty: number }> {
   const why = cannotMine(state, key, ore)
   if (why) return fail(why)
   const s = clone(state)
   const r = rng(seedOf(key, s.clock))
-  const qty = between(r, 2, 4) + (bonus ? 1 : 0)
+  const qty = between(r, 2, 4)
   if (!addAll(s.bag, [freshItem(s, `ore-${ore}`, qty)])) return fail('Your bag is full.')
   s.nodes[key] = s.clock + NODE_RESPAWN
   gainXp(s, 3 + ORES[ore].pick * 3)
-  return { ok: true, state: s, msg: `+${qty} ${itemDef(`ore-${ore}`).name}${bonus ? ' (perfect strike!)' : ''}`, data: { qty } }
+  return { ok: true, state: s, msg: `+${qty} ${itemDef(`ore-${ore}`).name}`, data: { qty } }
 }
 
 export function gatherHerb(state: GameState, key: string, herb: string): Result {

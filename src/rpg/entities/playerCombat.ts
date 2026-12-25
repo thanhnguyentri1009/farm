@@ -1,6 +1,9 @@
 import { MONSTERS } from '../data/monsters'
-import { BASIC, DODGE, SKILLS, WIND_SPEED, type Skill } from '../data/skills'
-import { attackPower, weaponKind } from '../systems/combat'
+import { BASIC, DODGE, MELEE, SHOTS, SKILLS, SKILL_KEYS, WIND_SPEED, type Skill } from '../data/skills'
+import { CLASSES } from '../data/classes'
+import { attackPower, handMode, weaponKind } from '../systems/combat'
+import { itemDef } from '../data/items'
+import { strikeOre } from '../world/gather'
 import { endlessVitals } from '../systems/perks'
 import { playerStats } from '../systems/stats'
 import { useRpg } from '../systems/rpgStore'
@@ -11,13 +14,15 @@ import { player } from './playerState'
 import { playerFx } from './playerFx'
 import { castFx } from './skillFx'
 import { runtime } from '../world/runtime'
+import { BOW_DRAW } from '../../shared/character/rig/clips'
 
 /*
  * Đòn đánh, kỹ năng, lăn né, đỡ của người chơi. Gọi từ bước mô phỏng cố định của RpgPlayer.
  */
 
 /** Lệnh từ bàn phím / chuột / nút cảm ứng, tiêu thụ ở bước kế tiếp */
-export const combatInput = { attack: false, block: false, dodge: false, skill: -1 }
+/** `held` = đang giữ nút đánh (cung: giữ dây căng, thả ra mới bắn) */
+export const combatInput = { attack: false, held: false, block: false, dodge: false, skill: -1 }
 
 export const pc = {
   attackT: 0,
@@ -33,12 +38,46 @@ export const pc = {
   /** hoạt ảnh vung vũ khí 0..1 (view đọc) */
   swing: 0,
   mpRegen: 0,
+  /** cung: giây còn lại tới lúc buông dây (mũi tên chỉ bay ra khi đó), 0 = không kéo */
+  drawT: 0,
+  /** bắn khi buông dây (nhắm lại theo vị trí mới của mục tiêu) */
+  release: null as (() => void) | null,
+  /** đòn thường của cung: còn giữ nút thì giữ dây căng ở tư thế kéo, chưa buông */
+  holding: false,
+  /** số lần trúng đòn đã thấy: trúng đòn giữa lúc kéo thì mất phát bắn (hoạt ảnh bị ngắt) */
+  hitSeen: 0,
 }
 
 battle.invulnerable = () => pc.iframes > 0
 battle.blocking = () => combatInput.block && weaponKind(useRpg.getState().game) === 'sword'
 
 const near = (range: number) => nearestMob(player.x, player.z, range)
+
+type Mob = (typeof battle.mobs)[number]
+
+/** Kéo cung: xếp lệnh bắn tới đúng lúc buông dây trong hoạt ảnh attack_bow */
+function drawBow(fire: () => void, holdable = false) {
+  pc.release = fire
+  pc.drawT = BOW_DRAW.release
+  pc.hitSeen = playerFx.hit
+  pc.holding = holdable
+}
+
+/** Thời gian từ tư thế giữ dây căng tới lúc buông (khớp hoạt ảnh tiếp tục chạy từ BOW_DRAW.hold) */
+const HOLD_LEFT = BOW_DRAW.release - BOW_DRAW.hold
+
+/** Hướng bắn lúc buông: tới mục tiêu nếu còn sống (đã di chuyển trong lúc kéo), không thì theo hướng nhìn */
+function aimAt(m: Mob | null): number {
+  if (m && m.state !== 'dead') player.facing = Math.atan2(m.x - player.x, m.z - player.z)
+  return player.facing
+}
+
+/** Mũi tên rời cung: trước ngực, cao ngang tay cầm cung */
+function arrowFrom(angle: number, speed: number, range: number, o: Parameters<typeof addShot>[7]) {
+  const fx = Math.sin(angle)
+  const fz = Math.cos(angle)
+  addShot(player.x + fx * 0.45, player.z + fz * 0.45, fx, fz, speed, range, true, { ...o, kind: 1, y: 1.38 })
+}
 
 /** Quay mặt về quái gần nhất trong tầm (tự nhắm nhẹ) */
 function faceTarget(range: number) {
@@ -60,17 +99,64 @@ function spendMp(cost: number) {
   return true
 }
 
+/** Nhịp gõ cuốc (giây giữa hai nhát) */
+const MINE_INTERVAL = 0.45
+
+/**
+ * Tay đang cầm thứ không phải vũ khí: cuốc thì gõ mỏ gần nhất, còn lại báo phải đổi sang vũ khí.
+ * Trả về true nếu đã xử lý (không đánh / không dùng kỹ năng).
+ */
+function nonWeaponHand(skill: boolean) {
+  const st = useRpg.getState()
+  const g = st.game
+  const mode = handMode(g)
+  if (mode === 'weapon') return false
+  const name = itemDef(g.hand[g.held]!).name
+  if (mode === 'pick' && !skill) {
+    const o = runtime.current.oreNear?.(player.x, player.z, player.facing)
+    if (!o) {
+      st.notify(`No rock to mine here. Select an empty hand slot to fight.`, true)
+      return true
+    }
+    player.facing = Math.atan2(o.x - player.x, o.z - player.z)
+    if (strikeOre(o)) {
+      pc.attackT = MINE_INTERVAL / (1 + playerStats(g).aspd / 100)
+      pc.swing = 1
+      playerFx.attack++
+    }
+    return true
+  }
+  const weapon = itemDef(g.hand[g.held]!).weapon
+  st.notify(weapon ? `Press F to equip the ${name} first` : `You are holding ${name}. Select an empty hand slot to fight.`, true)
+  sfx('error')
+  return true
+}
+
 function basicAttack() {
+  if (nonWeaponHand(false)) return
   const game = useRpg.getState().game
   const kind = weaponKind(game)
   const st = playerStats(game)
   const atk = attackPower(game)
   const speed = 1 + st.aspd / 100
-  if (kind === 'sword') {
-    const b = BASIC.sword
-    if (pc.comboT <= 0) pc.combo = 0
+  if (!kind) {
+    const b = BASIC.fist
+    faceTarget(2.5)
+    for (const m of battle.mobs) {
+      if (m.state === 'dead') continue
+      const dx = m.x - player.x
+      const dz = m.z - player.z
+      const diff = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - player.facing), Math.cos(Math.atan2(dx, dz) - player.facing)))
+      if (Math.hypot(dx, dz) < b.range + 0.4 * MONSTERS[m.id].size && diff < b.arc / 2) hitMob(m, atk, b.mult, st.crit)
+    }
+    pc.attackT = b.interval / speed
+    sfx('swing')
+  } else if (MELEE[kind]) {
+    // cận chiến theo chuỗi: kiếm, song dao, chùy (số nhát, hệ số, nhịp trong MELEE)
+    const b = MELEE[kind]!
+    if (pc.comboT <= 0 || pc.combo >= b.combo.length) pc.combo = 0
     const mult = b.combo[pc.combo]
-    faceTarget(3.5)
+    faceTarget(b.range + 1.4)
     for (const m of battle.mobs) {
       if (m.state === 'dead') continue
       const dx = m.x - player.x
@@ -84,25 +170,38 @@ function basicAttack() {
     pc.attackT = b.interval / speed
     sfx('swing')
   } else {
-    const b = kind === 'bow' ? BASIC.bow : BASIC.staff
-    const aimBonus = combatInput.block ? 1.25 : 1 // chuột phải với cung / gậy: ngắm, đòn mạnh hơn
+    const b = kind === 'bow' ? BASIC.bow : (SHOTS[kind] ?? BASIC.staff)
+    const aimBonus = combatInput.block ? 1.25 : 1 // chuột phải với cung / vũ khí phép: ngắm, đòn mạnh hơn
     const m = faceTarget(b.range)
-    const dx = m ? m.x - player.x : Math.sin(player.facing)
-    const dz = m ? m.z - player.z : Math.cos(player.facing)
-    addShot(player.x, player.z, dx, dz, b.speed, b.range, true, { mult: b.mult * aimBonus, kind: kind === 'bow' ? 1 : 2 })
-    pc.attackT = b.interval / speed
-    sfx(kind === 'bow' ? 'shoot' : 'magic')
+    if (kind === 'bow') {
+      // mũi tên bay ra lúc buông dây, không phải lúc bấm; chưa buông thì chưa kéo phát mới
+      // giữ nút: dây căng chờ, thả nút mới buông (bấm nhanh rồi thả thì bắn ngay khi kéo xong)
+      drawBow(() => {
+        arrowFrom(aimAt(near(b.range) ?? m), b.speed, b.range, { mult: b.mult * aimBonus })
+        sfx('shoot')
+      }, true)
+      pc.attackT = Math.max(b.interval / speed, BOW_DRAW.release + 0.05)
+    } else {
+      const dx = m ? m.x - player.x : Math.sin(player.facing)
+      const dz = m ? m.z - player.z : Math.cos(player.facing)
+      addShot(player.x, player.z, dx, dz, b.speed, b.range, true, { mult: b.mult * aimBonus, kind: SHOTS[kind]?.fx ?? 2 })
+      pc.attackT = b.interval / speed
+      sfx('magic')
+    }
   }
   pc.swing = 1
   playerFx.attack++
 }
 
 function castSkill(i: number) {
+  if (nonWeaponHand(true)) return
   const st = useRpg.getState()
   const game = st.game
   const kind = weaponKind(game)
+  const need = CLASSES[game.classId]
+  if (!kind) return st.notify(`Equip ${need.weaponNoun} to use skills — buy one at the ${need.weaponShop}`, true)
   const sk: Skill | undefined = SKILLS[kind][i]
-  if (!sk) return
+  if (!sk) return st.notify(SKILLS[kind].length ? 'No skill in this slot' : 'Skills for this class are coming soon', true)
   if (game.level < sk.level) return st.notify(`${sk.name} unlocks at level ${sk.level}`, true)
   if (pc.cds[i] > 0) return st.notify(`${sk.name}: ${Math.ceil(pc.cds[i])}s`, true)
   if (!spendMp(sk.mp)) return
@@ -161,18 +260,25 @@ function castSkill(i: number) {
     }
     case 'volley': {
       const m = faceTarget(BASIC.bow.range)
-      const base = m ? Math.atan2(m.x - player.x, m.z - player.z) : Math.atan2(fx, fz)
-      for (let k = 0; k < e.count; k++) {
-        const a = base + (k - (e.count - 1) / 2) * e.spread
-        addShot(player.x, player.z, Math.sin(a), Math.cos(a), BASIC.bow.speed, BASIC.bow.range, true, { mult: e.mult, kind: 1 })
-      }
-      sfx('shoot')
+      drawBow(() => {
+        const base = aimAt(m)
+        for (let k = 0; k < e.count; k++) arrowFrom(base + (k - (e.count - 1) / 2) * e.spread, BASIC.bow.speed, BASIC.bow.range, { mult: e.mult })
+        sfx('shoot')
+      })
       break
     }
     case 'shot': {
       const m = faceTarget(16)
-      addShot(player.x, player.z, m ? m.x - player.x : fx, m ? m.z - player.z : fz, 18, 16, true, { mult: e.mult, poison: e.poison, explode: e.explode, slow: e.slow, kind: e.explode ? 4 : 1 })
-      sfx(e.explode ? 'magic' : 'shoot')
+      if (!e.explode) {
+        // mũi tên độc: cũng chờ buông dây
+        drawBow(() => {
+          arrowFrom(aimAt(m), 18, 16, { mult: e.mult, poison: e.poison, slow: e.slow })
+          sfx('shoot')
+        })
+        break
+      }
+      addShot(player.x, player.z, m ? m.x - player.x : fx, m ? m.z - player.z : fz, 18, 16, true, { mult: e.mult, poison: e.poison, explode: e.explode, slow: e.slow, kind: 4 })
+      sfx('magic')
       break
     }
   }
@@ -191,6 +297,27 @@ export function stepPlayerCombat(dt: number, stamina: { value: number }, moveX: 
   pc.comboT = Math.max(0, pc.comboT - dt)
   pc.iframes = Math.max(0, pc.iframes - dt)
   pc.swing = Math.max(0, pc.swing - dt * 4)
+  if (pc.release) {
+    if (playerFx.hit !== pc.hitSeen || pc.dodgeT > 0) {
+      // trúng đòn / lăn giữa lúc kéo: hoạt ảnh bị ngắt nên không có mũi tên; cho kéo lại ngay
+      pc.release = null
+      pc.drawT = 0
+      pc.attackT = 0
+      pc.holding = false
+    } else if (pc.holding && combatInput.held) {
+      // đang giữ: kéo tới tư thế căng dây rồi đứng đó, không buông
+      pc.drawT = Math.max(HOLD_LEFT, pc.drawT - dt)
+    } else {
+      pc.holding = false
+      if ((pc.drawT -= dt) <= 0) {
+        const fire = pc.release
+        pc.release = null
+        fire()
+        // giữ lâu thì hồi đòn đã hết từ lâu: chừa một nhịp ngắn trước phát kế
+        pc.attackT = Math.max(pc.attackT, 0.15)
+      }
+    }
+  }
   // hồi MP chậm theo thời gian
   pc.mpRegen += dt
   if (pc.mpRegen >= 2) {
@@ -220,18 +347,20 @@ export function stepPlayerCombat(dt: number, stamina: { value: number }, moveX: 
   }
   if (combatInput.attack) {
     combatInput.attack = false
-    if (pc.attackT <= 0 && pc.dodgeT <= 0) basicAttack()
+    if (pc.attackT <= 0 && pc.dodgeT <= 0 && !pc.release) basicAttack()
   }
   if (combatInput.skill >= 0) {
     const i = combatInput.skill
     combatInput.skill = -1
-    if (pc.dodgeT <= 0) castSkill(i)
+    if (pc.dodgeT <= 0 && !pc.release) castSkill(i)
   }
   if (pc.dodgeT > 0) {
     pc.dodgeT -= dt
     return 0
   }
   const wind = pc.windUntil > battle.time ? 1 + WIND_SPEED : 1
+  // giữ dây cung căng: bước chậm lại
+  if (pc.holding && pc.release && pc.drawT <= HOLD_LEFT) return 0.6 * wind
   // thị trấn không có đỡ / ngắm: giữ chuột phải không làm đi chậm
   return (combatInput.block && runtime.current.combat ? 0.5 : 1) * wind
 }
@@ -240,20 +369,19 @@ export function stepPlayerCombat(dt: number, stamina: { value: number }, moveX: 
 export const guardFactor = () => (pc.guardUntil > battle.time ? 0.7 : 1)
 
 export function resetPlayerCombat() {
-  Object.assign(pc, { attackT: 0, combo: 0, comboT: 0, dodgeT: 0, iframes: 0, guardUntil: 0, windUntil: 0, swing: 0 })
+  Object.assign(pc, { attackT: 0, combo: 0, comboT: 0, dodgeT: 0, iframes: 0, guardUntil: 0, windUntil: 0, swing: 0, drawT: 0, release: null, holding: false })
   pc.cds.fill(0)
-  combatInput.attack = combatInput.dodge = combatInput.block = false
+  combatInput.attack = combatInput.held = combatInput.dodge = combatInput.block = false
   combatInput.skill = -1
 }
 
-/** Hàng số hoặc numpad; bộ gõ tiếng Việt có thể gửi phím không kèm code nên xét thêm e.key */
-const SKILL_KEY = /^(?:Digit|Numpad)([1-4])$/
-
-/** Phím chiến đấu: 1–4 kỹ năng (mọi nơi, kể cả thị trấn), Space lăn né (chỉ nơi có quái) */
+/** Phím chiến đấu: Z X C V kỹ năng (mọi nơi, kể cả thị trấn), Space lăn né (chỉ nơi có quái) */
 export function combatKey(e: KeyboardEvent) {
-  const n = SKILL_KEY.exec(e.code)?.[1] ?? (/^[1-4]$/.test(e.key) ? e.key : null)
-  if (n) {
-    combatInput.skill = Number(n) - 1
+  // xét e.code (vị trí phím, đúng cả khi bàn phím khác kiểu); bộ gõ tiếng Việt có thể gửi phím không kèm code nên xét thêm e.key
+  let i = SKILL_KEYS.findIndex((k) => e.code === `Key${k}`)
+  if (i < 0 && !e.code) i = SKILL_KEYS.findIndex((k) => e.key.toUpperCase() === k)
+  if (i >= 0) {
+    combatInput.skill = i
     return
   }
   if (!runtime.current.combat) return

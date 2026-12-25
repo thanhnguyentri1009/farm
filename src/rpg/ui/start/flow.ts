@@ -30,7 +30,7 @@ export const useFlow = create<Flow>()((set) => ({
 
 export const lobby = {
   /** góc xoay thêm của từng nhân vật (kéo chuột) */
-  yaw: { warrior: 0, archer: 0, mage: 0 } as Record<ClassId, number>,
+  yaw: { warrior: 0, archer: 0, mage: 0, assassin: 0, guardian: 0, summoner: 0, healer: 0 } as Record<ClassId, number>,
   /** tăng khi đổi class / bấm bắt đầu: nhân vật đang chọn đánh một đòn / ăn mừng */
   attack: 0,
   cheer: 0,

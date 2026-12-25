@@ -1,31 +1,14 @@
-import { use, useEffect, useMemo } from 'react'
-import { createCharacter, loadClips, loadWeaponSet, prepareModel, type CharacterInstance, type WeaponKind } from './characterLoader'
-import type { ModelId } from './kaykitAssets'
+import { useEffect, useMemo } from 'react'
+import { createCharacter, type CharacterInstance, type LookId } from './characterLoader'
 
 /*
- * Một nhân vật KayKit cho component R3F. Dùng Suspense (promise trong cache nên ổn định giữa các lần render).
- * Gỡ component thì dừng mixer; geometry / texture dùng chung trong cache không bị giải phóng.
+ * Một nhân vật tự dựng cho component R3F. Dựng đồng bộ (geometry mỗi ngoại hình cache sẵn), không cần Suspense.
+ * Gỡ component thì dừng mixer; geometry / vật liệu thân dùng chung không bị giải phóng.
  */
 
-const ALL_WEAPONS: WeaponKind[] = ['sword', 'bow', 'staff']
-const weaponSet = new Map<string, ReturnType<typeof loadWeaponSet>>()
-function weaponsFor(kinds: WeaponKind[]) {
-  const key = kinds.join(',')
-  let p = weaponSet.get(key)
-  if (!p) {
-    p = loadWeaponSet(kinds)
-    p.catch(() => weaponSet.delete(key))
-    weaponSet.set(key, p)
-  }
-  return p
-}
-
-export function useCharacter(model: ModelId, opts: { weapons?: boolean; npc?: boolean } = {}): CharacterInstance {
-  const prepared = use(prepareModel(model))
-  const clips = use(loadClips())
-  const weapons = use(weaponsFor(opts.weapons ? ALL_WEAPONS : []))
+export function useCharacter(look: LookId, opts: { npc?: boolean } = {}): CharacterInstance {
   const npc = !!opts.npc
-  const inst = useMemo(() => createCharacter(prepared, clips, weapons, { npc }), [prepared, clips, weapons, npc])
+  const inst = useMemo(() => createCharacter(look, { npc }), [look, npc])
   useEffect(() => {
     inst.animator.restart()
     return () => inst.dispose()

@@ -9,11 +9,17 @@ import type { ServiceId } from '../data/town'
 export const TOWN_ATLAS = 1024
 export type Cell = readonly [x: number, y: number, w: number, h: number]
 
-export const SERVICE_ORDER: ServiceId[] = ['smith', 'armor', 'potion', 'general', 'magic', 'buyer', 'consign', 'storage', 'inn', 'coach']
-export const boardCell = (i: number): Cell => [(i % 2) * 512, Math.floor(i / 2) * 128, 512, 128]
-export const iconCell = (i: number): Cell => [(i % 8) * 128, 640 + Math.floor(i / 8) * 128, 128, 128]
-export const GATE_CELL: Cell = [0, 896, 512, 128]
-export const GROTTO_CELL: Cell = [512, 896, 512, 128]
+export const SERVICE_ORDER: ServiceId[] = ['weapons', 'smith', 'armor', 'potion', 'general', 'magic', 'buyer', 'consign', 'storage', 'inn', 'coach']
+/*
+ * Bố cục 1024×1024: biển tên 448×112 (tỉ lệ 4:1 như mặt biển), 2 cột × 7 hàng = 13 ô (11 dịch vụ + cổng + hầm ngục);
+ * biển tròn 128×128: 6 ô ở cột phải (x 896) rồi 8 ô ở hàng dưới (y 784) = 14 ô.
+ */
+const BOARD_W = 448
+const BOARD_H = 112
+export const boardCell = (i: number): Cell => [(i % 2) * BOARD_W, Math.floor(i / 2) * BOARD_H, BOARD_W, BOARD_H]
+export const iconCell = (i: number): Cell => (i < 6 ? [896, i * 128, 128, 128] : [(i - 6) * 128, 7 * BOARD_H, 128, 128])
+export const GATE_CELL: Cell = boardCell(SERVICE_ORDER.length)
+export const GROTTO_CELL: Cell = boardCell(SERVICE_ORDER.length + 1)
 
 /** Mặt phẳng w×h quay +z, UV trỏ vào ô `c` */
 export function cellPlane(w: number, h: number, c: Cell) {

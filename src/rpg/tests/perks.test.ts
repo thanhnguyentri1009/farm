@@ -7,7 +7,7 @@ import { SKILLS } from '../data/skills'
 import { resetBattle } from '../entities/battle'
 import { combatInput, resetPlayerCombat, stepPlayerCombat } from '../entities/playerCombat'
 import { useRpg } from '../systems/rpgStore'
-import { newGame } from '../systems/state'
+import { armedGame } from './helpers'
 import { playerStats } from '../systems/stats'
 
 const step = (seconds: number) => {
@@ -15,7 +15,7 @@ const step = (seconds: number) => {
 }
 const play = (name: string, mp: number) => {
   account.currentUser = name
-  useRpg.setState({ game: { ...newGame('mage', 'Test'), level: 30, hp: 5, mp } })
+  useRpg.setState({ game: { ...armedGame('mage'), level: 30, hp: 5, mp } })
 }
 
 beforeEach(() => {

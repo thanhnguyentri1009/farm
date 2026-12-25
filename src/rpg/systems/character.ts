@@ -5,7 +5,7 @@ import { refreshOrders } from './economy'
 import { addAll, removeQty } from './inventory'
 import { refreshConsignment } from './services'
 import { POINTS_PER_LEVEL, playerStats, slotOf } from './stats'
-import { clone, fail, type Alloc, type GameState, type Result } from './state'
+import { HAND_FIRST_KEY, HAND_SLOTS, clone, fail, type Alloc, type GameState, type Result } from './state'
 import type { EquipSlot } from '../data/items'
 
 /*
@@ -111,6 +111,22 @@ export function dailyRefresh(s: GameState) {
 }
 
 /** Gán bình thuốc vào phím nhanh Q (máu) / R (mana) */
+/** Đặt món `id` (đang có trong túi) vào ô tiện ích `i`; null = bỏ ra. Món đã ở ô khác thì chuyển sang ô mới */
+export function setHand(state: GameState, i: number, id: string | null): Result {
+  if (i < 0 || i >= HAND_SLOTS) return fail('No such hand slot')
+  if (id && !state.bag.some((x) => x?.id === id)) return fail('That item is not in your bag')
+  const s = clone(state)
+  if (id) s.hand = s.hand.map((x) => (x === id ? null : x))
+  s.hand[i] = id
+  return { ok: true, state: s, msg: id ? `${itemDef(id).name} → slot ${HAND_FIRST_KEY + i}` : undefined }
+}
+
+/** Chọn ô đang cầm */
+export function holdHand(state: GameState, i: number): Result {
+  if (i < 0 || i >= HAND_SLOTS || state.held === i) return fail('')
+  return { ok: true, state: { ...state, held: i } }
+}
+
 export function setHotkey(state: GameState, key: 'q' | 'r', id: string | null): Result {
   if (id && !itemDef(id).heal) return fail('Only potions and food can go on a hotkey')
   const s = clone(state)

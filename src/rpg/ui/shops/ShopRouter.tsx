@@ -14,8 +14,10 @@ function tabsFor(id: ServiceId, stock: (s: ServiceId) => string[]): Tab[] {
   const buyT = (extra: Partial<Parameters<typeof BuyTab>[0]> = {}) => ({ id: 'buy', label: 'Buy', render: () => <BuyTab stock={stock(id)} {...extra} /> })
   const sellT = (extra: Partial<Parameters<typeof SellTab>[0]> = {}) => ({ id: 'sell', label: 'Sell', render: () => <SellTab {...extra} /> })
   switch (id) {
+    case 'weapons':
+      return [buyT(), sellT()]
     case 'smith':
-      return [buyT(), sellT(), { id: 'smelt', label: 'Smelt', render: () => <SmeltTab /> }, { id: 'craft', label: 'Craft', render: () => <CraftTab station="smith" /> }, { id: 'upgrade', label: 'Upgrade', render: () => <UpgradeTab /> }]
+      return [sellT(), { id: 'smelt', label: 'Smelt', render: () => <SmeltTab /> }, { id: 'craft', label: 'Craft', render: () => <CraftTab station="smith" /> }, { id: 'upgrade', label: 'Upgrade', render: () => <UpgradeTab /> }]
     case 'armor':
       return [buyT({ armorDoll: true }), sellT(), { id: 'craft', label: 'Craft', render: () => <CraftTab station="armor" /> }, { id: 'upgrade', label: 'Upgrade', render: () => <UpgradeTab armorOnly /> }]
     case 'potion':

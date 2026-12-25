@@ -13,6 +13,7 @@ import { addNum, addPickup, battle, resetBattle, run } from './battle'
 import { guardFactor, resetPlayerCombat } from './playerCombat'
 import { player } from './playerState'
 import { playerFx } from './playerFx'
+import { CLASSES } from '../data/classes'
 
 /*
  * Nối trận đánh với trạng thái game: hạ quái → XP + đồ rơi; trúng đòn → mất máu; gục → về nhà trọ.
@@ -58,11 +59,11 @@ export function BattleDriver({ zone, inDungeon, seed }: { zone: number; inDungeo
       st.setGame(g, MONSTERS[m.id].boss || lv > 0)
       addNum(m.x, 1.8, m.z, `+${Math.round(MONSTERS[m.id].xp * (m.elite ? 3 : 1))} XP`, '#b6ff8a')
       if (lv > 0) {
-        st.notify(`Level up! You are now level ${g.level}. +${lv * 3} stat points (C)`)
+        st.notify(`Level up! You are now level ${g.level}. +${lv * 3} stat points (P)`)
         sfx('level')
         playerFx.cheer++
       }
-      if (!m.minion) for (const d of rollLoot(m.id, m.elite, lootSeed(g, m.uid), inDungeon)) addPickup(m.x, m.z, d)
+      if (!m.minion) for (const d of rollLoot(m.id, m.elite, lootSeed(g, m.uid), inDungeon, CLASSES[g.classId].weaponType)) addPickup(m.x, m.z, d)
       sfx('hit')
     }
     battle.onHurt = (amount) => {
@@ -93,11 +94,7 @@ export function BattleDriver({ zone, inDungeon, seed }: { zone: number; inDungeo
     for (const d of battle.pickups) {
       if (!d.alive || Math.hypot(d.x - player.x, d.z - player.z) > PICK_RADIUS) continue
       g ??= clone(useRpg.getState().game)
-      if (d.drop.kind === 'gold') {
-        g.gold += d.drop.amount
-        addNum(player.x, 2.2, player.z, `+${d.drop.amount}g`, '#ffd34d')
-        d.alive = false
-      } else if (pickUp(g, d.drop.item)) {
+      if (pickUp(g, d.drop.item)) {
         const def = itemDef(d.drop.item.id)
         addNum(player.x, 2.2, player.z, `${def.icon} ${def.name}`, '#f3e6c8')
         if (run.loot && def.kind === 'material') run.loot[def.id] = (run.loot[def.id] ?? 0) + d.drop.item.qty

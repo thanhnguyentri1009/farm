@@ -23,6 +23,34 @@ const shade = (c: string, k: number) => '#' + new THREE.Color(c).multiplyScalar(
 /** Đạo cụ riêng, đặt trong sạp phía sau quầy */
 function props(k: Kit, id: ServiceId, rand: () => number) {
   switch (id) {
+    case 'weapons': {
+      // giá treo vũ khí trên tường sau: kiếm (trái), cung (giữa), gậy phép (phải)
+      box(k, 'wood', C.darkWood, -3.9, 3.9, 1.0, 1.08, -2.72, -2.5, 'x')
+      box(k, 'wood', C.darkWood, -3.9, 3.9, 2.9, 2.98, -2.72, -2.5, 'x')
+      for (let i = 0; i < 4; i++) {
+        const x = -3.4 + i * 0.45
+        boxAt(k, 'brass', '#b9c0c7', 0.07, 1.3, 0.02, at(x, 1.95, -2.62)) // lưỡi kiếm
+        boxAt(k, 'brass', C.brass, 0.3, 0.06, 0.06, at(x, 1.3, -2.6)) // chắn tay
+        boxAt(k, 'wood', '#4a2f1c', 0.05, 0.3, 0.05, at(x, 1.12, -2.6)) // chuôi
+      }
+      for (let i = 0; i < 3; i++) {
+        const x = -0.5 + i * 0.5
+        k.add('wood', new THREE.TorusGeometry(0.75, 0.035, 5, 16, Math.PI), '#7a4a26', at(x, 1.95, -2.6, 0, 0, -Math.PI / 2)) // thân cung
+        boxAt(k, 'paint', '#e8e2d0', 0.012, 1.5, 0.012, at(x, 1.95, -2.6)) // dây cung
+      }
+      for (let i = 0; i < 3; i++) {
+        const x = 1.9 + i * 0.6
+        boxAt(k, 'wood', '#5a3a6a', 0.06, 1.9, 0.06, at(x, 1.15, -2.45, 0.12, 0, 0))
+        ball(k, 'fire', ['#7fb2ff', '#b38cff', '#7dffb0'][i], x, 2.2, -2.32, 0.09)
+      }
+      // giá vũ khí đứng cạnh quầy + hình nộm tập chém
+      box(k, 'wood', C.midWood, -3.6, -2.4, 0.15, 0.3, -0.9, -0.3)
+      for (let i = 0; i < 4; i++) boxAt(k, 'brass', '#a9b0b8', 0.06, 1.1, 0.06, at(-3.45 + i * 0.3, 0.85, -0.6, 0.1, 0, 0))
+      cyl(k, 'wood', C.darkWood, 2.9, 0.15, -0.7, 0.05, 1.4, 6)
+      ball(k, 'paint', '#cdb48a', 2.9, 1.25, -0.7, 0.28, 1.4)
+      ball(k, 'paint', '#cdb48a', 2.9, 1.75, -0.7, 0.16)
+      break
+    }
     case 'smith': {
       box(k, 'stone', C.plinth, -3.9, -2.3, 0.15, 1.1, -2.7, -1.4) // lò rèn
       box(k, 'fire', C.fire, -3.6, -2.6, 1.1, 1.18, -2.4, -1.7)

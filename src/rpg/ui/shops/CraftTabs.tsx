@@ -1,3 +1,4 @@
+import { ItemIcon } from '../ItemIcon'
 import { useEffect, useMemo, useState } from 'react'
 import { ORES, RARITY, SMELT_ORE, itemDef, needsCoal, type OreId } from '../../data/items'
 import { RECIPES, recipeName, type Recipe } from '../../data/recipes'
@@ -28,7 +29,7 @@ export function SmeltTab() {
   return (
     <div className="rpg-craft">
       <div className="rpg-list">
-        {!hasOre && <p className="rpg-empty">You have no ore yet. Mine copper in the outskirts beyond the south gate.</p>}
+        {!hasOre && <p className="rpg-empty">You have no ore yet. Mine copper in the fields beyond the south gate.</p>}
         {ores.map((o) => (
           <button key={o} className={`rpg-row-btn${o === ore ? ' on' : ''}`} onClick={() => setOre(o)}>
             🪨 {ORES[o].name} Ore <span>{countOf(game.bag, `ore-${o}`)} owned</span>
@@ -60,7 +61,7 @@ function Inputs({ r }: { r: Recipe }) {
         const have = countOf(game.bag, i.id)
         return (
           <li key={i.id} className={have >= i.qty ? 'ok' : 'miss'}>
-            {itemDef(i.id).icon} {itemDef(i.id).name} <b>{have} / {i.qty}</b> {have >= i.qty ? '✔' : '✘'}
+            <ItemIcon id={i.id} /> {itemDef(i.id).name} <b>{have} / {i.qty}</b> {have >= i.qty ? '✔' : '✘'}
           </li>
         )
       })}
@@ -85,7 +86,7 @@ export function CraftTab({ station }: { station: Recipe['station'] }) {
         </label>
         {list.map((x) => (
           <button key={x.id} className={`rpg-row-btn${x.id === r?.id ? ' on' : ''}${missingFor(game, x.id) ? ' dim' : ''}`} onClick={() => setSel(x.id)}>
-            {itemDef(x.output).icon} {recipeName(x)} {x.qty > 1 ? `×${x.qty}` : ''}
+            <ItemIcon id={x.output} /> {recipeName(x)} {x.qty > 1 ? `×${x.qty}` : ''}
             <span>{missingFor(game, x.id) ? '' : '✔ ready'}</span>
           </button>
         ))}
@@ -94,7 +95,7 @@ export function CraftTab({ station }: { station: Recipe['station'] }) {
       {r && out && (
         <div className="rpg-detail">
           <h3>
-            {out.icon} {out.name}
+            <ItemIcon id={out.id} /> {out.name}
           </h3>
           <p className="rpg-desc">{out.desc}</p>
           {out.kind === 'equipment' && (

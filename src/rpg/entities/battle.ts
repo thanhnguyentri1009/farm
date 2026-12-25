@@ -19,6 +19,9 @@ export type Mob = {
   x: number
   z: number
   y: number
+  /** vị trí trước bước mô phỏng cuối (để vẽ nội suy) */
+  px: number
+  pz: number
   homeX: number
   homeZ: number
   tx: number
@@ -39,6 +42,8 @@ export type Mob = {
   respawnAt: number
   /** quái phụ (do trùm gọi ra / tách ra): không hồi sinh */
   minion: boolean
+  /** quái lang thang (thế giới lớn): đi theo điểm nhà di chuyển; bộ sinh quái lo hồi sinh, không hồi tại chỗ */
+  roam: boolean
   boss: { t: number; t2: number; phase: number; stunned: number; flying: number; splits: number; enraged: boolean } | null
   hitBy: number // lần trúng đòn gần nhất (chống trúng nhiều lần một đòn)
 }
@@ -62,7 +67,7 @@ export const battle = {
   shots: Array.from({ length: N_SHOTS }, (): Shot => ({ alive: false, x: 0, y: 0, z: 0, dx: 0, dz: 0, speed: 0, life: 0, player: false, mult: 1, poison: false, explode: 0, slow: 0, atk: 0, kind: 0 })),
   marks: Array.from({ length: N_MARKS }, (): Mark => ({ alive: false, x: 0, z: 0, r: 0, t: 0, dur: 0, line: 0, angle: 0, hurt: 0 })),
   nums: Array.from({ length: N_NUMS }, (): Num => ({ alive: false, x: 0, y: 0, z: 0, t: 0, text: '', color: '#fff', big: false })),
-  pickups: Array.from({ length: N_PICKUPS }, (): Pickup => ({ alive: false, id: 0, x: 0, z: 0, drop: { kind: 'gold', amount: 0 }, t: 0 })),
+  pickups: Array.from({ length: N_PICKUPS }, (): Pickup => ({ alive: false, id: 0, x: 0, z: 0, drop: { kind: 'item', item: { id: 'mat-slime-gel', qty: 0 } }, t: 0 })),
   /** đổi khi danh sách quái đổi (sinh / chết): view dựng lại */
   version: 0,
   nextUid: 1,
@@ -91,18 +96,26 @@ export function resetBattle(zone: number, inDungeon: boolean, seed: number) {
   battle.shake = 0
 }
 
-export function spawnMob(id: string, x: number, z: number, opts: { elite?: boolean; minion?: boolean } = {}): Mob {
+export function spawnMob(id: string, x: number, z: number, opts: { elite?: boolean; minion?: boolean; roam?: boolean } = {}): Mob {
   const st = monsterStats(id, opts.elite)
   const m = MONSTERS[id]
   const mob: Mob = {
-    uid: battle.nextUid++, id, elite: !!opts.elite, x, z, y: 0, homeX: x, homeZ: z, tx: x, tz: z, facing: battle.rand() * 6.28,
+    uid: battle.nextUid++, id, elite: !!opts.elite, x, z, y: 0, px: x, pz: z, homeX: x, homeZ: z, tx: x, tz: z, facing: battle.rand() * 6.28,
     hp: st.hp, max: st.hp, atk: st.atk, def: st.def, state: 'idle', timer: battle.rand() * 2, attackX: 0, attackZ: 0,
-    slowUntil: 0, poisonUntil: 0, poisonDps: 0, flash: 0, respawnAt: 0, minion: !!opts.minion,
+    slowUntil: 0, poisonUntil: 0, poisonDps: 0, flash: 0, respawnAt: 0, minion: !!opts.minion, roam: !!opts.roam,
     boss: m.boss ? { t: 4, t2: 10, phase: 0, stunned: 0, flying: 0, splits: 0, enraged: false } : null, hitBy: -1,
   }
   battle.mobs.push(mob)
   battle.version++
   return mob
+}
+
+/** Gỡ quái khỏi trận (bộ sinh quái của thế giới lớn gỡ trại / quái ở xa người chơi) */
+export function removeMobs(drop: (m: Mob) => boolean) {
+  const keep = battle.mobs.filter((m) => !drop(m))
+  if (keep.length === battle.mobs.length) return
+  battle.mobs = keep
+  battle.version++
 }
 
 // ─── Pool helpers ───
@@ -133,14 +146,14 @@ export function addMark(x: number, z: number, r: number, dur: number, line = 0, 
   k.hurt = hurt
 }
 
-export function addShot(x: number, z: number, dirX: number, dirZ: number, speed: number, range: number, fromPlayer: boolean, o: { mult?: number; poison?: boolean; explode?: number; slow?: number; atk?: number; kind?: number } = {}) {
+export function addShot(x: number, z: number, dirX: number, dirZ: number, speed: number, range: number, fromPlayer: boolean, o: { mult?: number; poison?: boolean; explode?: number; slow?: number; atk?: number; kind?: number; y?: number } = {}) {
   const s = battle.shots.find((p) => !p.alive)
   if (!s) return
   const l = Math.hypot(dirX, dirZ) || 1
   s.alive = true
   s.x = x
   s.z = z
-  s.y = 1.1
+  s.y = o.y ?? 1.1
   s.dx = dirX / l
   s.dz = dirZ / l
   s.speed = speed
@@ -268,11 +281,11 @@ export function explode(x: number, z: number, radius: number, atk: number, mult:
 
 export function stepRespawn(seedBase: number) {
   for (const m of battle.mobs) {
-    if (m.state !== 'dead' || m.minion || battle.inDungeon || battle.time < m.respawnAt) continue
+    if (m.state !== 'dead' || m.minion || m.roam || battle.inDungeon || battle.time < m.respawnAt) continue
     // không hồi sinh ngay trước mắt người chơi
     if (Math.hypot(m.homeX - player.x, m.homeZ - player.z) < 18) continue
     const st = monsterStats(m.id, m.elite)
-    Object.assign(m, { x: m.homeX, z: m.homeZ, hp: st.hp, max: st.hp, state: 'idle', timer: rng(seedOf(seedBase, m.uid, battle.time))() * 2, slowUntil: 0, poisonUntil: 0 })
+    Object.assign(m, { x: m.homeX, z: m.homeZ, px: m.homeX, pz: m.homeZ, hp: st.hp, max: st.hp, state: 'idle', timer: rng(seedOf(seedBase, m.uid, battle.time))() * 2, slowUntil: 0, poisonUntil: 0 })
     battle.version++
   }
 }

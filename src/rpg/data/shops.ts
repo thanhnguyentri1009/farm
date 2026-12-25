@@ -1,5 +1,5 @@
 import type { City } from './cities'
-import { GEMS, PICKS, equipId, zoneMats, itemDef, type ArmorKind, type WeaponKind } from './items'
+import { GEMS, PICKS, WEAPON_KINDS, equipId, zoneMats, itemDef, type ArmorKind, type WeaponKind } from './items'
 import type { ServiceId } from './town'
 
 /*
@@ -12,8 +12,11 @@ const armors = (c: City) => c.tiers.flatMap((t) => (['body', 'head', 'feet'] as 
 export function shopStock(service: ServiceId, c: City): string[] {
   const i = c.index
   switch (service) {
+    case 'weapons':
+      // tiệm vũ khí bán đủ vũ khí của mọi class
+      return weapons(c, WEAPON_KINDS)
     case 'smith':
-      return weapons(c, ['sword', 'bow'])
+      return []
     case 'armor':
       return armors(c)
     case 'potion': {
@@ -23,7 +26,7 @@ export function shopStock(service: ServiceId, c: City): string[] {
     case 'general':
       return [...PICKS.filter((p) => p.pick >= 1 && p.pick <= Math.min(3, i)).map((p) => p.id), 'torch', 'scroll-return', 'food-bread', 'food-jerky', 'bag-expand']
     case 'magic':
-      return [...weapons(c, ['staff']), ...GEMS.map((g) => g.id), 'scroll-fire']
+      return [...GEMS.map((g) => g.id), 'scroll-fire']
     case 'buyer':
       return [...c.ores.map((o) => `ore-${o}`), 'herb-moonleaf', 'herb-sunroot', ...(i >= 3 ? ['herb-frostcap'] : []), ...zoneMats(i).map((m) => m.id)]
     default:

@@ -1,4 +1,4 @@
-import type { ModelId } from '../../shared/character/kaykitAssets'
+import type { LookId } from '../../shared/character/rig/looks'
 import { ADVENTURERS_GUILD as G } from '../../shared/engine/config'
 import { GUILD } from '../../shared/guild/layout'
 
@@ -28,7 +28,7 @@ export const GROUND_Y = 0
 /** Sàn tầng 1 của hội (sân thấp hơn sàn 0.45 m, có 3 bậc thềm) */
 export const GUILD_FLOOR = GROUND_Y - GUILD.ground
 
-export type ServiceId = 'smith' | 'armor' | 'potion' | 'general' | 'magic' | 'buyer' | 'consign' | 'storage' | 'inn' | 'coach'
+export type ServiceId = 'weapons' | 'smith' | 'armor' | 'potion' | 'general' | 'magic' | 'buyer' | 'consign' | 'storage' | 'inn' | 'coach'
 
 export type Service = {
   id: ServiceId
@@ -40,8 +40,10 @@ export type Service = {
 }
 
 export const SERVICES: Record<ServiceId, Service> = {
+  weapons: { id: 'weapons', name: 'Weapon Shop', icon: '⚔️', color: '#7B2D26', keeper: 'Garrick Steelhand',
+    greeting: ['Swords, bows, staves — a weapon for every hand.', 'Pick the one your training calls for. A warrior with a staff is a sorry sight.'] },
   smith: { id: 'smith', name: 'Blacksmith', icon: '⚒️', color: '#B5482A', keeper: 'Brann the Smith',
-    greeting: ['Mind the sparks, friend.', 'Bring me ore and I will turn it into something sharp. Smelting, forging and upgrades — all here.'] },
+    greeting: ['Mind the sparks, friend.', 'Bring me ore and I will smelt it, forge it or upgrade your gear. Weapons are sold at the Weapon Shop down the row.'] },
   armor: { id: 'armor', name: 'Armorer', icon: '🛡️', color: '#4D6F8A', keeper: 'Helga Ironside',
     greeting: ['Looking for something sturdier than that tunic?', 'Helmets, mail and boots. You can try anything on before you buy.'] },
   potion: { id: 'potion', name: 'Apothecary', icon: '⚗️', color: '#4F8A4C', keeper: 'Old Mirela',
@@ -73,6 +75,8 @@ export const LOTS: Lot[] = [
   { service: 'general', side: 1, z: -1.5 },
   { service: 'buyer', side: 1, z: -12.5 },
   { service: 'consign', side: 1, z: -23.5 },
+  // tiệm vũ khí tổng hợp (kiếm, cung, gậy): lô trống cuối dãy tây, đối diện nhà ký gửi
+  { service: 'weapons', side: -1, z: -23.5 },
 ]
 /** Mép trong của tường thành tây / đông: sạp áp lưng vào đây */
 const WALL_IN = { west: WALLS_RECT.x0 + TOWN_WALL_T / 2, east: WALLS_RECT.x1 - TOWN_WALL_T / 2 }
@@ -90,7 +94,7 @@ export const INN_HOUSE = { x: PLAZA_RECT.x1 + 5, z: PLAZA.cz, rotY: -Math.PI / 2
 /** Cây bóng mát giữa sân chợ; cây dọc tường thành và các khoảng trống sau sạp */
 export const COURT_TREES: [number, number][] = [9.5, -1.5, -12.5].flatMap((z) => [-1, 1].map((s): [number, number] => [STREET.cx + s * 10, z]))
 export const WALL_TREES: [number, number][] = [
-  [15, 60], [15, 50], [15, 40], [15, -22], [15, -30],
+  [15, 60], [15, 50], [15, 40], [15, -31], // [15, -22] bỏ: nằm trong tiệm vũ khí
   [58, 60], [58, 50], [58, 40], [58, -31],
   [20, 14], [53, 15], [49, 64], [18, 64],
 ]
@@ -110,8 +114,8 @@ export type Npc = {
   rotY: number // hướng mặt (0 = nhìn +z)
   talk: { x: number; z: number }
   lines: string[]
-  /** nhân vật KayKit dùng cho NPC này */
-  model: ModelId
+  /** ngoại hình nhân vật (rig tự dựng) */
+  model: LookId
   service?: ServiceId
 }
 
@@ -120,17 +124,18 @@ const local = (p: { x: number; z: number; rotY: number }, lx: number, lz: number
   z: p.z - lx * Math.sin(p.rotY) + lz * Math.cos(p.rotY),
 })
 
-const MODELS: Record<ServiceId, ModelId> = {
-  smith: 'Barbarian',
-  armor: 'Knight',
-  potion: 'Mage',
-  general: 'Rogue',
-  magic: 'Mage',
-  buyer: 'Rogue_Hooded',
-  consign: 'Rogue',
-  storage: 'Barbarian',
-  inn: 'Ranger',
-  coach: 'Rogue_Hooded',
+const MODELS: Record<ServiceId, LookId> = {
+  weapons: 'guard',
+  smith: 'smith',
+  armor: 'guard',
+  potion: 'scholar',
+  general: 'merchant',
+  magic: 'scholar',
+  buyer: 'traveler',
+  consign: 'merchant',
+  storage: 'smith',
+  inn: 'villager',
+  coach: 'traveler',
 }
 
 function keeperOf(id: ServiceId, p: { x: number; z: number; rotY: number }, behind: number, front: number): Npc {
@@ -145,10 +150,10 @@ export const NPCS: Npc[] = [
   keeperOf('inn', INN_HOUSE, INN_HOUSE.d / 2 + 0.9, INN_HOUSE.d / 2 + 2.9),
   keeperOf('coach', COACH_STATION, 2.2, 3.6),
   { id: 'gate-guard', name: 'Sergeant Hale', role: 'Gate Guard', x: STREET.cx + 2.6, z: GATE_Z + 1.4, rotY: 0,
-    talk: { x: STREET.cx + 2.6, z: GATE_Z + 3.2 }, model: 'Knight',
+    talk: { x: STREET.cx + 2.6, z: GATE_Z + 3.2 }, model: 'guard',
     lines: ['Halt. The outskirts are crawling with slimes this season.', 'The gate opens once the guild clears you for field work. Check with the receptionist.'] },
   { id: 'dungeon-guard', name: 'Warden Ysolde', role: 'Dungeon Warden', x: DUNGEON_GATE.x + 2.4, z: DUNGEON_GATE.z + 2.4, rotY: 0,
-    talk: { x: DUNGEON_GATE.x + 2.4, z: DUNGEON_GATE.z + 4.2 }, model: 'Ranger',
+    talk: { x: DUNGEON_GATE.x + 2.4, z: DUNGEON_GATE.z + 4.2 }, model: 'traveler',
     lines: ['Beyond this arch lies the Slime Grotto — three floors deep.', 'Recommended level 3 and up. Nobody goes down without a guild card.'] },
 ]
 

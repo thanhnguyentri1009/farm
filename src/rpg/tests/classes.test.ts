@@ -8,20 +8,20 @@ import { newGame } from '../systems/state'
 import { playerStats } from '../systems/stats'
 
 describe('class definitions', () => {
-  it('each class has a real starting weapon of its own type and its own skills', () => {
+  it('each class has a real first weapon of its own type and its own skills', () => {
     for (const id of CLASS_ORDER) {
       const c = CLASSES[id]
-      expect(ITEMS[c.startingWeaponId]?.weapon, id).toBe(c.weaponType)
+      expect(ITEMS[c.firstWeaponId]?.weapon, id).toBe(c.weaponType)
       expect(c.skillIds).toEqual(SKILLS[c.weaponType].map((s) => s.id))
     }
   })
 
-  it('new characters start with their class weapon and base bonus', () => {
+  it('new characters start unarmed (they buy a weapon) with their class base bonus', () => {
     const base = playerStats(newGame('warrior'))
     const archer = playerStats(newGame('archer'))
     const mage = playerStats(newGame('mage'))
-    expect(newGame('archer').equip.weapon?.id).toBe('eq-wood-bow')
-    expect(newGame('mage').equip.weapon?.id).toBe('eq-wood-staff')
+    for (const id of CLASS_ORDER) expect(newGame(id).equip.weapon, id).toBeNull()
+    expect(newGame().gold).toBeGreaterThanOrEqual(ITEMS['eq-wood-sword'].value) // đủ tiền mua vũ khí gỗ
     expect(archer.crit - base.crit).toBeCloseTo(5)
     expect(base.maxHp - mage.maxHp).toBe(20)
     expect(mage.maxMp - base.maxMp).toBe(30)

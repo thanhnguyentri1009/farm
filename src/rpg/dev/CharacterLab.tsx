@@ -4,7 +4,7 @@ import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { useCharacter } from '../../shared/character/useCharacter'
 import type { CharacterInstance, WeaponKind } from '../../shared/character/characterLoader'
-import type { ModelId } from '../../shared/character/kaykitAssets'
+import type { LookId } from '../../shared/character/rig/looks'
 import { CHARACTER_ANIMATIONS, type CharState } from '../../shared/character/characterAnimations'
 
 /*
@@ -12,21 +12,28 @@ import { CHARACTER_ANIMATIONS, type CharState } from '../../shared/character/cha
  * phát clip gốc, kéo tốc độ di chuyển, bật hiển thị xương.
  */
 
-const CAST: { model: ModelId; weapon: WeaponKind; label: string }[] = [
-  { model: 'Knight', weapon: 'sword', label: 'Warrior (Knight)' },
-  { model: 'Ranger', weapon: 'bow', label: 'Archer (Ranger)' },
-  { model: 'Mage', weapon: 'staff', label: 'Mage (Mage)' },
+const CAST: { model: LookId; weapon: WeaponKind | null; label: string }[] = [
+  { model: 'warrior', weapon: 'sword', label: 'Warrior' },
+  { model: 'ranger', weapon: 'bow', label: 'Archer' },
+  { model: 'mage', weapon: 'staff', label: 'Mage' },
+  { model: 'guard', weapon: null, label: 'Guard' },
+  { model: 'smith', weapon: null, label: 'Smith' },
+  { model: 'merchant', weapon: null, label: 'Merchant' },
+  { model: 'scholar', weapon: null, label: 'Scholar' },
+  { model: 'traveler', weapon: null, label: 'Traveler' },
+  { model: 'villager', weapon: null, label: 'Villager' },
+  { model: 'villager2', weapon: null, label: 'Villager 2' },
 ]
 const STATES = Object.keys(CHARACTER_ANIMATIONS) as CharState[]
 type Lab = { speed: number; inst: (CharacterInstance | null)[] }
 
 function LabCharacter({ i, lab, selected, bones }: { i: number; lab: Lab; selected: boolean; bones: boolean }) {
   const c = CAST[i]
-  const ch = useCharacter(c.model, { weapons: true })
+  const ch = useCharacter(c.model)
   const helper = useMemo(() => new THREE.SkeletonHelper(ch.root), [ch])
   useEffect(() => {
     ch.setWeapon(c.weapon)
-    ch.root.position.set((i - 1) * 1.6, 0, 0)
+    ch.root.position.set((i - 1) * 1.1, 0, 0)
     lab.inst[i] = ch
   }, [ch, c, i, lab])
   useFrame((_, dt) => {
@@ -42,7 +49,7 @@ function LabCharacter({ i, lab, selected, bones }: { i: number; lab: Lab; select
 }
 
 export default function CharacterLab() {
-  const [lab] = useState<Lab>(() => ({ speed: 0, inst: [null, null, null] }))
+  const [lab] = useState<Lab>(() => ({ speed: 0, inst: CAST.map(() => null) }))
   const [sel, setSel] = useState(0)
   const [speed, setSpeed] = useState(0)
   const [bones, setBones] = useState(false)

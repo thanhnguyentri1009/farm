@@ -2,24 +2,38 @@ import { useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { input } from '../../shared/engine/input'
 import { useCharacter } from '../../shared/character/useCharacter'
-import type { ModelId } from '../../shared/character/kaykitAssets'
+import type { LookId } from '../../shared/character/rig/looks'
+import { BOW_DRAW } from '../../shared/character/rig/clips'
+import type { AnimStyle } from '../../shared/character/characterLoader'
+import type { WeaponKind } from '../data/items'
+import { itemDef } from '../data/items'
 import { useRpg } from '../systems/rpgStore'
 import { weaponKind } from '../systems/combat'
-import { useGather } from '../world/gather'
+import { countOf } from '../systems/inventory'
+import { buildHandItem, hasHandModel } from './handItems'
 import { pc } from './playerCombat'
 import { playerFx } from './playerFx'
 
 /*
- * Hình người chơi: nhân vật KayKit, cầm vũ khí theo loại đang trang bị.
- * Animation đọc trạng thái mô phỏng (tốc độ, lăn né, đánh, trúng đòn, đào) mỗi khung; không qua React.
+ * Hình người chơi: nhân vật tự dựng (rig/). Tay phải cầm đúng món ở ô tiện ích đang chọn (cuốc, bình thuốc…);
+ * ô trống thì cầm vũ khí đang trang bị. Không tự đổi sang vũ khí khi đánh: đánh phải chọn ô vũ khí trước.
+ * Animation và đồ cầm tay đọc trạng thái mô phỏng mỗi khung; không qua React.
  */
 
-export function RpgAvatar({ model, motion }: { model: ModelId; motion: React.RefObject<{ speed: number }> }) {
-  const ch = useCharacter(model, { weapons: true })
-  const kind = useRpg((s) => weaponKind(s.game))
-  const seen = useRef({ attack: playerFx.attack, hit: playerFx.hit, interact: playerFx.interact, cheer: playerFx.cheer, rolling: false, dead: false })
+/** Tư thế giữ dây cung căng (dừng clip bắn cung ở đây khi còn giữ nút đánh) */
+const BOW_HOLD = { name: 'attack_bow', t: BOW_DRAW.hold }
 
-  useEffect(() => ch.setWeapon(kind), [ch, kind])
+export function RpgAvatar({ model, motion }: { model: LookId; motion: React.RefObject<{ speed: number }> }) {
+  const ch = useCharacter(model)
+  const seen = useRef({ attack: playerFx.attack, hit: playerFx.hit, interact: playerFx.interact, cheer: playerFx.cheer, rolling: false, dead: false })
+  // đồ đang hiện trên tay: so sánh chuỗi id (không cấp phát) để chỉ đổi khi thật sự khác
+  const hand = useRef<{ weapon: WeaponKind | null | undefined; item: string | null | undefined; token: number }>({ weapon: undefined, item: undefined, token: 0 })
+
+  // model mới (đổi class / StrictMode) → buộc gắn lại vũ khí và đồ cầm tay
+  useEffect(() => {
+    hand.current.weapon = undefined
+    hand.current.item = undefined
+  }, [ch])
 
   useFrame((_, dt) => {
     const a = ch.animator
@@ -42,7 +56,36 @@ export function RpgAvatar({ model, motion }: { model: ModelId; motion: React.Ref
     s.attack = playerFx.attack
     s.interact = playerFx.interact
     s.cheer = playerFx.cheer
-    a.setHolding(useGather.getState().active)
+    a.hold = pc.holding && pc.release ? BOW_HOLD : null
+    // ─── đồ trên tay ───
+    const g = useRpg.getState().game
+    let weapon = weaponKind(g)
+    let item: string | null = null
+    const heldId = g.hand[g.held]
+    if (heldId && countOf(g.bag, heldId) > 0) {
+      const w = itemDef(heldId).weapon
+      if (w) weapon = w // cầm một vũ khí khác trong ô tiện ích: hiện vũ khí đó
+      else if (hasHandModel(heldId)) item = heldId
+    }
+    const h = hand.current
+    if (weapon !== h.weapon) {
+      h.weapon = weapon
+      ch.setWeapon(weapon)
+    }
+    if (item !== h.item) {
+      h.item = item
+      const token = ++h.token
+      if (!item) ch.setHeld(null)
+      else
+        void buildHandItem(item).then(
+          (obj) => token === h.token && ch.setHeld(obj),
+          () => token === h.token && ch.setHeld(null),
+        )
+    }
+    // tư thế theo đồ cầm: cúp → bổ cúp; đồ thường → tay không; còn lại theo vũ khí (so sánh trong animator, không cấp phát)
+    const style: AnimStyle = item ? (item.startsWith('pick-') ? 'pick' : 'none') : (weapon ?? 'none')
+    ch.setStyle(style)
+
     a.update(Math.min(dt, 0.1))
   })
 

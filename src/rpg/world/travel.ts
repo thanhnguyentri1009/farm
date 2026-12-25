@@ -7,7 +7,7 @@ import { flushSave } from '../../shared/account/cloudSave'
  * Mỗi scene là một nhánh React riêng: đổi scene thì nhánh cũ unmount, tài nguyên và va chạm của nó được gỡ.
  */
 
-export type SceneId = 'town' | 'outskirts' | 'dungeon'
+export type SceneId = 'town' | 'outskirts' | 'dungeon' | 'world'
 export type Spawn = { x: number; z: number; y?: number; facing?: number }
 
 type World = {
@@ -18,7 +18,11 @@ type World = {
   label: string
 }
 
-export const useWorld = create<World>()(() => ({ scene: 'town', epoch: 0, fading: false, label: '' }))
+/** Chỉ bản dev: `?scene=outskirts` vào thẳng ngoại ô, `?scene=world` vào thế giới lớn (không cần đi qua cổng) */
+const DEV_SCENE = import.meta.env.DEV ? new URLSearchParams(location.search).get('scene') : null
+export const START_SCENE: SceneId = DEV_SCENE === 'outskirts' || DEV_SCENE === 'world' ? DEV_SCENE : 'town'
+
+export const useWorld = create<World>()(() => ({ scene: START_SCENE, epoch: 0, fading: false, label: '' }))
 
 const FADE_MS = 450
 

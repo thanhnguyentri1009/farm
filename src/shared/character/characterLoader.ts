@@ -1,23 +1,35 @@
 import * as THREE from 'three'
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import {
-  ACCESSORY_MESHES, ANIMATION_URLS, CHARACTER_HEIGHT, HAND_BONES, MODEL_URL, MODEL_YAW, WEAPON_MOUNTS, WEAPON_URL,
-  type ModelId, type WeaponId,
-} from './kaykitAssets'
 import { CharacterAnimator } from './CharacterAnimator'
+import { Builder, warpChibi } from './rig/geo'
+import { buildBody } from './rig/body'
+import { buildHair } from './rig/hair'
+import { faceGeometry, faceTexture } from './rig/face'
+import { RIG_MATERIAL, faceMaterial } from './rig/material'
+import { rigClips } from './rig/clips'
+import { makeBones, BONE_INDEX } from './rig/skeleton'
+import { LOOKS, type LookId } from './rig/looks'
+import { weaponParts, type WeaponKind, ANIM_STYLE } from './rig/weapons'
+import { CapeSim } from './rig/capeSim'
+import { BOW_DRAW } from './rig/clips'
+import type { BowRig } from './rig/weapons'
 
 /*
- * Nạp nhân vật KayKit: mỗi file tải một lần (cache promise; lỗi thì xoá để "Thử lại" được).
- * Model được chuẩn bị một lần: đo chiều cao, gộp các phần thân (cùng xương, cùng vật liệu) thành MỘT SkinnedMesh
- * → mỗi nhân vật 1 mesh (2 draw call). Mỗi lần tạo nhân vật chỉ clone bằng SkeletonUtils (dùng chung geometry).
+ * Nhân vật tự dựng (không dùng model của bộ asset nào): geometry mỗi ngoại hình dựng một lần rồi dùng chung,
+ * mỗi nhân vật chỉ tạo bộ xương + 2 SkinnedMesh (thân một vật liệu, lớp mặt). Đồng bộ, không cần tải file.
+ * Ở đây còn bộ nạp GLB dùng chung (đồ cầm tay, quái vật).
  */
+
+export type { WeaponKind } from './rig/weapons'
+export type { LookId } from './rig/looks'
+
+// ─── GLB dùng chung ───
 
 const loader = new GLTFLoader()
 const files = new Map<string, Promise<GLTF>>()
 
-function loadGltf(url: string, onLoaded?: () => void): Promise<GLTF> {
+/** Nạp một GLB / glTF qua bộ nhớ đệm (lỗi thì xoá để thử lại được) */
+export function loadModel(url: string): Promise<GLTF> {
   let p = files.get(url)
   if (!p) {
     p = loader.loadAsync(url).catch((e: unknown) => {
@@ -25,85 +37,6 @@ function loadGltf(url: string, onLoaded?: () => void): Promise<GLTF> {
       throw e
     })
     files.set(url, p)
-  }
-  if (onLoaded) void p.then(onLoaded, () => undefined)
-  return p
-}
-
-export type PreparedModel = { scene: THREE.Group; scale: number; footY: number }
-
-/** Gộp các SkinnedMesh cùng xương + vật liệu + bindMatrix thành một (không gộp được thì để nguyên) */
-function mergeParts(scene: THREE.Object3D) {
-  const parts: THREE.SkinnedMesh[] = []
-  scene.traverse((o) => {
-    if ((o as THREE.SkinnedMesh).isSkinnedMesh) parts.push(o as THREE.SkinnedMesh)
-  })
-  if (parts.length < 2) return
-  const first = parts[0]
-  const same = parts.every(
-    (p) => p.skeleton === first.skeleton && p.material === first.material && p.bindMatrix.equals(first.bindMatrix) && p.parent === first.parent && p.matrix.equals(first.matrix),
-  )
-  if (!same) return
-  const geo = mergeGeometries(parts.map((p) => p.geometry))
-  if (!geo) return
-  const mesh = new THREE.SkinnedMesh(geo, first.material)
-  mesh.name = 'body'
-  mesh.position.copy(first.position)
-  mesh.quaternion.copy(first.quaternion)
-  mesh.scale.copy(first.scale)
-  first.parent!.add(mesh)
-  mesh.bind(first.skeleton, first.bindMatrix)
-  for (const p of parts) p.removeFromParent()
-}
-
-/** Chiều cao + điểm thấp nhất khi đã ẩn phụ kiện (mũ, ống tên…), ở tư thế gốc */
-function measure(scene: THREE.Object3D) {
-  scene.updateMatrixWorld(true)
-  const box = new THREE.Box3()
-  scene.traverse((o) => {
-    const m = o as THREE.SkinnedMesh
-    if (!m.isSkinnedMesh || ACCESSORY_MESHES.some((a) => m.name.endsWith(`_${a}`))) return
-    m.skeleton.update()
-    m.computeBoundingBox()
-    box.union(m.boundingBox!.clone().applyMatrix4(m.matrixWorld))
-  })
-  return { height: box.max.y - box.min.y, minY: box.min.y }
-}
-
-/** Chuẩn bị model một lần: đổ bóng, texture sRGB, đo chân, gộp phần thân. Thuần (test được trong Node) */
-export function prepareScene(scene: THREE.Group, scale: number): PreparedModel {
-  const { minY } = measure(scene)
-  scene.traverse((o) => {
-    const m = o as THREE.Mesh
-    if (!m.isMesh) return
-    m.castShadow = true
-    m.receiveShadow = true
-    const mat = m.material as THREE.MeshStandardMaterial
-    if (mat.map) mat.map.colorSpace = THREE.SRGBColorSpace
-  })
-  mergeParts(scene)
-  return { scene, scale, footY: minY }
-}
-
-/** Tỉ lệ để model cao đúng CHARACTER_HEIGHT (đo khi ẩn phụ kiện) */
-export const scaleFor = (scene: THREE.Object3D) => CHARACTER_HEIGHT / measure(scene).height
-
-const prepared = new Map<ModelId, Promise<PreparedModel>>()
-/** Tỉ lệ chung cho cả bộ: đo theo Knight để mọi nhân vật cùng khổ người */
-let setScale: Promise<number> | null = null
-
-function kitScale(): Promise<number> {
-  setScale ??= loadGltf(MODEL_URL('Knight')).then((g) => scaleFor(g.scene))
-  setScale.catch(() => (setScale = null))
-  return setScale
-}
-
-export function prepareModel(id: ModelId, onLoaded?: () => void): Promise<PreparedModel> {
-  let p = prepared.get(id)
-  if (!p) {
-    p = Promise.all([loadGltf(MODEL_URL(id), onLoaded), kitScale()]).then(([g, scale]) => prepareScene(g.scene, scale))
-    p.catch(() => prepared.delete(id))
-    prepared.set(id, p)
   }
   return p
 }
@@ -125,45 +58,36 @@ export function collectClips(lists: THREE.AnimationClip[][]) {
   return out
 }
 
-let clips: Promise<Map<string, THREE.AnimationClip>> | null = null
-/** Mọi clip của bộ (tên → clip). Bỏ phần dịch ngang của xương root để game tự điều khiển vị trí */
-export function loadClips(onLoaded?: () => void): Promise<Map<string, THREE.AnimationClip>> {
-  clips ??= Promise.all(ANIMATION_URLS.map((u) => loadGltf(u, onLoaded))).then((list) => collectClips(list.map((g) => g.animations)))
-  clips.catch(() => (clips = null))
-  return clips
+// ─── nhân vật ───
+
+const geos = new Map<LookId, THREE.BufferGeometry>()
+
+/** Geometry thân + tóc + trang phục của một ngoại hình (dựng một lần) */
+export function lookGeometry(id: LookId): THREE.BufferGeometry {
+  let g = geos.get(id)
+  if (!g) {
+    const b = new Builder()
+    buildBody(b, LOOKS[id])
+    buildHair(b, LOOKS[id])
+    g = warpChibi(b.build())
+    geos.set(id, g)
+  }
+  return g
 }
 
-export function loadWeapon(id: WeaponId, onLoaded?: () => void) {
-  return loadGltf(WEAPON_URL(id), onLoaded).then((g) => {
-    g.scene.traverse((o) => {
-      const m = o as THREE.Mesh
-      if (!m.isMesh) return
-      m.castShadow = true
-      const mat = m.material as THREE.MeshStandardMaterial
-      if (mat.map) mat.map.colorSpace = THREE.SRGBColorSpace
-    })
-    return g.scene
-  })
+/** Dựng trước geometry (thanh tiến độ ở màn hình tải: onProgress(đã xong, tổng)) */
+export async function preloadCharacter(looks: LookId[], onProgress?: (done: number, total: number) => void) {
+  const list = [...new Set(looks)]
+  for (let i = 0; i < list.length; i++) {
+    lookGeometry(list[i])
+    onProgress?.(i + 1, list.length)
+    // nhường khung hình cho thanh tiến độ vẽ lại
+    await new Promise((r) => setTimeout(r, 0))
+  }
 }
 
-export type WeaponKind = keyof typeof WEAPON_MOUNTS
-
-/** Nạp trước mọi thứ một nhân vật cần (cho thanh tiến độ: onProgress(đã xong, tổng)) */
-export function preloadCharacter(models: ModelId[], weapons: WeaponKind[], onProgress?: (done: number, total: number) => void) {
-  const weaponIds = [...new Set(weapons.flatMap((w) => WEAPON_MOUNTS[w].map((m) => m.id)))]
-  const total = models.length + weaponIds.length + ANIMATION_URLS.length
-  let done = 0
-  const tick = () => onProgress?.(++done, total)
-  return Promise.all([...models.map((m) => prepareModel(m, tick)), loadClips(tick), ...weaponIds.map((w) => loadWeapon(w, tick))])
-}
-
-function findBone(root: THREE.Object3D, names: string[]) {
-  let hit: THREE.Object3D | undefined
-  root.traverse((o) => {
-    if (!hit && names.includes(o.name)) hit = o
-  })
-  return hit
-}
+/** null = theo vũ khí đang gắn; 'none' = tay không / cầm đồ thường */
+export type AnimStyle = WeaponKind | 'pick' | 'none' | null
 
 export type CharacterInstance = {
   /** Group cha: code di chuyển chỉ đặt vị trí / góc xoay của group này */
@@ -171,56 +95,117 @@ export type CharacterInstance = {
   model: THREE.Object3D
   animator: CharacterAnimator
   setWeapon: (kind: WeaponKind | null) => void
+  /** Đồ cầm tay phải (bình thuốc, cúp…) đo bằng mét; trong lúc cầm, vũ khí tay phải ẩn. null = bỏ đồ */
+  setHeld: (obj: THREE.Object3D | null) => void
+  /** Kiểu động tác theo đồ cầm (thủ kiếm, cầm gậy, bổ cúp…); null = theo vũ khí đang gắn */
+  setStyle: (style: AnimStyle) => void
   dispose: () => void
 }
 
-/**
- * Tạo một nhân vật từ model đã nạp. Vũ khí là file riêng gắn vào xương handslot.
- * Gọi sau khi preloadCharacter / prepareModel đã xong (dùng kết quả đồng bộ).
- */
-export function createCharacter(
-  model: PreparedModel,
-  clipMap: Map<string, THREE.AnimationClip>,
-  weapons: Partial<Record<WeaponId, THREE.Object3D>>,
-  opts: { weapon?: WeaponKind | null; npc?: boolean } = {},
-): CharacterInstance {
+const BOUNDS = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.35)
+
+export function createCharacter(id: LookId, opts: { weapon?: WeaponKind | null; npc?: boolean } = {}): CharacterInstance {
+  const look = LOOKS[id]
   const root = new THREE.Group()
-  const inner = cloneSkinned(model.scene)
-  inner.scale.setScalar(model.scale)
-  inner.position.y = -model.footY * model.scale
-  inner.rotation.y = MODEL_YAW
-  root.add(inner)
-  const animator = new CharacterAnimator(inner, clipMap, opts.npc ? { randomStart: true, timeJitter: 0.1 } : {})
-  const attached: THREE.Object3D[] = []
-  const setWeapon = (kind: WeaponKind | null) => {
-    for (const a of attached) a.removeFromParent()
-    attached.length = 0
-    if (!kind) return
-    for (const mount of WEAPON_MOUNTS[kind]) {
-      const src = weapons[mount.id]
-      const bone = findBone(inner, HAND_BONES[mount.hand])
-      if (!src || !bone) continue
-      const w = src.clone()
-      if (mount.pos) w.position.set(...mount.pos)
-      if (mount.rot) w.rotation.set(...mount.rot)
-      bone.add(w)
-      attached.push(w)
+  const bones = makeBones()
+  const body = new THREE.SkinnedMesh(lookGeometry(id), RIG_MATERIAL)
+  body.name = 'body'
+  body.add(bones[0])
+  bones[0].updateMatrixWorld(true)
+  const skeleton = new THREE.Skeleton(bones)
+  body.bind(skeleton)
+  body.castShadow = true
+  body.receiveShadow = true
+  body.boundingSphere = BOUNDS.clone()
+  // lớp mặt: texture riêng mỗi người (dùng chung ảnh trên GPU) để chớp mắt độc lập
+  const map = faceTexture(look).clone()
+  const face = new THREE.SkinnedMesh(faceGeometry(), faceMaterial(map))
+  face.name = 'face'
+  face.bind(skeleton, body.bindMatrix)
+  face.receiveShadow = true
+  face.boundingSphere = BOUNDS.clone()
+  face.renderOrder = 1
+  // mũ trụ kín mặt: không hiện lớp mặt (nằm trong vỏ thép)
+  face.visible = look.head !== 'greathelm'
+  body.add(face)
+  root.add(body)
+
+  const animator = new CharacterAnimator(body, rigClips(), opts.npc ? { randomStart: true, timeJitter: 0.1 } : {})
+  // chớp mắt mỗi 2–5 giây, nhắm 0.12 s
+  let blinkIn = 1 + Math.random() * 3
+  let closed = 0
+  const cape = look.cape ? new CapeSim([bones[BONE_INDEX.cape], bones[BONE_INDEX.cape2], bones[BONE_INDEX.cape3]], root) : null
+  let bow: BowRig | null = null
+  const handPos = new THREE.Vector3()
+  animator.onTick = (dt) => {
+    cape?.step(dt)
+    if (bow) {
+      // trong cửa sổ kéo dây của clip bắn cung: dây theo tay kéo (tay không cầm cung), có mũi tên
+      const t = animator.clipTime
+      const drawing = animator.clipName === 'attack_bow' && t >= BOW_DRAW.from && t < BOW_DRAW.release && !held
+      if (drawing) body.updateMatrixWorld(true)
+      bow.update(drawing ? slot.left.getWorldPosition(handPos) : null)
     }
+    if (closed > 0) {
+      closed -= dt
+      if (closed <= 0) map.offset.x = 0
+      return
+    }
+    blinkIn -= dt
+    if (blinkIn <= 0 && !animator.isDead) {
+      closed = 0.12
+      map.offset.x = 0.5
+      blinkIn = 2 + Math.random() * 3
+    }
+  }
+
+  const slot = { right: bones[BONE_INDEX.handslotR], left: bones[BONE_INDEX.handslotL] }
+  const attached: { obj: THREE.Object3D; hand: 'left' | 'right'; bow?: BowRig }[] = []
+  let held: THREE.Object3D | null = null
+  let weaponKind: WeaponKind | null = null
+  // đang cầm món khác (bình thuốc, cúp…) thì cất cả vũ khí, kể cả khiên tay trái
+  const showRight = () => {
+    for (const a of attached) a.obj.visible = !held
+  }
+  const setWeapon = (kind: WeaponKind | null) => {
+    for (const a of attached) {
+      a.obj.removeFromParent()
+      a.bow?.dispose()
+    }
+    attached.length = 0
+    bow = null
+    weaponKind = kind
+    if (kind)
+      for (const p of weaponParts(kind)) {
+        slot[p.hand].add(p.obj)
+        attached.push(p)
+        if (p.bow) bow = p.bow
+      }
+    showRight()
+  }
+  const setHeld = (obj: THREE.Object3D | null) => {
+    held?.removeFromParent()
+    held = obj
+    if (obj) slot.right.add(obj)
+    showRight()
   }
   setWeapon(opts.weapon ?? null)
   return {
     root,
-    model: inner,
+    model: body,
     animator,
     setWeapon,
-    // geometry / vật liệu dùng chung trong cache nên không dispose; chỉ dừng mixer
-    dispose: () => animator.dispose(),
+    setHeld,
+    // vũ khí mới mượn bộ hoạt ảnh gần nhất (song dao / chùy như kiếm, sách / thánh trượng như gậy)
+    setStyle: (style) => {
+      const st = style ?? weaponKind
+      animator.setStyle(st && st !== 'pick' && st !== 'none' ? ANIM_STYLE[st] : st)
+    },
+    dispose: () => {
+      animator.dispose()
+      // vật liệu mặt là bản riêng của nhân vật này (geometry / ảnh dùng chung thì giữ)
+      face.material.dispose()
+      map.dispose()
+    },
   }
-}
-
-/** Lấy vũ khí đã nạp cho các loại cần dùng */
-export async function loadWeaponSet(kinds: WeaponKind[]) {
-  const out: Partial<Record<WeaponId, THREE.Object3D>> = {}
-  for (const k of kinds) for (const m of WEAPON_MOUNTS[k]) out[m.id] = await loadWeapon(m.id)
-  return out
 }

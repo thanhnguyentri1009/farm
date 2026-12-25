@@ -1,5 +1,5 @@
 import { player } from '../entities/playerState'
-import type { MapLayer, MapPlace } from '../world/mapData'
+import type { MapLayer, MapPlace, MapTree, TreeIcon } from '../world/mapData'
 
 /*
  * Vẽ bản đồ kiểu giấy da bằng canvas 2D, dùng chung cho bản đồ nhỏ và lớn.
@@ -57,7 +57,81 @@ function label(g: CanvasRenderingContext2D, text: string, x: number, y: number, 
   })
 }
 
-export function drawMap(g: CanvasRenderingContext2D, l: MapLayer, v: MapView) {
+const sprites = new Map<TreeIcon, HTMLCanvasElement>()
+
+/** Tán cây nhìn từ trên xuống (vẽ một lần mỗi loại, 96 px, có bóng đổ), dùng drawImage cho nhanh */
+function treeSprite(kind: TreeIcon): HTMLCanvasElement {
+  const hit = sprites.get(kind)
+  if (hit) return hit
+  const S = 96
+  const c = document.createElement('canvas')
+  c.width = c.height = S
+  const g = c.getContext('2d')!
+  const cx = S / 2 - 3
+  const cy = S / 2 - 4
+  const R = S * 0.36
+  // bóng đổ lệch xuống phải
+  g.fillStyle = 'rgba(30, 36, 12, 0.32)'
+  g.beginPath()
+  g.ellipse(cx + R * 0.28, cy + R * 0.32, R * 1.02, R * 0.92, 0, 0, Math.PI * 2)
+  g.fill()
+  const lobe = (x: number, y: number, r: number, dark: string, light: string) => {
+    const grd = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r)
+    grd.addColorStop(0, light)
+    grd.addColorStop(1, dark)
+    g.fillStyle = grd
+    g.beginPath()
+    g.arc(x, y, r, 0, Math.PI * 2)
+    g.fill()
+  }
+  if (kind === 'pine') {
+    // thông: các tầng hình sao nhọn, ngoài tối trong sáng, ngọn sáng nhất
+    const layers = [['#2f4a2a', 1], ['#3d5e33', 0.78], ['#4f7440', 0.55], ['#678c4f', 0.32]] as const
+    for (const [col, k] of layers) {
+      const n = 11
+      g.fillStyle = col
+      g.beginPath()
+      for (let i = 0; i <= n * 2; i++) {
+        const a = (i / (n * 2)) * Math.PI * 2 + k
+        const rr = (i % 2 ? 0.72 : 1) * R * k
+        g.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr)
+      }
+      g.fill()
+    }
+    lobe(cx - 1, cy - 1, R * 0.12, '#7fa362', '#a9c784')
+  } else if (kind === 'dead') {
+    // cây chết (vùng tro): cành khô toả ra
+    g.strokeStyle = '#5e5248'
+    g.lineCap = 'round'
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2 + 0.3
+      g.lineWidth = 4 - (i % 3)
+      g.beginPath()
+      g.moveTo(cx, cy)
+      g.lineTo(cx + Math.cos(a) * R * 0.9, cy + Math.sin(a) * R * 0.9)
+      g.stroke()
+    }
+    lobe(cx, cy, R * 0.18, '#4a4038', '#7a6c60')
+  } else {
+    // lá rộng / dương: tán nhiều chùm tròn, chùm sáng phía trên trái
+    const pal = kind === 'aspen' ? ['#6f8a3e', '#b8c86e'] : ['#4c6d34', '#8fb05e']
+    const lobes = 8
+    for (let i = 0; i < lobes; i++) {
+      const a = (i / lobes) * Math.PI * 2
+      lobe(cx + Math.cos(a) * R * 0.52, cy + Math.sin(a) * R * 0.52, R * 0.5, pal[0], pal[1])
+    }
+    lobe(cx, cy, R * 0.62, pal[0], pal[1])
+    lobe(cx - R * 0.28, cy - R * 0.3, R * 0.3, pal[1], kind === 'aspen' ? '#dfe6a0' : '#b5cf86')
+  }
+  sprites.set(kind, c)
+  return c
+}
+
+/** Lớp rừng đã vẽ theo khung nhìn (mỗi bản đồ một bộ: bản đồ nhỏ và lớn khác khung) */
+const forestCache = new Map<NonNullable<MapLayer['forest']>, { key: string; canvas: HTMLCanvasElement }>()
+
+export function drawMap(ctx: CanvasRenderingContext2D, l: MapLayer, v: MapView) {
+  let g = ctx
   const { w, h, scale, mini } = v
   const cave = l.theme === 'cave'
   const X = (x: number) => w / 2 - (x - v.cx) * scale
@@ -124,23 +198,43 @@ export function drawMap(g: CanvasRenderingContext2D, l: MapLayer, v: MapView) {
     g.stroke()
   }
 
-  for (const t of l.trees) {
-    const r = t.r * scale
-    if (!seen(t.x, t.z, r)) continue
-    circle(g, X(t.x) + r * 0.2, Y(t.z) + r * 0.25, r)
-    g.fillStyle = 'rgba(40, 40, 10, 0.25)'
-    g.fill()
-    circle(g, X(t.x), Y(t.z), r)
-    g.fillStyle = '#6f8f4c'
-    g.fill()
-    circle(g, X(t.x) - r * 0.25, Y(t.z) - r * 0.28, r * 0.5)
-    g.fillStyle = '#8fae62'
-    g.fill()
+  const drawTree = (t: MapTree) => {
+    const r = Math.max(1.6, t.r * scale)
+    if (!seen(t.x, t.z, r * 1.4)) return
+    g.drawImage(treeSprite(t.kind ?? 'broad'), X(t.x) - r * 1.3, Y(t.z) - r * 1.3, r * 2.6, r * 2.6)
+  }
+  for (const t of l.trees) drawTree(t)
+  if (l.forest) {
+    // lớp rừng vẽ ra canvas phụ, chỉ vẽ lại khi khung nhìn đổi (bản đồ vẽ lại 5–10 lần / giây)
+    const key = `${w}|${h}|${scale.toFixed(4)}|${v.cx.toFixed(1)}|${v.cz.toFixed(1)}|${mini}`
+    let fc = forestCache.get(l.forest)
+    if (!fc || fc.key !== key) {
+      const c = fc?.canvas ?? document.createElement('canvas')
+      const dpr = g.getTransform().a || 1
+      c.width = Math.round(w * dpr)
+      c.height = Math.round(h * dpr)
+      const fg = c.getContext('2d')!
+      fg.setTransform(dpr, 0, 0, dpr, 0, 0)
+      // mỗi biểu tượng cây cách nhau ~9 px: zoom xa thì một cây đại diện cả khoảnh rừng
+      const step = Math.min(64, 4 * 2 ** Math.max(0, Math.ceil(Math.log2(9 / scale / 4))))
+      const hw = w / 2 / scale + step
+      const hh = h / 2 / scale + step
+      const main = g
+      g = fg
+      for (const t of l.forest(v.cx - hw, v.cx + hw, v.cz - hh, v.cz + hh, step)) drawTree(t)
+      g = main
+      fc = { key, canvas: c }
+      forestCache.set(l.forest, fc)
+    }
+    g.drawImage(fc.canvas, 0, 0, w, h)
   }
 
   if (l.wall) drawWall(g, l.wall, X, Y, scale)
 
-  for (const p of l.places) if (seen(p.x, p.z, 20)) drawPlace(g, p, X, Y, w, v, cave)
+  for (const p of l.places) {
+    if ((p.minScale && scale < p.minScale) || (p.maxScale && scale >= p.maxScale)) continue
+    if (seen(p.x, p.z, 20)) drawPlace(g, p, X, Y, w, v, cave)
+  }
 
   for (const m of l.marks) {
     // mục tiêu ngoài khung bản đồ nhỏ: ghim ở mép, đúng hướng cần đi

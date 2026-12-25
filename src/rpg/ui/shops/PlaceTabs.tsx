@@ -1,3 +1,4 @@
+import { ItemIcon } from '../ItemIcon'
 import { useState } from 'react'
 import { CITIES, fare } from '../../data/cities'
 import { RANKS } from '../../data/quests'
@@ -278,7 +279,7 @@ export function ConsignMine() {
           {game.listings.map((l, i) => (
             <tr key={i}>
               <td>
-                {itemDef(l.item.id).icon} {itemLabel(l.item)}
+                <ItemIcon id={l.item.id} /> {itemLabel(l.item)}
               </td>
               <td>{l.price} gold</td>
               <td>{label[l.status]}</td>

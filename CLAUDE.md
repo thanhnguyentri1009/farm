@@ -16,6 +16,8 @@ Stack: Vite + React 19 + TypeScript + Three.js (@react-three/fiber, drei) + zust
 - `?perf`: logs `fps / calls / tris` to the console every 2 s. Run `__breakdown()` in the console to see which branches of the scene are heaviest.
 - `?pos=x,z&yaw=deg&pitch=deg&dist=m&face=deg`: places the player and the camera
 - `?hideplayer`, `?carry=house|barn|shop|market`
+- RPG, dev only: `?scene=outskirts` starts outside the town gate (combine with `?perf`, `?pos=`)
+- RPG, dev only: `?hour=21` holds the sky at that hour to check day/night lighting (does not change the saved clock)
 - In dev: `__farm.getState()` shows the game state, `__player` shows the player position
 
 ## Structure
@@ -109,6 +111,9 @@ report.** If a change goes over budget, optimize it before calling it done.
 ## Workflow
 
 1. Read the relevant code before changing it. Follow the existing patterns (`farm/scene/Market.tsx`, `Pens.tsx` and `River.tsx` are good references).
+   **Trước khi làm, phải để ý UI/UX kĩ xem có hợp lý không đã, chứ đè lên component khác thì sao?**
+   Before moving or adding any HUD/UI element, list what already sits in that area (desktop and mobile, including `TouchControls`) and make sure nothing overlaps.
+   Group elements that share an edge into one flex container (like `.rpg-right` in `rpg/ui/RpgHud.tsx`) instead of stacking separate `position: absolute` boxes with guessed offsets.
 2. After a change, `npx tsc -b` and `npm run lint` must be clean (no new errors or warnings).
 3. For visual changes, run `npm run dev`, check it visually (or with a screenshot), and measure `?perf` before and after.
 4. Report briefly: what changed, the `?perf` numbers, and anything you couldn't verify.

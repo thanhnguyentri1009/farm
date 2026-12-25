@@ -1,4 +1,4 @@
-import { PICKS, TIER, TIERS, equipId, itemDef, zoneMats, type ArmorKind, type Tier, type WeaponKind } from './items'
+import { PICKS, TIER, TIERS, WEAPON_KINDS, equipId, itemDef, zoneMats, type ArmorKind, type Tier } from './items'
 
 /*
  * Công thức chế tạo (đặc tả mục 9): vũ khí / áo 5 thỏi, mũ / giày 3 thỏi, mỗi món thêm 1 nguyên liệu quái cùng khu;
@@ -20,7 +20,7 @@ for (const tier of TIERS) {
   if (tier === 'wood') continue
   const t = TIER[tier]
   const ingot = `ingot-${tier}`
-  for (const w of ['sword', 'bow', 'staff'] as WeaponKind[])
+  for (const w of WEAPON_KINDS)
     RECIPES.push({ id: `craft-${tier}-${w}`, output: equipId(tier, w), qty: 1, inputs: [{ id: ingot, qty: 5 }, { id: TIER_MAT[tier], qty: 1 }], fee: t.fee, station: 'smith' })
   for (const a of ['body', 'head', 'feet'] as ArmorKind[])
     RECIPES.push({ id: `craft-${tier}-${a}`, output: equipId(tier, a), qty: 1, inputs: [{ id: ingot, qty: a === 'body' ? 5 : 3 }, { id: TIER_MAT[tier], qty: 1 }], fee: a === 'body' ? t.fee : t.fee / 2, station: 'armor' })

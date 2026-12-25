@@ -34,7 +34,7 @@ const MIGRATIONS: Record<number, (s: Record<string, unknown>) => Record<string, 
         out.bag = bag
         out.storage = storage
       }
-      equip.weapon = { id: CLASSES.warrior.startingWeaponId, qty: 1, uid: uid++, rarity: 'common', plus: 0, affixes: [] }
+      equip.weapon = { id: CLASSES.warrior.firstWeaponId, qty: 1, uid: uid++, rarity: 'common', plus: 0, affixes: [] }
       out.nextUid = uid
     }
     out.equip = equip
@@ -60,6 +60,8 @@ export function loadGame(raw: unknown): LoadResult {
   }
   if (!isNum(s.gold) || (s.gold as number) < 0 || !isArr(s.bag) || !isArr(s.storage) || !isNum(s.level) || typeof s.equip !== 'object')
     return { ok: false, error: 'The save is damaged (missing or invalid fields).' }
+  // class phải là một trong 7 class đang có
+  if (typeof s.classId !== 'string' || !(s.classId in CLASSES)) return { ok: false, error: 'The save has an unknown class.' }
   // trường mới thêm sau này: lấy giá trị mặc định cho bản lưu cũ
   const fresh = newGame() as unknown as Record<string, unknown>
   return { ok: true, state: { ...fresh, ...s, version: SAVE_VERSION } as GameState }

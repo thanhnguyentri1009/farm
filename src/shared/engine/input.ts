@@ -10,6 +10,7 @@ export const input = {
   pitch: -0.35, // góc nhìn từ trên xuống (âm = camera cao hơn nhân vật)
   distance: 6, // khoảng cách camera tới nhân vật (cuộn chuột / chụm 2 ngón để đổi)
   actionQueued: false, // người chơi vừa bấm "cuốc đất"
+  actionHeld: false, // đang giữ nút hành động (chuột trái khi đã khoá chuột / nút cảm ứng): kéo cung giữ dây
   sensitivity: 1, // hệ số độ nhạy chuột (cài đặt RPG)
 }
 
@@ -46,6 +47,7 @@ export function attachDesktopInput(canvas: HTMLElement) {
   }
   const onBlur = () => {
     keys.clear()
+    input.actionHeld = false
     updateFromKeys()
   }
   const onMouseMove = (e: MouseEvent) => {
@@ -57,16 +59,24 @@ export function attachDesktopInput(canvas: HTMLElement) {
     if (e.button !== 0) return
     // Lần bấm đầu: khoá chuột vào game; khi đã khoá: bấm = cuốc đất
     if (document.pointerLockElement !== canvas) canvas.requestPointerLock()
-    else input.actionQueued = true
+    else {
+      input.actionQueued = true
+      input.actionHeld = true
+    }
+  }
+  const onMouseUp = (e: MouseEvent) => {
+    if (e.button === 0) input.actionHeld = false
   }
   window.addEventListener('keydown', onKeyDown)
   window.addEventListener('keyup', onKeyUp)
   window.addEventListener('blur', onBlur)
   document.addEventListener('mousemove', onMouseMove)
   canvas.addEventListener('mousedown', onMouseDown)
+  window.addEventListener('mouseup', onMouseUp)
   canvas.addEventListener('wheel', onWheel, { passive: true })
   return () => {
     canvas.removeEventListener('wheel', onWheel)
+    window.removeEventListener('mouseup', onMouseUp)
     window.removeEventListener('keydown', onKeyDown)
     window.removeEventListener('keyup', onKeyUp)
     window.removeEventListener('blur', onBlur)

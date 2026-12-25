@@ -29,7 +29,7 @@ export const MONSTER_LIST: MonsterDef[] = [
   M({ id: 'field-wolf', name: 'Meadow Wolf', zone: 1, level: 4, hp: 95, atk: 15, def: 4, xp: 24, mat: 'mat-wolf-pelt', shape: 'beast', color: '#7a7064', size: 1, speed: 3.6, range: 1.6, windup: 0.6 }),
   M({ id: 'slime-king', name: 'Slime King', zone: 1, level: 6, hp: 600, atk: 22, def: 8, xp: 150, boss: true, mat: 'mat-slime-crown', shape: 'slime', color: '#3fa63a', size: 2.6, speed: 2.0, range: 2.6, windup: 0.9 }),
   M({ id: 'goblin-scout', name: 'Goblin Scout', zone: 2, level: 5, hp: 110, atk: 17, def: 5, xp: 30, mat: 'mat-goblin-ear', shape: 'humanoid', color: '#6f9a3a', size: 0.8, speed: 3.2, range: 7, windup: 0.6 }),
-  M({ id: 'forest-spider', name: 'Forest Spider', zone: 2, level: 7, hp: 160, atk: 22, def: 8, xp: 42, mat: 'mat-spider-silk', shape: 'spider', color: '#3a3030', size: 1, speed: 3.4, range: 1.6, windup: 0.6 }),
+  M({ id: 'forest-spider', name: 'Forest Hornet', zone: 2, level: 7, hp: 160, atk: 22, def: 8, xp: 42, mat: 'mat-spider-silk', shape: 'spider', color: '#3a3030', size: 1, speed: 3.4, range: 1.6, windup: 0.6 }),
   M({ id: 'goblin-warrior', name: 'Goblin Warrior', zone: 2, level: 10, hp: 270, atk: 34, def: 15, xp: 70, mat: 'mat-war-badge', shape: 'humanoid', color: '#55802e', size: 1.05, speed: 2.8, range: 1.8, windup: 0.7 }),
   M({ id: 'goblin-chief', name: 'Goblin Chieftain', zone: 2, level: 12, hp: 1700, atk: 48, def: 20, xp: 500, boss: true, mat: 'mat-chief-totem', shape: 'humanoid', color: '#4a6e26', size: 1.8, speed: 3.0, range: 2.4, windup: 0.8 }),
   M({ id: 'cave-bat', name: 'Cave Bat', zone: 3, level: 10, hp: 200, atk: 28, def: 8, xp: 62, mat: 'mat-bat-wing', shape: 'flyer', color: '#4a3a4a', size: 0.8, speed: 4.0, range: 1.5, windup: 0.6 }),

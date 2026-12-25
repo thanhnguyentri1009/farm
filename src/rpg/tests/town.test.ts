@@ -64,9 +64,9 @@ beforeAll(() => {
 })
 
 describe('Deerbrook layout', () => {
-  it('has a counter keeper for every one of the 10 services', () => {
+  it('has a counter keeper for every one of the 11 services', () => {
     const ids = Object.keys(SERVICES) as ServiceId[]
-    expect(ids).toHaveLength(10)
+    expect(ids).toHaveLength(11)
     for (const id of ids) expect(NPCS.some((n) => n.service === id), id).toBe(true)
   })
 
@@ -92,5 +92,27 @@ describe('Deerbrook layout', () => {
       const c = guildWorld((s.rect.x0 + s.rect.x1) / 2, (s.rect.z0 + s.rect.z1) / 2)
       expect(reach(c.x, c.z, 0.9), s.kind).toBe(true)
     }
+  })
+})
+
+describe('weapon shop', () => {
+  it('sells the first weapon of every class in the starting city; the blacksmith no longer sells weapons', async () => {
+    const { shopStock } = await import('../data/shops')
+    const { CITIES } = await import('../data/cities')
+    const { CLASSES } = await import('../data/classes')
+    const start = CITIES[0]
+    const stock = shopStock('weapons', start)
+    for (const c of Object.values(CLASSES)) expect(stock, c.id).toContain(c.firstWeaponId)
+    expect(shopStock('smith', start)).toEqual([])
+  })
+
+  it('its stall does not overlap trees, lamps or other stalls', async () => {
+    const { lotPlacement, LOT, LOTS, WALL_TREES } = await import('../data/town')
+    const l = LOTS.find((x) => x.service === 'weapons')!
+    const p = lotPlacement(l)
+    // sạp quay 90°: chiều sâu theo x, mặt tiền theo z
+    const x0 = p.x - LOT.d / 2, x1 = p.x + LOT.d / 2, z0 = p.z - LOT.w / 2, z1 = p.z + LOT.w / 2
+    for (const [x, z] of WALL_TREES) expect(x >= x0 - 1.5 && x <= x1 + 1.5 && z >= z0 - 1.5 && z <= z1 + 1.5, `tree ${x},${z}`).toBe(false)
+    for (const o of LOTS) if (o !== l && o.side === l.side) expect(Math.abs(o.z - l.z), o.service).toBeGreaterThanOrEqual(LOT.w)
   })
 })

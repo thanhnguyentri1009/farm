@@ -23,14 +23,22 @@ export type MapPlace = {
   edgeX?: number
   /** biểu tượng nhỏ, không có nền tròn (quặng, thảo dược) */
   small?: boolean
+  /** chỉ vẽ khi tỉ lệ (px / m) ≥ minScale / < maxScale (bản đồ lớn: zoom gần mới hiện chi tiết) */
+  minScale?: number
+  maxScale?: number
 }
+/** Kiểu cây vẽ trên bản đồ (nhìn từ trên xuống) */
+export type TreeIcon = 'broad' | 'pine' | 'aspen' | 'dead'
+export type MapTree = { x: number; z: number; r: number; kind?: TreeIcon }
 export type MapLayer = {
   title: string
   subtitle: string
   theme: 'land' | 'cave'
   rects: MapRect[]
   paths: { pts: { x: number; z: number }[]; width: number; color: string }[]
-  trees: { x: number; z: number; r: number }[]
+  trees: MapTree[]
+  /** rừng sinh theo vùng đang xem (bản đồ thế giới): cây trong khung (x0..x1, z0..z1), mỗi cây đại diện ô `step` m */
+  forest?: (x0: number, x1: number, z0: number, z1: number, step: number) => MapTree[]
   /** tường bao, chừa cổng ở cạnh nam */
   wall?: { rect: Rect; gateX: number; gateHalf: number }
   water?: { x: number; z: number; r: number }

@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { MONSTERS } from '../data/monsters'
-import { RARITY } from '../data/items'
+import { RARITY, itemDef } from '../data/items'
 import { battle } from './battle'
+import { MONSTER_ART } from './monsterRig'
+import { sim } from './playerState'
+import { useRpg } from '../systems/rpgStore'
 import { SkillFxView } from './SkillFxView'
 import type { SceneRuntime } from '../world/runtime'
 
@@ -14,17 +18,34 @@ import type { SceneRuntime } from '../world/runtime'
 
 const SHOT_GEO = new THREE.SphereGeometry(0.13, 8, 6)
 const SHOT_MAT = new THREE.MeshBasicMaterial({ toneMapped: false })
-const SHOT_COLORS = ['#ffffff', '#e8d8a8', '#8fd0ff', '#b86bff', '#ff8a2e'].map((c) => new THREE.Color(c))
+/** Mũi tên (đạn kind 1) dọc +Z: thân gỗ, đầu sắt, lông đuôi; màu theo đỉnh để gộp một mesh */
+const ARROW_GEO = (() => {
+  const paint = (g: THREE.BufferGeometry, hex: string) => {
+    const c = new THREE.Color(hex)
+    const n = g.getAttribute('position').count
+    g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => [c.r, c.g, c.b][i % 3]), 3))
+    return g.toNonIndexed()
+  }
+  const shaft = paint(new THREE.CylinderGeometry(0.011, 0.011, 0.68, 5).rotateX(Math.PI / 2), '#a07a4a')
+  const head = paint(new THREE.ConeGeometry(0.028, 0.09, 5).rotateX(Math.PI / 2).translate(0, 0, 0.38), '#c8ccd2')
+  const f1 = paint(new THREE.PlaneGeometry(0.05, 0.12).rotateX(Math.PI / 2).translate(0, 0, -0.27), '#efe6d2')
+  const f2 = paint(new THREE.PlaneGeometry(0.05, 0.12).rotateX(Math.PI / 2).rotateZ(Math.PI / 2).translate(0, 0, -0.27), '#efe6d2')
+  for (const g of [shaft, head, f1, f2]) g.deleteAttribute('uv')
+  return mergeGeometries([shaft, head, f1, f2])!
+})()
+const ARROW_MAT = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
+// 0 · 1 tên · 2 cầu phép · 3 đạn phép của quái · 4 cầu lửa (to) · 5 tia sáng thánh · 6 cầu linh hồn (sách phép)
+const SHOT_COLORS = ['#ffffff', '#e8d8a8', '#8fd0ff', '#b86bff', '#ff8a2e', '#ffe27a', '#d9c2ff'].map((c) => new THREE.Color(c))
 const DISC_GEO = new THREE.CircleGeometry(1, 32).rotateX(-Math.PI / 2)
 const LINE_GEO = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
 const MARK_MAT = new THREE.MeshBasicMaterial({ color: '#ff3b2e', transparent: true, opacity: 0.35, depthWrite: false, toneMapped: false })
 const POISON_MAT = new THREE.MeshBasicMaterial({ color: '#7bd13a', transparent: true, opacity: 0.3, depthWrite: false, toneMapped: false })
 const PILLAR_GEO = new THREE.CylinderGeometry(0.12, 0.12, 3, 8, 1, true).translate(0, 1.5, 0)
 const PILLAR_MAT = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })
-const GOLD = new THREE.Color('#ffd34d')
 
 export function BattleFx({ floorAt }: { floorAt: SceneRuntime['floorAt'] }) {
   const shots = useRef<THREE.InstancedMesh>(null)
+  const arrows = useRef<THREE.InstancedMesh>(null)
   const discs = useRef<THREE.InstancedMesh>(null)
   const poison = useRef<THREE.InstancedMesh>(null)
   const lines = useRef<THREE.InstancedMesh>(null)
@@ -34,11 +55,20 @@ export function BattleFx({ floorAt }: { floorAt: SceneRuntime['floorAt'] }) {
   useFrame(({ clock }) => {
     const { m, q, p, s, up, c } = tmp
     const sh = shots.current
-    if (sh) {
+    const ar = arrows.current
+    if (sh && ar) {
       let n = 0
+      let na = 0
       for (const b of battle.shots) {
         if (!b.alive) continue
         p.set(b.x, floorAt(b.x, b.z, 0) + b.y, b.z)
+        if (b.kind === 1) {
+          // mũi tên: xoay theo hướng bay
+          q.setFromAxisAngle(up, Math.atan2(b.dx, b.dz))
+          m.compose(p, q, s.setScalar(1))
+          ar.setMatrixAt(na++, m)
+          continue
+        }
         s.setScalar(b.kind === 4 ? 2 : 1)
         m.compose(p, q.identity(), s)
         sh.setMatrixAt(n, m)
@@ -46,6 +76,8 @@ export function BattleFx({ floorAt }: { floorAt: SceneRuntime['floorAt'] }) {
         n++
       }
       sh.count = n
+      ar.count = na
+      ar.instanceMatrix.needsUpdate = true
       sh.instanceMatrix.needsUpdate = true
       if (sh.instanceColor) sh.instanceColor.needsUpdate = true
     }
@@ -87,8 +119,7 @@ export function BattleFx({ floorAt }: { floorAt: SceneRuntime['floorAt'] }) {
         s.set(1, pulse, 1)
         m.compose(p, q.identity(), s)
         pl.setMatrixAt(n, m)
-        if (d.drop.kind === 'gold') c.copy(GOLD)
-        else c.set(RARITY[d.drop.item.rarity ?? 'common'].color)
+        c.set(RARITY[d.drop.item.rarity ?? 'common'].color)
         pl.setColorAt(n, c)
         n++
       }
@@ -101,6 +132,7 @@ export function BattleFx({ floorAt }: { floorAt: SceneRuntime['floorAt'] }) {
   return (
     <>
       <instancedMesh ref={shots} args={[SHOT_GEO, SHOT_MAT, battle.shots.length]} frustumCulled={false} />
+      <instancedMesh ref={arrows} args={[ARROW_GEO, ARROW_MAT, battle.shots.length]} frustumCulled={false} />
       <instancedMesh ref={discs} args={[DISC_GEO, MARK_MAT, battle.marks.length]} frustumCulled={false} renderOrder={1} />
       <instancedMesh ref={poison} args={[DISC_GEO, POISON_MAT, battle.marks.length]} frustumCulled={false} renderOrder={1} />
       <instancedMesh ref={lines} args={[LINE_GEO, MARK_MAT, battle.marks.length]} frustumCulled={false} renderOrder={1} />
@@ -111,23 +143,40 @@ export function BattleFx({ floorAt }: { floorAt: SceneRuntime['floorAt'] }) {
 }
 
 const N_BARS = 12
+const N_ITEMS = 16
+/** Tên đồ / thảo dược hiện trong khoảng này quanh camera */
+const ITEM_RANGE = 16
 const BAR_RANGE = 22
 
 /** Số sát thương bay lên + thanh máu quái gần (DOM, cập nhật trực tiếp, không qua React) */
-export function WorldLabels({ floorAt }: { floorAt: SceneRuntime['floorAt'] }) {
+/** Điểm có tên trên mặt đất (thảo dược…): chỉ hiện khi còn hái được (`key` trong game.nodes) */
+export type GroundLabel = { key: string; x: number; z: number; text: string }
+
+export function WorldLabels({ floorAt, nodes }: { floorAt: SceneRuntime['floorAt']; nodes?: readonly GroundLabel[] }) {
   const v = useMemo(() => new THREE.Vector3(), [])
   const pt = useMemo(() => ({ x: 0, y: 0 }), [])
   const layer = useMemo(() => {
     const root = document.createElement('div')
     root.className = 'rpg-labels'
     const nums = battle.nums.map(() => root.appendChild(document.createElement('span')))
+    // nhãn trên đầu quái: tên + cấp, thanh máu bên dưới (chỉ hiện khi đã mất máu)
     const bars = Array.from({ length: N_BARS }, () => {
-      const b = root.appendChild(document.createElement('div'))
-      b.className = 'rpg-mobbar'
-      b.appendChild(document.createElement('i'))
-      return b
+      const tag = root.appendChild(document.createElement('div'))
+      tag.className = 'rpg-mobtag'
+      const name = tag.appendChild(document.createElement('span'))
+      const lv = tag.appendChild(document.createElement('b'))
+      const bar = tag.appendChild(document.createElement('div'))
+      bar.className = 'rpg-mobbar'
+      const fill = bar.appendChild(document.createElement('i'))
+      return { tag, name, lv, bar, fill, key: '' }
     })
-    return { root, nums, bars }
+    // tên đồ nhặt được: thảo dược + đồ quái rơi (màu theo độ hiếm)
+    const items = Array.from({ length: N_ITEMS }, () => {
+      const el = root.appendChild(document.createElement('div'))
+      el.className = 'rpg-itemtag'
+      return { el, key: '' }
+    })
+    return { root, nums, bars, items }
   }, [])
   useEffect(() => {
     document.body.appendChild(layer.root)
@@ -160,17 +209,64 @@ export function WorldLabels({ floorAt }: { floorAt: SceneRuntime['floorAt'] }) {
       el.style.transform = `translate(${pt.x}px, ${pt.y}px) translate(-50%, -50%)`
     }
     let k = 0
+    const plv = useRpg.getState().game.level
     for (const m of battle.mobs) {
       if (k >= N_BARS) break
-      if (m.state === 'dead' || m.hp >= m.max || MONSTERS[m.id].boss) continue
-      if (Math.hypot(m.x - camera.position.x, m.z - camera.position.z) > BAR_RANGE) continue
-      if (!project(m.x, floorAt(m.x, m.z, 0) + m.y + 1.4 * MONSTERS[m.id].size * (m.elite ? 1.25 : 1), m.z)) continue
+      const def = MONSTERS[m.id]
+      // trùm đã có thanh máu lớn trên đầu màn hình
+      if (m.state === 'dead' || def.boss) continue
+      const x = m.px + (m.x - m.px) * sim.alpha
+      const z = m.pz + (m.z - m.pz) * sim.alpha
+      if (Math.hypot(x - camera.position.x, z - camera.position.z) > BAR_RANGE) continue
+      const size = def.size * (m.elite ? 1.25 : 1)
+      const head = (MONSTER_ART[m.id]?.h ?? 1.2) * size + (def.shape === 'flyer' || def.shape === 'ghost' ? 0.55 : 0.25)
+      if (!project(x, floorAt(x, z, 0) + m.y + head, z)) continue
       const b = layer.bars[k++]
-      b.style.display = 'block'
-      b.style.transform = `translate(${pt.x}px, ${pt.y}px) translate(-50%, -50%)`
-      ;(b.firstChild as HTMLElement).style.width = `${Math.max(0, (m.hp / m.max) * 100)}%`
+      const key = `${m.uid}:${plv}`
+      if (b.key !== key) {
+        // chỉ ghi chữ / màu khi đổi con quái hoặc người chơi lên cấp
+        b.key = key
+        b.name.textContent = m.elite ? `Elite ${def.name}` : def.name
+        b.lv.textContent = `Lv ${def.level}`
+        const gap = def.level - plv
+        b.lv.className = gap >= 5 ? 'hard' : gap >= 2 ? 'tough' : gap <= -5 ? 'easy' : ''
+        b.tag.classList.toggle('elite', m.elite)
+      }
+      if (b.tag.style.display !== 'flex') b.tag.style.display = 'flex'
+      b.tag.style.transform = `translate(${pt.x}px, ${pt.y}px) translate(-50%, -100%)`
+      const hurt = m.hp < m.max
+      if ((b.bar.style.display === 'block') !== hurt) b.bar.style.display = hurt ? 'block' : 'none'
+      if (hurt) b.fill.style.width = `${Math.max(0, (m.hp / m.max) * 100)}%`
     }
-    for (; k < N_BARS; k++) if (layer.bars[k].style.display !== 'none') layer.bars[k].style.display = 'none'
+    for (; k < N_BARS; k++) if (layer.bars[k].tag.style.display !== 'none') layer.bars[k].tag.style.display = 'none'
+
+    let n = 0
+    const show = (key: string, text: string, color: string, x: number, y: number, z: number) => {
+      if (n >= N_ITEMS || !project(x, y, z)) return
+      const it = layer.items[n++]
+      if (it.key !== key) {
+        it.key = key
+        it.el.textContent = text
+        it.el.style.color = color
+      }
+      if (it.el.style.display !== 'block') it.el.style.display = 'block'
+      it.el.style.transform = `translate(${pt.x}px, ${pt.y}px) translate(-50%, -100%)`
+    }
+    const cx = camera.position.x
+    const cz = camera.position.z
+    for (const d of battle.pickups) {
+      if (!d.alive || Math.hypot(d.x - cx, d.z - cz) > ITEM_RANGE) continue
+      const text = `${itemDef(d.drop.item.id).name}${d.drop.item.qty > 1 ? ` ×${d.drop.item.qty}` : ''}`
+      show(`p${d.id}`, text, RARITY[d.drop.item.rarity ?? 'common'].color, d.x, floorAt(d.x, d.z, 0) + 1.5, d.z)
+    }
+    if (nodes) {
+      const g = useRpg.getState().game
+      for (const p of nodes) {
+        if ((g.nodes[p.key] ?? 0) > g.clock || Math.hypot(p.x - cx, p.z - cz) > ITEM_RANGE) continue
+        show(`n${p.key}`, p.text, '#bff0b0', p.x, floorAt(p.x, p.z, 0) + 1.1, p.z)
+      }
+    }
+    for (; n < N_ITEMS; n++) if (layer.items[n].el.style.display !== 'none') layer.items[n].el.style.display = 'none'
   })
   return null
 }

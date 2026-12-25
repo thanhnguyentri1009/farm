@@ -23,7 +23,7 @@ export const TIER: Record<Tier, { name: string; armorName: string; level: number
   starsteel: { name: 'Starsteel', armorName: 'Starsteel', level: 22, atk: 65, def: 85, value: 4500, fee: 900, color: '#6fb6ff' },
 }
 
-export type WeaponKind = 'sword' | 'bow' | 'staff'
+export type WeaponKind = 'sword' | 'bow' | 'staff' | 'dagger' | 'mace' | 'tome' | 'holy'
 export type ArmorKind = 'body' | 'head' | 'feet'
 export type EquipSlot = 'weapon' | ArmorKind | 'ring'
 export const ARMOR_SHARE: Record<ArmorKind, number> = { body: 0.5, head: 0.25, feet: 0.25 }
@@ -52,7 +52,11 @@ export type ItemDef = {
   pick?: number // cúp: bậc khoáng đào được (0 = đồng)
   gem?: Partial<Record<StatKey, number>>
   zone?: number // nguyên liệu quái: khu vực
+  /** vẽ bằng SVG thay cho emoji (ItemIcon); `icon` vẫn dùng cho chữ thường (nhãn bay, canvas) */
+  art?: PotionArt
 }
+
+export type PotionArt = { color: 'red' | 'blue'; size: 's' | 'm' | 'l' }
 
 const defs: ItemDef[] = []
 const add = (d: Omit<ItemDef, 'stack'> & { stack?: number }) => defs.push({ stack: 99, ...d })
@@ -84,7 +88,7 @@ export const MONSTER_MATS: { id: string; name: string; icon: string; value: numb
   { id: 'mat-wolf-pelt', name: 'Wolf Pelt', icon: '🐺', value: 20, zone: 1 },
   { id: 'mat-slime-crown', name: 'Slime Crown', icon: '👑', value: 200, zone: 1, boss: true },
   { id: 'mat-goblin-ear', name: 'Goblin Ear', icon: '👂', value: 22, zone: 2 },
-  { id: 'mat-spider-silk', name: 'Spider Silk', icon: '🕸️', value: 30, zone: 2 },
+  { id: 'mat-spider-silk', name: 'Hornet Stinger', icon: '🐝', value: 30, zone: 2 },
   { id: 'mat-war-badge', name: 'Goblin War Badge', icon: '🎖️', value: 45, zone: 2 },
   { id: 'mat-chief-totem', name: 'Chieftain Totem', icon: '🗿', value: 600, zone: 2, boss: true },
   { id: 'mat-bat-wing', name: 'Bat Wing', icon: '🦇', value: 40, zone: 3 },
@@ -109,8 +113,8 @@ export const POTION_SIZES = [
   { size: 'l', name: 'Large', hp: 300, mp: 160, value: 200 },
 ] as const
 for (const p of POTION_SIZES) {
-  add({ id: `pot-hp-${p.size}`, name: `${p.name} Health Potion`, kind: 'consumable', icon: '❤️', value: p.value, heal: { hp: p.hp }, desc: `Restores ${p.hp} HP.` })
-  add({ id: `pot-mp-${p.size}`, name: `${p.name} Mana Potion`, kind: 'consumable', icon: '💙', value: p.value, heal: { mp: p.mp }, desc: `Restores ${p.mp} MP.` })
+  add({ id: `pot-hp-${p.size}`, name: `${p.name} Health Potion`, kind: 'consumable', icon: '🧪', art: { color: 'red', size: p.size }, value: p.value, heal: { hp: p.hp }, desc: `Restores ${p.hp} HP.` })
+  add({ id: `pot-mp-${p.size}`, name: `${p.name} Mana Potion`, kind: 'consumable', icon: '🧪', art: { color: 'blue', size: p.size }, value: p.value, heal: { mp: p.mp }, desc: `Restores ${p.mp} MP.` })
 }
 add({ id: 'antidote', name: 'Antidote', kind: 'consumable', icon: '💚', value: 30, desc: 'Cures poison.' })
 add({ id: 'scroll-return', name: 'Return Scroll', kind: 'consumable', icon: '📜', value: 60, desc: 'Returns you to the city inn. Not usable during a boss fight.' })
@@ -140,18 +144,30 @@ export const GEMS = [
 for (const g of GEMS) add({ id: g.id, name: g.name, kind: 'gem', icon: g.icon, value: 250, gem: g.gem, desc: 'Can be socketed into gear at the Arcane Shop.' })
 
 // ─── Trang bị ───
-const WEAPON_NAME: Record<WeaponKind, string> = { sword: 'Sword', bow: 'Bow', staff: 'Staff' }
-const WEAPON_ICON: Record<WeaponKind, string> = { sword: '🗡️', bow: '🏹', staff: '🪄' }
+/** Bảng loại vũ khí: tên, biểu tượng, chỉ số tấn công dùng (ATK / MATK), hệ số chỉ số theo bậc, mô tả */
+export const WEAPON_KINDS: WeaponKind[] = ['sword', 'bow', 'staff', 'dagger', 'mace', 'tome', 'holy']
+export const WEAPONS: Record<WeaponKind, { name: string; icon: string; stat: 'atk' | 'matk'; mult: number; desc: string }> = {
+  sword: { name: 'Sword', icon: '🗡️', stat: 'atk', mult: 1, desc: 'Three-hit combo. Can block.' },
+  bow: { name: 'Bow', icon: '🏹', stat: 'atk', mult: 1, desc: 'Shoots arrows from afar.' },
+  staff: { name: 'Staff', icon: '🪄', stat: 'matk', mult: 1, desc: 'Casts magic orbs using MATK.' },
+  dagger: { name: 'Twin Daggers', icon: '🔪', stat: 'atk', mult: 1, desc: 'A pair of daggers. Fast four-hit combo.' },
+  mace: { name: 'Mace', icon: '🔨', stat: 'atk', mult: 0.9, desc: 'Comes with a tower shield. Slow, heavy blows.' },
+  tome: { name: 'Spellbook', icon: '📕', stat: 'matk', mult: 1, desc: 'Fires soul orbs using MATK.' },
+  holy: { name: 'Holy Staff', icon: '✨', stat: 'matk', mult: 1, desc: 'Casts rays of light using MATK.' },
+}
+/** Tên vũ khí theo bậc: sách bậc gỗ là "Apprentice Spellbook", bậc khác theo kim loại bìa */
+const weaponName = (tier: Tier, w: WeaponKind) => (w === 'tome' ? (tier === 'wood' ? 'Apprentice Spellbook' : `${TIER[tier].name}-Bound Spellbook`) : `${TIER[tier].name} ${WEAPONS[w].name}`)
 const ARMOR_NAME: Record<ArmorKind, string> = { body: 'Armor', head: 'Helm', feet: 'Boots' }
 const ARMOR_ICON: Record<ArmorKind, string> = { body: '🥋', head: '⛑️', feet: '🥾' }
 export const equipId = (tier: Tier, kind: WeaponKind | ArmorKind) => `eq-${tier}-${kind}`
 for (const tier of TIERS) {
   const t = TIER[tier]
-  for (const w of ['sword', 'bow', 'staff'] as WeaponKind[]) {
+  for (const w of WEAPON_KINDS) {
+    const wk = WEAPONS[w]
+    const power = Math.round(t.atk * wk.mult)
     add({
-      id: equipId(tier, w), name: `${t.name} ${WEAPON_NAME[w]}`, kind: 'equipment', icon: WEAPON_ICON[w], value: t.value, stack: 1, tier, slot: 'weapon', weapon: w,
-      level: t.level, stats: w === 'staff' ? { matk: t.atk } : { atk: t.atk }, noShop: tier === 'starsteel',
-      desc: { sword: 'Three-hit combo. Can block.', bow: 'Shoots arrows from afar.', staff: 'Casts magic orbs using MATK.' }[w],
+      id: equipId(tier, w), name: weaponName(tier, w), kind: 'equipment', icon: wk.icon, value: t.value, stack: 1, tier, slot: 'weapon', weapon: w,
+      level: t.level, stats: wk.stat === 'matk' ? { matk: power } : { atk: power }, noShop: tier === 'starsteel', desc: wk.desc,
     })
   }
   for (const a of ['body', 'head', 'feet'] as ArmorKind[]) {

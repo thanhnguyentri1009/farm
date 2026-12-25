@@ -2,12 +2,13 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useCharacter } from '../../../shared/character/useCharacter'
-import { CLASSES, CLASS_ORDER, type ClassId } from '../../data/classes'
+import { CLASSES, CLASS_ORDER, TITLE_TRIO, type ClassId } from '../../data/classes'
 import { lobby, reducedMotion, useFlow } from './flow'
 
 /*
- * Sảnh guild buổi tối cho màn hình chính / chọn class: sàn, tường, cột, đuốc, 3 bục đá.
- * Cảnh riêng rất nhẹ (vài mesh + 3 nhân vật), không tải thị trấn.
+ * Sảnh guild buổi tối cho màn hình chính / chọn class: sàn, tường, cột, đuốc, bục đá.
+ * Màn hình chính: 3 nhân vật trên 3 bục. Chọn class: một nhân vật lớn ở bục giữa; chỉ dựng class đang chọn và
+ * hai class kế bên (ẩn sẵn để đổi tức thì). Cảnh riêng rất nhẹ, không tải thị trấn.
  */
 
 const SPACING = 1.9
@@ -32,16 +33,31 @@ const G = {
   banner: new THREE.PlaneGeometry(1.2, 3),
 }
 
-const slotX = (id: ClassId) => (CLASS_ORDER.indexOf(id) - 1) * SPACING
+const isTitle = () => {
+  const s = useFlow.getState().screen
+  return s === 'title' || s === 'slots'
+}
+/** Vị trí x của nhân vật: màn hình chính theo bục của bộ ba, chọn class thì ở giữa */
+const slotX = (id: ClassId) => (isTitle() ? (TITLE_TRIO.indexOf(id) - 1) * SPACING : 0)
+/** Ai đang hiện: bộ ba (màn hình chính) hoặc class đang chọn */
+const shown = (id: ClassId) => (isTitle() ? TITLE_TRIO.includes(id) : useFlow.getState().classId === id)
+/** Ai cần dựng: đang hiện + hai class kế bên class đang chọn */
+function mountedIds(classId: ClassId, title: boolean): ClassId[] {
+  const i = CLASS_ORDER.indexOf(classId)
+  const near = [CLASS_ORDER[(i + CLASS_ORDER.length - 1) % CLASS_ORDER.length], classId, CLASS_ORDER[(i + 1) % CLASS_ORDER.length]]
+  return [...new Set([...(title ? TITLE_TRIO : []), ...near])]
+}
 
 function Hero({ id }: { id: ClassId }) {
   const c = CLASSES[id]
-  const ch = useCharacter(c.modelId, { weapons: true })
+  const ch = useCharacter(c.modelId)
   const seen = useRef({ attack: lobby.attack, cheer: lobby.cheer })
   const z = useRef(0)
   useEffect(() => ch.setWeapon(c.weaponType), [ch, c])
   useFrame((_, dt) => {
     const selected = useFlow.getState().classId === id
+    ch.root.visible = shown(id)
+    if (!ch.root.visible) return
     const want = selected ? STEP : 0
     z.current = reducedMotion() ? want : z.current + (want - z.current) * Math.min(1, dt * 8)
     ch.root.position.set(slotX(id), 0.3, z.current)
@@ -83,7 +99,9 @@ function CameraRig() {
   useFrame((_, dt) => {
     const { classId, screen } = useFlow.getState()
     // màn hình chính: nhìn cả ba; chọn class: lệch sang nhân vật được chọn (chừa chỗ bảng bên phải)
-    const tx = screen === 'title' || screen === 'slots' ? 0 : slotX(classId) + 0.9
+    // màn rộng: lệch camera sang phải chừa chỗ bảng thông tin; màn hẹp (bảng nằm trên) thì nhìn thẳng
+    const side = gl.domElement.clientWidth > 760 ? 0.75 : 0
+    const tx = screen === 'title' || screen === 'slots' ? 0 : slotX(classId) + side
     const k = reducedMotion() ? 1 : Math.min(1, dt / (CAM_TIME / 4))
     look.x += (tx - look.x) * k
     camera.position.set(look.x, 1.55, screen === 'title' || screen === 'slots' ? 6 : 4.4)
@@ -122,6 +140,32 @@ function Spot() {
   )
 }
 
+/** Bục đá: 3 bục ở màn hình chính, 1 bục giữa khi chọn class */
+function Pedestals() {
+  const title = useFlow((f) => f.screen === 'title' || f.screen === 'slots')
+  return (
+    <>
+      {(title ? [-1, 0, 1] : [0]).map((k) => (
+        <mesh key={k} geometry={G.pedestal} material={M.stone} position={[k * SPACING, 0.15, 0.3]} receiveShadow castShadow />
+      ))}
+    </>
+  )
+}
+
+function Heroes() {
+  const classId = useFlow((f) => f.classId)
+  const title = useFlow((f) => f.screen === 'title' || f.screen === 'slots')
+  // geometry nhân vật đã cache theo ngoại hình nên gắn lại class cũ rất rẻ
+  const ids = useMemo(() => mountedIds(classId, title), [classId, title])
+  return (
+    <>
+      {ids.map((id) => (
+        <Hero key={id} id={id} />
+      ))}
+    </>
+  )
+}
+
 export function LobbyScene() {
   return (
     <>
@@ -141,12 +185,8 @@ export function LobbyScene() {
       ))}
       <Torch x={-2.8} />
       <Torch x={2.8} />
-      {CLASS_ORDER.map((id) => (
-        <group key={id}>
-          <mesh geometry={G.pedestal} material={M.stone} position={[slotX(id), 0.15, 0.3]} receiveShadow castShadow />
-          <Hero id={id} />
-        </group>
-      ))}
+      <Pedestals />
+      <Heroes />
     </>
   )
 }

@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import { usePbr } from '../engine/usePbr'
+import { nightGlow } from '../engine/nightGlow'
 import { C, type GuildMat } from './kit'
 import { glassTex, guildAtlasTex, masonryTex, plasterTex } from './textures'
 
@@ -30,6 +31,8 @@ export function useGuildMaterials(): Mats {
       paint: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }),
       fire: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
     }
+    // cửa sổ sáng đèn khi trời tối
+    nightGlow.set(mats.glass as THREE.MeshStandardMaterial, [0.45, 1.9])
     cache.set(wood, mats)
     return mats
   }, [wood, roof])

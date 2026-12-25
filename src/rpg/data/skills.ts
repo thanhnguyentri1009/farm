@@ -39,13 +39,38 @@ export const SKILLS: Record<WeaponKind, Skill[]> = {
     mk(2, 'mend', 'Mend', '💚', 'Restore 30% of your max HP.', { type: 'heal', pct: 0.3 }),
     mk(3, 'storm', 'Thunderstorm', '⛈️', 'Lightning strikes all around for 360%.', { type: 'aoe', radius: 5, mult: 3.6 }),
   ],
+  // 4 class mới: kỹ năng làm ở các giai đoạn sau (new-classes.md mục 6–9); tên hiện "Coming soon" ở classes.ts
+  dagger: [],
+  mace: [],
+  tome: [],
+  holy: [],
+}
+
+/** Đòn cận chiến theo chuỗi (kiếm, song dao, chùy) / đòn bắn phép (gậy, sách, thánh trượng) */
+export type MeleeBasic = { interval: number; range: number; arc: number; combo: number[]; comboWindow: number }
+export type ShotBasic = { interval: number; speed: number; range: number; mult: number; fx: number }
+export const MELEE: Partial<Record<WeaponKind, MeleeBasic>> = {
+  sword: { interval: 0.42, range: 2.1, arc: 1.9, combo: [1, 1, 1.4], comboWindow: 0.9 },
+  // song dao: 4 nhát × 0.65, 2 nhát / giây
+  dagger: { interval: 0.5, range: 1.6, arc: 1.7, combo: [0.65, 0.65, 0.65, 0.65], comboWindow: 0.8 },
+  // chùy: 3 đòn chậm × 0.95, 1.1 đòn / giây
+  mace: { interval: 0.91, range: 2.0, arc: 1.9, combo: [0.95, 0.95, 0.95], comboWindow: 1.3 },
+}
+export const SHOTS: Partial<Record<WeaponKind, ShotBasic>> = {
+  staff: { interval: 0.8, speed: 15, range: 16, mult: 1, fx: 2 },
+  // sách: cầu linh hồn 0.7, 1 phát / giây, tầm 10 m
+  tome: { interval: 1.0, speed: 14, range: 10, mult: 0.7, fx: 6 },
+  // thánh trượng: tia sáng 0.9, 1.1 phát / giây, tầm 11 m
+  holy: { interval: 0.91, speed: 22, range: 11, mult: 0.9, fx: 5 },
 }
 
 /** Đánh thường: kiếm chuỗi 3 đòn; cung bắn tên; gậy bắn cầu phép */
 export const BASIC = {
-  sword: { interval: 0.42, range: 2.1, arc: 1.9, combo: [1, 1, 1.4], comboWindow: 0.9 },
+  sword: MELEE.sword!,
   bow: { interval: 0.65, speed: 24, range: 20, mult: 1 },
-  staff: { interval: 0.8, speed: 15, range: 16, mult: 1 },
+  staff: SHOTS.staff!,
+  /** tay không: đấm gần, yếu — đủ để tự vệ trên đường ra tiệm rèn */
+  fist: { interval: 0.5, range: 1.5, arc: 1.4, mult: 0.6 },
 }
 export const DODGE = { cost: 25, iframes: 0.3, time: 0.4, speed: 10 }
 export const BLOCK_REDUCTION = 0.6
@@ -53,3 +78,6 @@ export const GUARD_REDUCTION = 0.3
 export const WIND_SPEED = 0.4
 export const STAMINA_REGEN = 20
 export const POISON = { seconds: 5, perSecond: 0.06 } // % ATK mỗi giây
+
+/** Phím 4 ô kỹ năng (hàng dưới bàn phím, gần WASD); hàng số dành cho ô tiện ích */
+export const SKILL_KEYS = ['Z', 'X', 'C', 'V'] as const

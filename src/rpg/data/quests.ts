@@ -62,7 +62,7 @@ export const QUESTS: QuestDef[] = [
   q({ id: 'e-grotto2', rank: 1, city: 'deerbrook', kind: 'dungeon', title: 'Deeper into the Grotto', goal: 'Clear floor 2 of the Slime Grotto', where: 'Slime Grotto', level: 4, dungeon: 'deerbrook', floor: 2, qty: 1 }),
   // ── D: Timberhold ──
   q({ id: 'd-goblins', rank: 2, city: 'timberhold', kind: 'kill', title: 'Goblin Trouble', goal: 'Defeat 10 goblins', where: 'Timberhold outskirts', level: 6, monsters: ['goblin-scout', 'goblin-warrior'], qty: 10 }),
-  q({ id: 'd-silk', rank: 2, city: 'timberhold', kind: 'gather', title: 'Silk for the Weavers', goal: 'Bring 6 Spider Silk', where: 'Timberhold outskirts', level: 7, item: 'mat-spider-silk', qty: 6 }),
+  q({ id: 'd-silk', rank: 2, city: 'timberhold', kind: 'gather', title: 'Stingers for the Fletcher', goal: 'Bring 6 Hornet Stingers', where: 'Timberhold outskirts', level: 7, item: 'mat-spider-silk', qty: 6 }),
   q({ id: 'd-scout', rank: 2, city: 'timberhold', kind: 'explore', title: 'The Missing Scout', goal: 'Find the missing guild scout in the forest', where: 'Timberhold outskirts', level: 7, spot: 'scout', item: 'quest-scout-badge', qty: 1 }),
   q({ id: 'd-warren3', rank: 2, city: 'timberhold', kind: 'dungeon', title: 'Into the Warren', goal: 'Clear floor 3 of the Goblin Warren', where: 'Goblin Warren', level: 9, dungeon: 'timberhold', floor: 3, qty: 1 }),
   // ── C: Ironpeak ──

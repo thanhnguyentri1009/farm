@@ -1,3 +1,4 @@
+import { ItemIcon } from './ItemIcon'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { RARITY, itemDef, type StatKey } from '../data/items'
 import { compareWithEquipped, itemStats, itemValue, type PlayerStats } from '../systems/stats'
@@ -20,7 +21,6 @@ export function ItemSlot({ item, selected, onClick, onDoubleClick, dim, badge, t
   title?: string
 }) {
   if (!item) return <div className="rpg-slot empty" onClick={onClick} />
-  const d = itemDef(item.id)
   const r = item.rarity ? RARITY[item.rarity] : null
   return (
     <button
@@ -30,7 +30,7 @@ export function ItemSlot({ item, selected, onClick, onDoubleClick, dim, badge, t
       onDoubleClick={onDoubleClick}
       title={title ?? itemLabel(item)}
     >
-      <span className="rpg-slot-icon">{d.icon}</span>
+      <span className="rpg-slot-icon"><ItemIcon id={item.id} /></span>
       {item.qty > 1 && <span className="rpg-slot-qty">{item.qty}</span>}
       {item.plus ? <span className="rpg-slot-plus">+{item.plus}</span> : null}
       {r && item.rarity !== 'common' && <span className="rpg-slot-mark" style={{ color: r.color }}>{r.mark}</span>}
@@ -71,7 +71,7 @@ export function ItemDetail({ game, item, children }: { game: GameState; item: It
   return (
     <div className="rpg-detail">
       <div className="rpg-detail-head">
-        <span className="rpg-detail-icon">{d.icon}</span>
+        <span className="rpg-detail-icon"><ItemIcon id={item.id} /></span>
         <div>
           <b style={r ? { color: r.color } : undefined}>{itemLabel(item)}</b>
           <div className="rpg-muted">

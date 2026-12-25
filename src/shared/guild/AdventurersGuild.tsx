@@ -12,6 +12,8 @@ import { buildGuildInterior } from './interior'
 import { C, type GuildMat } from './kit'
 import { DOORS, attachDoorColliders, doorAngle, stepDoors } from './doors'
 import { smokeTex } from './textures'
+import { COURTYARD_TREES } from './courtyard'
+import { EzTrees } from '../engine/EzTrees'
 import { useGuildMaterials } from './materials'
 
 /*
@@ -41,6 +43,8 @@ const tmpS = new THREE.Vector3()
 const UP = new THREE.Vector3(0, 1, 0)
 
 /** `floorY` = cao độ thế giới của sàn tầng 1 (mặc định: nền đã san trong thế giới nông trại) */
+const COURTYARD_TREE_H: [number, number] = [4.8, 5.8]
+
 export function AdventurersGuild({ floorY = GUILD_FLOOR_Y }: { floorY?: number }) {
   const outside = useMemo(() => buildGuildExterior(), [])
   const inside = useMemo(() => buildGuildInterior(), [])
@@ -110,6 +114,7 @@ export function AdventurersGuild({ floorY = GUILD_FLOOR_Y }: { floorY?: number }
       {(Object.keys(outside.geos) as GuildMat[]).map((key) => (
         <mesh key={key} geometry={outside.geos[key]} material={mats[key]} castShadow={CAST[key] ?? false} receiveShadow />
       ))}
+      <EzTrees preset="Ash Medium" seed={61} spots={COURTYARD_TREES} y={GUILD.ground} height={COURTYARD_TREE_H} />
       <group ref={interior} visible={false}>
         {(Object.keys(inside.geos) as GuildMat[]).map((key) => (
           <mesh key={key} geometry={inside.geos[key]} material={mats[key]} receiveShadow />

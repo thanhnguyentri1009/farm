@@ -134,6 +134,18 @@ export function travel(state: GameState, to: CityId): Result {
   return { ok: true, state: s, msg: `Arrived in ${cityOf(to).name}` }
 }
 
+/** Đi bộ vào một thành trên thế giới lớn: cùng điều kiện hạng như xe, không mất tiền / thời gian */
+export function enterCity(state: GameState, to: CityId): Result {
+  const c = cityOf(to)
+  if (!c.open) return fail('Not open yet')
+  if (state.guild.rank < c.rank) return fail(`${c.name} requires guild rank ${RANKS[c.rank]}`)
+  if (to === state.city) return { ok: true, state, msg: c.name }
+  const s = clone(state)
+  s.city = to
+  s.buyback = [] // "Mua lại" chỉ giữ tới khi rời thành phố
+  return { ok: true, state: s, msg: `Arrived in ${c.name}` }
+}
+
 // ─── Nhà ký gửi (chợ mô phỏng bằng NPC) ───
 
 export const CONSIGN_FEE = 0.08

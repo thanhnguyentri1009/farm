@@ -71,27 +71,19 @@ function streetLamp(k: Kit, rounds: Round[], x: number, z: number) {
   rounds.push({ x, z, r: 0.25, y1: 4 })
 }
 
-function flowerBed(k: Kit, boxes: Box[], rand: () => number, x: number, z: number, w: number, d: number) {
+/** Bồn hoa: viền đá + đất; bụi cây và hoa vẽ ở TownFlowers.tsx */
+export const FLOWER_BED = { w: 3.2, d: 3.2, soilY: 0.45 }
+export const FLOWER_BEDS: [number, number][] = [-1, 1].flatMap((sx) => [-1, 1].map((sz): [number, number] => [PLAZA.cx + sx * 8.8, PLAZA.cz + sz * 8.8]))
+
+function flowerBed(k: Kit, boxes: Box[], x: number, z: number, w: number, d: number) {
   box(k, 'stone', C.quoin, x - w / 2, x + w / 2, 0, 0.4, z - d / 2, z + d / 2, w > d ? 'x' : 'z')
-  box(k, 'paint', '#4f3a26', x - w / 2 + 0.12, x + w / 2 - 0.12, 0.4, 0.45, z - d / 2 + 0.12, z + d / 2 - 0.12)
-  const n = Math.round(w * d * 3)
-  for (let i = 0; i < n; i++) {
-    const fx = x + (rand() - 0.5) * (w - 0.4)
-    const fz = z + (rand() - 0.5) * (d - 0.4)
-    ball(k, 'paint', '#4e7a35', fx, 0.55, fz, 0.16, 0.8)
-    ball(k, 'paint', ['#d94f5c', '#f2c14e', '#f6f1e9', '#9b5fc0'][Math.floor(rand() * 4)], fx, 0.7, fz, 0.08)
-  }
+  box(k, 'paint', '#4f3a26', x - w / 2 + 0.12, x + w / 2 - 0.12, 0.4, FLOWER_BED.soilY, z - d / 2 + 0.12, z + d / 2 - 0.12)
   boxes.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, y0: -1, y1: 0.6 })
 }
 
-function tree(k: Kit, rounds: Round[], rand: () => number, x: number, z: number) {
-  const h = 2.2 + rand() * 1.2
-  cyl(k, 'wood', '#5a3d27', x, 0, z, 0.2, h, 7, 0.14)
-  const green = ['#4f7a3a', '#5d8a40', '#456f34'][Math.floor(rand() * 3)]
-  ball(k, 'paint', green, x, h + 0.6, z, 1.5 + rand() * 0.4, 0.85)
-  ball(k, 'paint', green, x + 0.6, h + 0.2, z + 0.3, 1.0, 0.8)
-  ball(k, 'paint', green, x - 0.5, h + 1.1, z - 0.4, 0.9, 0.85)
-  rounds.push({ x, z, r: 0.35, y1: h })
+/** Cây vẽ bằng ez-tree ở TownTrees.tsx; ở đây chỉ khối chặn thân cây */
+function treeTrunk(rounds: Round[], x: number, z: number) {
+  rounds.push({ x, z, r: 0.35, y1: 3 })
 }
 
 /** Tường thành bao quanh, có răng cưa; cổng ở đầu nam đường chợ với hai tháp và biển tên thị trấn */
@@ -145,16 +137,16 @@ export function buildTown(): TownBuild {
   // quảng trường: ghế quanh đài nước, bồn hoa bốn góc, đèn
   const { cx, cz } = PLAZA
   for (const [dx, dz, ax] of [[0, 6.5, true], [0, -6.5, true], [6.5, 0, false], [-6.5, 0, false]] as const) bench(k, boxes, cx + dx, cz + dz, ax)
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) flowerBed(k, boxes, rand, cx + sx * 8.8, cz + sz * 8.8, 3.2, 3.2)
+  for (const [x, z] of FLOWER_BEDS) flowerBed(k, boxes, x, z, FLOWER_BED.w, FLOWER_BED.d)
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) streetLamp(k, rounds, cx + sx * 6.2, cz + sz * 6.2)
   // đèn dọc đường chính + đèn trước khe giữa các sạp; cây bóng mát giữa sân chợ
   for (const z of [4, -7, -18, -29]) for (const s of [-1, 1]) streetLamp(k, rounds, STREET.cx + s * 3.8, z)
   for (const z of [4, -7, -18]) streetLamp(k, rounds, MARKET_RECT.x0 + 0.8, z)
   for (const z of [4, -7, -18, -29]) streetLamp(k, rounds, MARKET_RECT.x1 - 0.8, z)
-  for (const [x, z] of COURT_TREES) tree(k, rounds, rand, x, z)
+  for (const [x, z] of COURT_TREES) treeTrunk(rounds, x, z)
   for (const z of [-1.5, -12.5]) for (const s of [-1, 1]) bench(k, boxes, STREET.cx + s * 10, z + 2.6, true)
 
-  for (const [x, z] of WALL_TREES) tree(k, rounds, rand, x, z)
+  for (const [x, z] of WALL_TREES) treeTrunk(rounds, x, z)
 
   // chủ tiệm, lính gác: hình KayKit vẽ ở TownNpcs; ở đây chỉ khối chặn
   for (const n of NPCS) {

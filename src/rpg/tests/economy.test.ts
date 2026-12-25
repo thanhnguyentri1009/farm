@@ -69,7 +69,7 @@ describe('selling', () => {
 
   it('equipped gear is not in the bag, so it cannot be sold', () => {
     const s = newGame()
-    expect(s.bag.some((x) => x?.uid === s.equip.weapon!.uid)).toBe(false)
+    expect(s.bag.some((x) => x?.uid === s.equip.body!.uid)).toBe(false)
   })
 
   it('keeps the last 10 sales for buy-back at the same price, cleared when leaving the city', () => {

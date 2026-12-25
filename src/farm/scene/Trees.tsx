@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { Tree } from '@dgreenheck/ez-tree'
+import { buildTreeTemplate, tickWind } from '../../shared/engine/ezTree'
 import { FLAT_RADIUS, IS_MOBILE, PLAY_RADIUS, SEED } from '../../shared/engine/config'
 import { FENCE_HALF_D, FENCE_HALF_W, getHeight, pathDistance } from '../world/terrain'
 import { mulberry32 } from '../../shared/engine/random'
@@ -19,58 +19,11 @@ const VARIANTS: Variant[] = [
   { preset: 'Bush 2', seed: 52, height: [1.0, 1.6], count: 16, radius: 1 },
 ]
 
-const windTime = { value: 0 }
-
-/** Vật liệu lá có gió, hỗ trợ instancing (bản gốc của ez-tree bỏ qua instanceMatrix) */
-function leafMaterial(src: THREE.MeshPhongMaterial) {
-  const mat = new THREE.MeshStandardMaterial({
-    map: src.map,
-    color: src.color,
-    alphaTest: src.alphaTest || 0.5,
-    side: THREE.DoubleSide,
-    roughness: 0.75,
-  })
-  mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uTime = windTime
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uTime;')
-      .replace(
-        '#include <project_vertex>',
-        /* glsl */ `
-        vec4 mvPosition = vec4(transformed, 1.0);
-        #ifdef USE_INSTANCING
-          mvPosition = instanceMatrix * mvPosition;
-        #endif
-        float ph = mvPosition.x * 0.21 + mvPosition.z * 0.17 + mvPosition.y * 0.4;
-        float k = clamp(mvPosition.y * 0.04, 0.0, 1.0); // càng cao càng lay nhiều
-        vec3 sway = vec3(
-          sin(uTime * 1.1 + ph) * 0.6 + sin(uTime * 2.7 + ph * 1.9) * 0.25,
-          sin(uTime * 3.3 + ph * 2.3) * 0.15,
-          cos(uTime * 0.9 + ph) * 0.4
-        ) * (0.06 + 0.12 * k);
-        mvPosition.xyz += sway;
-        mvPosition = modelViewMatrix * mvPosition;
-        gl_Position = projectionMatrix * mvPosition;`,
-      )
-  }
-  return mat
-}
-
 type Template = { parts: { geometry: THREE.BufferGeometry; material: THREE.Material }[]; height: number }
 
 function buildTemplate(v: Variant): Template {
-  const tree = new Tree()
-  tree.loadPreset(v.preset)
-  tree.options.seed = v.seed
-  tree.generate()
-  const box = new THREE.Box3().setFromObject(tree)
-  return {
-    height: box.max.y - box.min.y,
-    parts: [
-      { geometry: tree.branchesMesh.geometry, material: tree.branchesMesh.material as THREE.Material },
-      { geometry: tree.leavesMesh.geometry, material: leafMaterial(tree.leavesMesh.material as THREE.MeshPhongMaterial) },
-    ],
-  }
+  const t = buildTreeTemplate(v.preset, v.seed)
+  return { height: t.height, parts: [t.branches, t.leaves] }
 }
 
 /** Vị trí cây cố định theo seed; tránh nông trại, lối đi, bãi cát và tránh chồng lên nhau */
@@ -130,9 +83,7 @@ export function Trees() {
   const templates = useMemo(() => VARIANTS.map(buildTemplate), [])
   const placements = useMemo(() => placeTrees(templates), [templates])
 
-  useFrame((_, dt) => {
-    windTime.value += dt
-  })
+  useFrame(({ clock }) => tickWind(clock.elapsedTime))
 
   return (
     <group>

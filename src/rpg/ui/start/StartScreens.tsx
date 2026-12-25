@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CLASSES, CLASS_ORDER, NAME_MAX, validateName } from '../../data/classes'
 import { SKILLS } from '../../data/skills'
+import { WEAPONS } from '../../data/items'
 import { newGame } from '../../systems/state'
 import { playerStats } from '../../systems/stats'
 import { createInSlot, firstEmptySlot, openSlot, slot, slotSummaries, type SlotSummary } from '../../systems/saveSlots'
@@ -139,6 +140,12 @@ export function ClassSelect() {
   const st = STATS[classId]
   const [tip, setTip] = useState(-1)
 
+  // mũi tên trái / phải đi vòng qua 7 class
+  const step = (d: number) => {
+    const i = CLASS_IDS.indexOf(useFlow.getState().classId)
+    pick(CLASS_IDS[(i + d + CLASS_IDS.length) % CLASS_IDS.length])
+  }
+  const skills = SKILLS[c.weaponType]
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement) return
@@ -158,7 +165,9 @@ export function ClassSelect() {
       <h2 className="start-heading">Choose your class</h2>
       <aside className="start-info" aria-live="polite">
         <h1>{c.name}</h1>
-        <p className="start-diff">Difficulty: {c.difficulty}</p>
+        <p className="start-diff">
+          {c.role} · {c.difficulty}
+        </p>
         <p>{c.description}</p>
         <ul className="start-bars">
           {BARS.map((b) => (
@@ -171,9 +180,40 @@ export function ClassSelect() {
             </li>
           ))}
         </ul>
+        {c.passive && (
+          <>
+            <h3>Passive</h3>
+            <p className="start-passive">
+              <b>{c.passive.name}</b>: {c.passive.desc}
+            </p>
+          </>
+        )}
         <h3>Skills</h3>
         <ul className="start-skills">
-          {SKILLS[c.weaponType].map((s, i) => (
+          {/* kỹ năng chưa làm (class mới): hiện tên + "Coming soon" */}
+          {skills.length === 0 &&
+            c.upcoming?.map((s, i) => (
+              <li key={s.name}>
+                <button
+                  className="start-skill soon"
+                  aria-describedby={tip === i ? `skill-tip-${i}` : undefined}
+                  onMouseEnter={() => setTip(i)}
+                  onMouseLeave={() => setTip(-1)}
+                  onFocus={() => setTip(i)}
+                  onBlur={() => setTip(-1)}
+                >
+                  <span>{s.icon}</span> {s.name} <small>Coming soon</small>
+                </button>
+                {tip === i && (
+                  <div className="start-tip" role="tooltip" id={`skill-tip-${i}`}>
+                    {s.desc}
+                    <br />
+                    Unlocks at level {s.level}
+                  </div>
+                )}
+              </li>
+            ))}
+          {skills.map((s, i) => (
             <li key={s.id}>
               <button
                 className="start-skill"
@@ -196,11 +236,14 @@ export function ClassSelect() {
           ))}
         </ul>
       </aside>
+      <button className="start-arrow prev" aria-label="Previous class" onClick={() => step(-1)}>‹</button>
+      <button className="start-arrow next" aria-label="Next class" onClick={() => step(1)}>›</button>
       <div className="start-picker" role="radiogroup" aria-label="Class">
         {CLASS_IDS.map((id) => (
           <button key={id} role="radio" aria-checked={id === classId} className={id === classId ? 'on' : ''} style={{ ['--accent' as string]: CLASSES[id].accentColor }} onClick={() => pick(id)}>
-            {id === classId ? '✔ ' : ''}
-            {CLASSES[id].name}
+            <span className="icon" aria-hidden>{WEAPONS[CLASSES[id].weaponType].icon}</span>
+            <b>{CLASSES[id].name}</b>
+            <small>{CLASSES[id].role}</small>
           </button>
         ))}
       </div>

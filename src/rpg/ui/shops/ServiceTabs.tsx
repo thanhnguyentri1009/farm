@@ -1,3 +1,4 @@
+import { ItemIcon } from '../ItemIcon'
 import { useMemo, useState } from 'react'
 import { itemDef, type EquipSlot } from '../../data/items'
 import { questDef } from '../../data/quests'
@@ -97,7 +98,7 @@ export function MaterialTable() {
   const [keepQuest, setKeepQuest] = useState(true)
   const needs = useMemo(() => questNeeds(game), [game])
   const rows = game.bag.map((it, i) => ({ it, i })).filter((x) => x.it && itemDef(x.it.id).kind === 'material')
-  if (!rows.length) return <p className="rpg-empty">You have no materials. Mine ore and pick herbs in the outskirts south of town.</p>
+  if (!rows.length) return <p className="rpg-empty">You have no materials. Mine ore and pick herbs in the fields outside the town gate.</p>
   return (
     <div className="rpg-table-wrap">
       <label className="rpg-check">
@@ -121,7 +122,7 @@ export function MaterialTable() {
             return (
               <tr key={i}>
                 <td>
-                  {itemDef(it!.id).icon} {itemDef(it!.id).name} {needs[it!.id] ? <span className="rpg-tag">Needed for quest</span> : null}
+                  <ItemIcon id={it!.id} /> {itemDef(it!.id).name} {needs[it!.id] ? <span className="rpg-tag">Needed for quest</span> : null}
                 </td>
                 <td>{it!.qty}</td>
                 <td>{price}</td>
@@ -151,7 +152,7 @@ export function OrdersTab() {
         const have = countOf(game.bag, o.item)
         return (
           <div key={o.id} className={`rpg-card${o.done ? ' done' : ''}`}>
-            <span className="rpg-card-icon">{itemDef(o.item).icon}</span>
+            <span className="rpg-card-icon"><ItemIcon id={o.item} /></span>
             <b>
               {o.qty} × {itemDef(o.item).name}
             </b>
@@ -209,7 +210,7 @@ export function SuggestedPack() {
       {tips.map((t) => (
         <div key={t.id} className="rpg-row">
           <span>
-            {itemDef(t.id).icon} {t.qty} × {itemDef(t.id).name} — {t.why}
+            <ItemIcon id={t.id} /> {t.qty} × {itemDef(t.id).name} — {t.why}
           </span>
           <button className="rpg-btn small" disabled={buyPrice(t.id) * t.qty > game.gold} onClick={() => sfx(act((g) => buy(g, t.id, t.qty), { save: true }).ok ? 'coin' : 'error')}>
             Buy ({buyPrice(t.id) * t.qty})

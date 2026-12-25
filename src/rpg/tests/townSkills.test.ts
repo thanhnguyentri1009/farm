@@ -7,6 +7,8 @@ import { combatInput, pc, resetPlayerCombat, stepPlayerCombat } from '../entitie
 import { FX_KINDS, clearFx, fxAlive, fxPools, stepFx } from '../entities/skillFx'
 import { useRpg } from '../systems/rpgStore'
 import { newGame } from '../systems/state'
+import { armedGame } from './helpers'
+import { BOW_DRAW } from '../../shared/character/rig/clips'
 import { playerStats } from '../systems/stats'
 import { runtime } from '../world/runtime'
 
@@ -25,7 +27,7 @@ describe('skills in town (no monsters)', () => {
       SKILLS[CLASSES[id].weaponType].forEach((sk, i) => {
         resetPlayerCombat()
         clearFx()
-        const g = newGame(id, 'Test')
+        const g = armedGame(id)
         g.level = 30
         g.mp = playerStats(g).maxMp
         useRpg.setState({ game: g })
@@ -53,5 +55,65 @@ describe('skills in town (no monsters)', () => {
   it('holding right click does not slow you down in town', () => {
     combatInput.block = true
     expect(stepPlayerCombat(DT, { value: 100 }, 0, 0)).toBe(1)
+  })
+})
+
+describe('unarmed (new character)', () => {
+  beforeEach(() => {
+    runtime.current = { ...runtime.current, combat: false }
+    resetBattle(0, false, 1)
+    resetPlayerCombat()
+  })
+  it('skills are locked until a weapon is equipped; no MP is spent', () => {
+    const g = newGame('mage', 'Test')
+    g.level = 30
+    useRpg.setState({ game: g })
+    combatInput.skill = 0
+    stepPlayerCombat(DT, { value: 100 }, 0, 0)
+    expect(useRpg.getState().game.mp).toBe(g.mp)
+    expect(useRpg.getState().toast?.text).toMatch(/Equip a staff/)
+  })
+})
+
+describe('bow timing', () => {
+  beforeEach(() => {
+    runtime.current = { ...runtime.current, combat: false }
+    resetBattle(0, false, 1)
+    resetPlayerCombat()
+  })
+
+  it('the arrow leaves only when the string is released, as an arrow', () => {
+    const id = CLASS_ORDER.find((c) => CLASSES[c].weaponType === 'bow')!
+    useRpg.setState({ game: armedGame(id) })
+    combatInput.attack = true
+    stepPlayerCombat(DT, { value: 100 }, 0, 0)
+    const alive = () => battle.shots.filter((s) => s.alive)
+    let t = DT
+    // đang kéo dây: chưa có mũi tên, bấm thêm cũng không bắn chồng
+    for (; t < BOW_DRAW.release - 2 * DT; t += DT) {
+      combatInput.attack = true
+      stepPlayerCombat(DT, { value: 100 }, 0, 0)
+      expect(alive().length).toBe(0)
+    }
+    for (let k = 0; k < 4; k++) stepPlayerCombat(DT, { value: 100 }, 0, 0)
+    expect(alive().length).toBe(1)
+    expect(alive()[0].kind).toBe(1)
+  })
+
+  it('holding the attack button keeps the string drawn; letting go shoots', () => {
+    const id = CLASS_ORDER.find((c) => CLASSES[c].weaponType === 'bow')!
+    useRpg.setState({ game: armedGame(id) })
+    const alive = () => battle.shots.filter((s) => s.alive)
+    combatInput.attack = true
+    combatInput.held = true
+    // giữ 2 giây: dây căng, chưa có mũi tên
+    for (let t = 0; t < 2; t += DT) stepPlayerCombat(DT, { value: 100 }, 0, 0)
+    expect(alive().length).toBe(0)
+    expect(pc.holding).toBe(true)
+    // thả nút: mũi tên bay ra sau đoạn buông dây ngắn (≈ 0.1 s)
+    combatInput.held = false
+    for (let t = 0; t < BOW_DRAW.release - BOW_DRAW.hold + 2 * DT; t += DT) stepPlayerCombat(DT, { value: 100 }, 0, 0)
+    expect(alive().length).toBe(1)
+    expect(pc.holding).toBe(false)
   })
 })

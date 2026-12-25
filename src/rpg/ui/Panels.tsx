@@ -1,19 +1,20 @@
+import { ItemIcon } from './ItemIcon'
+import { returnHome, applyItem } from './itemActions'
 import { useState } from 'react'
 import { ITEMS, itemDef, type EquipSlot } from '../data/items'
 import { cityOf } from '../data/cities'
-import { readReturnScroll, startFloors } from '../systems/dungeon'
-import { enterDungeon, leaveDungeon, useDungeonUi } from '../world/dungeonRun'
-import { travelTo, useWorld } from '../world/travel'
-import { NPCS } from '../data/town'
+import { startFloors } from '../systems/dungeon'
+import { enterDungeon, useDungeonUi } from '../world/dungeonRun'
+import { useWorld } from '../world/travel'
 import { questDef, RANKS } from '../data/quests'
-import { allocate, equip, gainXp, unequip, consumeItem } from '../systems/character'
+import { allocate, equip, gainXp, setHand, unequip } from '../systems/character'
 import { abandon } from '../systems/quests'
-import { addAll, sortSlots } from '../systems/inventory'
+import { addAll, countOf, sortSlots } from '../systems/inventory'
 import { playerStats } from '../systems/stats'
 import { xpToNext } from '../data/progression'
 import { useRpg, type Panel } from '../systems/rpgStore'
 import { advanceClock } from '../systems/character'
-import { clone, type Alloc } from '../systems/state'
+import { HAND_FIRST_KEY, clone, type Alloc } from '../systems/state'
 import { freshItem } from '../systems/economy'
 import { settings, saveSettings } from '../core/settings'
 import { ItemDetail, ItemSlot, MainButton } from './components'
@@ -40,15 +41,26 @@ function Window({ title, children, wide }: { title: string; children: React.Reac
 
 const SLOTS: [EquipSlot, string][] = [['weapon', '🗡️ Weapon'], ['head', '⛑️ Head'], ['body', '🥋 Body'], ['feet', '🥾 Feet'], ['ring', '💍 Ring']]
 
-/** Cuộn giấy về thành: về nhà trọ của thành phố hiện tại */
-function returnHome() {
-  const st = useRpg.getState()
-  const r = st.act(readReturnScroll, { save: true })
-  if (!r.ok) return
-  st.openPanel(null)
-  if (useWorld.getState().scene === 'dungeon') return leaveDungeon()
-  const inn = NPCS.find((n) => n.service === 'inn')!
-  travelTo('town', { x: inn.talk.x, z: inn.talk.z, facing: 0 }, cityOf(st.game.city).name)
+/** 5 ô tiện ích (phím 1–5): bấm ô khi đang chọn một món trong túi = đặt món đó vào; bấm ô có món = chọn để xem / bỏ ra */
+function HandRow({ selId, onPick }: { selId: string | null; onPick: (i: number) => void }) {
+  const game = useRpg((s) => s.game)
+  return (
+    <div className="rpg-handrow">
+      <b>Hand</b>
+      {game.hand.map((id, i) => (
+        <div key={i} className="rpg-handcell">
+          <ItemSlot
+            item={id ? { id, qty: countOf(game.bag, id) } : null}
+            selected={!!id && id === selId}
+            dim={!!id && countOf(game.bag, id) === 0}
+            onClick={() => onPick(i)}
+            title={id ? `${itemDef(id).name} (key ${HAND_FIRST_KEY + i})` : `Empty hand slot ${HAND_FIRST_KEY + i}`}
+          />
+          <kbd>{HAND_FIRST_KEY + i}</kbd>
+        </div>
+      ))}
+    </div>
+  )
 }
 
 function InventoryPanel() {
@@ -58,6 +70,7 @@ function InventoryPanel() {
   const [sel, setSel] = useState(-1)
   const it = game.bag[sel] ?? null
   const d = it ? itemDef(it.id) : null
+  const inHand = it ? game.hand.indexOf(it.id) : -1
   const lock = () =>
     act((g) => {
       const s = clone(g)
@@ -65,24 +78,45 @@ function InventoryPanel() {
       if (x) x.locked = !x.locked
       return { ok: true, state: s }
     })
+  // bấm ô tiện ích: đang chọn món trong túi → đặt vào; không thì chọn món của ô đó trong túi
+  const pickHand = (i: number) => {
+    if (it) {
+      if (game.hand[i] === it.id) act((g) => setHand(g, i, null), { save: true })
+      else act((g) => setHand(g, i, it.id), { save: true })
+      return
+    }
+    const id = game.hand[i]
+    if (id) setSel(game.bag.findIndex((x) => x?.id === id))
+  }
   return (
     <Window title={`Bag (${game.bag.filter(Boolean).length}/${game.bag.length})`} wide>
       <div className="rpg-trade">
         <div className="rpg-trade-list">
+          <HandRow selId={it?.id ?? null} onPick={pickHand} />
           <div className="rpg-row">
             <button className="rpg-btn small" onClick={() => act((g) => ({ ok: true, state: { ...clone(g), bag: sortSlots(g.bag) } }))}>Sort</button>
-            <span className="rpg-muted">Double-click to equip or use</span>
+            <span className="rpg-muted">Select an item, then click a hand slot to put it there · double-click to use</span>
           </div>
           <div className="rpg-grid">
             {game.bag.map((x, i) => (
-              <ItemSlot key={i} item={x} selected={i === sel} onClick={() => x && setSel(i)} onDoubleClick={() => x && (itemDef(x.id).slot ? act((g) => equip(g, i), { save: true }) : itemDef(x.id).heal && act((g) => consumeItem(g, x.id)))} />
+              <ItemSlot key={i} item={x} selected={i === sel} badge={x && game.hand.includes(x.id) ? String(HAND_FIRST_KEY + game.hand.indexOf(x.id)) : undefined} onClick={() => setSel(x && i !== sel ? i : -1)} onDoubleClick={() => x && applyItem(x.id)} />
             ))}
           </div>
         </div>
         <ItemDetail game={game} item={it}>
           {d?.slot && <MainButton label="Equip" reason={d.level && d.level > game.level ? `Requires level ${d.level}` : ''} onClick={() => act((g) => equip(g, sel), { save: true })} />}
-          {d?.heal && <MainButton label="Use" onClick={() => act((g) => consumeItem(g, it!.id))} />}
+          {d?.heal && <MainButton label="Use" onClick={() => applyItem(it!.id)} />}
           {it?.id === 'scroll-return' && <MainButton label="Read" reason={scene === 'town' ? 'You are already in town' : ''} onClick={() => returnHome()} />}
+          {it && (
+            <div className="rpg-row rpg-hand-pick">
+              <span>Hand slot:</span>
+              {game.hand.map((_, i) => (
+                <button key={i} className={`rpg-btn small${inHand === i ? ' on' : ''}`} onClick={() => act((g) => setHand(g, i, inHand === i ? null : it.id), { save: true })} aria-pressed={inHand === i}>
+                  {HAND_FIRST_KEY + i}
+                </button>
+              ))}
+            </div>
+          )}
           {it && <button className="rpg-btn small" onClick={lock}>{it.locked ? 'Unlock' : 'Lock (cannot be sold)'}</button>}
         </ItemDetail>
       </div>
@@ -194,7 +228,7 @@ function MenuPanel() {
           UI size <input type="range" min={100} max={130} step={5} value={Math.round(settings.uiScale * 100)} onChange={(e) => set('uiScale', Number(e.target.value) / 100)} /> {Math.round(settings.uiScale * 100)}%
         </li>
       </ul>
-      <p className="rpg-muted">Keys: WASD move · Shift run · Space dodge · Left click attack · Right click block/aim · 1–4 skills · Q/R potions · I bag · C character · J quests · M map · E interact</p>
+      <p className="rpg-muted">Keys: WASD move · Shift run · Space dodge · Left click attack (bow: hold to draw, release to shoot) · Right click block/aim · Z X C V skills · 1–5 hand slots · F use held item · Q/R potions · I bag · P character · J quests · M map · E interact</p>
     </Window>
   )
 }
@@ -274,7 +308,7 @@ export function RunSummary() {
           {loot.length > 0 && (
             <>
               <h3>Materials found</h3>
-              <ul className="rpg-stats">{loot.map(([id, n]) => <li key={id}>{itemDef(id).icon} {itemDef(id).name} ×{n}</li>)}</ul>
+              <ul className="rpg-stats">{loot.map(([id, n]) => <li key={id}><ItemIcon id={id} /> {itemDef(id).name} ×{n}</li>)}</ul>
             </>
           )}
           <button className="rpg-btn primary" onClick={close}>Continue</button>

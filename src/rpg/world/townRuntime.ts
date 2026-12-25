@@ -33,7 +33,6 @@ function findNear(): Interactable | null {
     return null
   }
   const city = cityOf(useRpg.getState().game.city)
-  if (Math.hypot(x - GATE_SPOT.x, z - GATE_SPOT.z) < 2.2) return { kind: 'exit', id: 'outskirts', label: `Leave town: ${city.name} outskirts` }
   if (Math.hypot(x - DUNGEON_SPOT.x, z - DUNGEON_SPOT.z) < 2) return { kind: 'exit', id: 'dungeon', label: `Enter the ${city.dungeon}` }
   let best: Interactable | null = null
   let bestD = TALK_REACH

@@ -5,6 +5,7 @@ import { rollEquipment } from './combat'
 import { playerStats } from './stats'
 import { between, rng, seedOf } from '../core/rng'
 import { clone, dayOf, fail, type CityId, type GameState, type Result } from './state'
+import { CLASSES } from '../data/classes'
 
 /*
  * Tiến trình hầm ngục: điểm dịch chuyển (tầng 3/5/7), rương kho báu, suối hồi phục, cuộn giấy về thành.
@@ -39,7 +40,7 @@ export function openChest(state: GameState, key: string, zone: number, floor: nu
   const items = [freshItem(s, zone >= 4 ? 'pot-hp-m' : 'pot-hp-s', between(r, 1, 2))]
   if (r() < 0.5) items.push(freshItem(s, 'pot-mp-s', 1))
   if (r() < 0.35) {
-    const eq = rollEquipment(r, zone, 'drop', 0.2)
+    const eq = rollEquipment(r, zone, 'drop', 0.2, CLASSES[s.classId].weaponType)
     items.push(freshItem(s, eq.id, 1, eq))
   }
   if (!addAll(s.bag, items)) return fail('Your bag is full. Make room before opening the chest.')

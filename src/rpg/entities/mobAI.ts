@@ -246,7 +246,11 @@ export function stepMobs(dt: number) {
           m.tx = m.homeX + (battle.rand() - 0.5) * 8
           m.tz = m.homeZ + (battle.rand() - 0.5) * 8
         }
-        if (m.state === 'patrol') moveToward(m, m.tx, m.tz, def.speed * 0.4, dt, 0.2)
+        // quái lang thang: luôn bước theo điểm nhà đang di chuyển trên lộ trình
+        if (m.roam) {
+          m.state = 'patrol'
+          moveToward(m, m.homeX, m.homeZ, def.speed * 0.45, dt, 0.5)
+        } else if (m.state === 'patrol') moveToward(m, m.tx, m.tz, def.speed * 0.4, dt, 0.2)
         break
       }
       case 'chase': {

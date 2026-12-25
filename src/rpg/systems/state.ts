@@ -8,6 +8,9 @@ import { CLASSES, DEFAULT_CLASS, type ClassId } from '../data/classes'
  */
 
 export const SAVE_VERSION = 2
+/** Số ô tiện ích; phím chọn là 1..HAND_SLOTS (kỹ năng dùng Z X C V) */
+export const HAND_SLOTS = 5
+export const HAND_FIRST_KEY = 1
 export const BAG_START = 40
 export const BAG_MAX = 60
 export const STORAGE_START = 80
@@ -51,11 +54,16 @@ export type GameState = {
   bag: Slot[]
   equip: Record<EquipSlot, Item | null>
   hotkeys: { q: string | null; r: string | null }
+  /** 5 ô tiện ích (phím 1–5): id món trong túi, số lượng đọc từ túi; `held` = ô đang cầm */
+  hand: (string | null)[]
+  held: number
   storage: Slot[]
   storageGold: number
   /** class chọn lúc tạo nhân vật (không đổi được) và tên người chơi */
   classId: ClassId
   name: string
+  /** ảnh đại diện người chơi đặt (URL / data URL); null = avatar mặc định của class */
+  avatar: string | null
   level: number
   xp: number
   points: number
@@ -100,17 +108,20 @@ export function newGame(classId: ClassId = DEFAULT_CLASS, name = 'Adventurer'): 
     gold: START_GOLD,
     bag,
     equip: {
-      weapon: { id: CLASSES[classId].startingWeaponId, qty: 1, uid: 1, rarity: 'common', plus: 0, affixes: [] },
+      weapon: null, // tự mua vũ khí của class ở tiệm rèn
       body: { id: 'eq-wood-body', qty: 1, uid: 2, rarity: 'common', plus: 0, affixes: [] },
       head: null,
       feet: null,
       ring: null,
     },
     hotkeys: { q: 'pot-hp-s', r: null },
+    hand: ['pot-hp-s', 'pick-wood', null, null, null],
+    held: 2, // ô trống = cầm vũ khí (cầm bình thuốc / cuốc thì không đánh được)
     storage: Array.from({ length: STORAGE_START }, () => null),
     storageGold: 0,
     classId,
     name,
+    avatar: null,
     level: 1,
     xp: 0,
     points: 0,

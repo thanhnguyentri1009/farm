@@ -21,21 +21,22 @@ function fitText(g: CanvasRenderingContext2D, text: string, x: number, y: number
 }
 
 function board(g: CanvasRenderingContext2D, [x, y, w, h]: Cell, text: string, color: string, icon?: string) {
+  const k = h / 128 // nét vẽ thiết kế cho ô cao 128 px; co theo ô thật
   g.fillStyle = '#2B1D14'
   g.fillRect(x, y, w, h)
   g.strokeStyle = color
-  g.lineWidth = 10
-  g.strokeRect(x + 6, y + 6, w - 12, h - 12)
+  g.lineWidth = 10 * k
+  g.strokeRect(x + 6 * k, y + 6 * k, w - 12 * k, h - 12 * k)
   g.strokeStyle = '#C2933F'
-  g.lineWidth = 3
-  g.strokeRect(x + 16, y + 16, w - 32, h - 32)
+  g.lineWidth = 3 * k
+  g.strokeRect(x + 16 * k, y + 16 * k, w - 32 * k, h - 32 * k)
   if (icon) {
-    g.font = `64px ${SERIF}`
+    g.font = `${Math.round(64 * k)}px ${SERIF}`
     g.textAlign = 'center'
     g.textBaseline = 'middle'
-    g.fillText(icon, x + 70, y + h / 2 + 4)
+    g.fillText(icon, x + 70 * k, y + h / 2 + 4 * k)
   }
-  fitText(g, text.toUpperCase(), x + (icon ? w / 2 + 40 : w / 2), y + h / 2 + 3, w - (icon ? 170 : 60), 54, '#F0E3C4')
+  fitText(g, text.toUpperCase(), x + (icon ? w / 2 + 40 * k : w / 2), y + h / 2 + 3 * k, w - (icon ? 170 : 60) * k, Math.round(54 * k), '#F0E3C4')
 }
 
 function roundIcon(g: CanvasRenderingContext2D, [x, y, w, h]: Cell, icon: string, color: string) {
