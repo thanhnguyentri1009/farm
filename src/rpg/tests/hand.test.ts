@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { holdHand, setHand } from '../systems/character'
 import { loadGame } from '../core/save'
-import { HAND_SLOTS, newGame, type GameState, type Result } from '../systems/state'
+import { HAND_SLOTS, WEAPON_HAND, newGame, type GameState, type Result } from '../systems/state'
 
 const ok = (r: Result): GameState => {
   if (!r.ok) throw new Error(r.reason)
@@ -13,7 +13,7 @@ describe('hand slots (keys 1–5)', () => {
     const g = newGame()
     expect(g.hand).toHaveLength(HAND_SLOTS)
     expect(g.hand.slice(0, 2)).toEqual(['pot-hp-s', 'pick-wood'])
-    expect(g.held).toBe(2) // ô trống: cầm vũ khí
+    expect(g.held).toBe(WEAPON_HAND)
   })
 
   it('only takes items that are in the bag, and moves an item instead of duplicating it', () => {
@@ -40,16 +40,21 @@ describe('hand slots (keys 1–5)', () => {
     delete old.held
     const r = loadGame(old)
     expect(r.ok && r.state.hand).toHaveLength(HAND_SLOTS)
-    expect(r.ok && r.state.held).toBe(2)
+    expect(r.ok && r.state.held).toBe(WEAPON_HAND)
   })
 })
 
 describe('what the right hand does on attack', () => {
-  it('fights only with an empty slot or the equipped weapon; a pickaxe mines; anything else is refused', async () => {
+  it('fights with the weapon slot or the equipped weapon; an empty slot means empty hands; a pickaxe mines; anything else is refused', async () => {
     const { handMode } = await import('../systems/combat')
     const g = newGame()
+    expect(handMode(g)).toBe('weapon')
     g.held = 2
-    expect(handMode(g)).toBe('weapon') // ô trống
+    expect(handMode(g)).toBe('empty')
+    g.held = g.hand.indexOf('pot-hp-s')
+    const none = structuredClone(g)
+    none.bag = none.bag.map((x) => (x?.id === 'pot-hp-s' ? null : x))
+    expect(handMode(none)).toBe('empty') // uống hết thì tay cũng trống
     g.held = g.hand.indexOf('pick-wood')
     expect(handMode(g)).toBe('pick')
     g.held = g.hand.indexOf('pot-hp-s')
@@ -61,5 +66,21 @@ describe('what the right hand does on attack', () => {
     expect(handMode(g)).toBe('other')
     g.equip.weapon = { id: 'eq-copper-sword', qty: 1, uid: 99 }
     expect(handMode(g)).toBe('weapon')
+  })
+})
+
+describe('empty hands', () => {
+  it('attacking with empty hands draws the weapon again; the weapon slot can also be picked directly', async () => {
+    const { useRpg } = await import('../systems/rpgStore')
+    const { combatInput, stepPlayerCombat } = await import('../entities/playerCombat')
+    const g = newGame()
+    g.equip.weapon = { id: 'eq-copper-sword', qty: 1, uid: 99 }
+    g.held = 3
+    useRpg.setState({ game: g })
+    combatInput.attack = true
+    stepPlayerCombat(0.016, { value: 100 }, 0, 0)
+    expect(useRpg.getState().game.held).toBe(WEAPON_HAND)
+    expect(ok(holdHand(g, WEAPON_HAND)).held).toBe(WEAPON_HAND)
+    expect(holdHand(g, -2).ok).toBe(false)
   })
 })

@@ -8,8 +8,7 @@ import type { AnimStyle } from '../../shared/character/characterLoader'
 import type { WeaponKind } from '../data/items'
 import { itemDef } from '../data/items'
 import { useRpg } from '../systems/rpgStore'
-import { weaponKind } from '../systems/combat'
-import { countOf } from '../systems/inventory'
+import { handMode, weaponKind } from '../systems/combat'
 import { buildHandItem, hasHandModel } from './handItems'
 import { pc } from './playerCombat'
 import { blockDef, guarding } from './guard'
@@ -65,10 +64,11 @@ export function RpgAvatar({ model, motion }: { model: LookId; motion: React.RefO
     a.hold = pc.holding && pc.release ? BOW_HOLD : null
     // ─── đồ trên tay ───
     const g = useRpg.getState().game
-    let weapon = weaponKind(g)
+    const mode = handMode(g)
+    let weapon = mode === 'empty' ? null : weaponKind(g)
     let item: string | null = null
     const heldId = g.hand[g.held]
-    if (heldId && countOf(g.bag, heldId) > 0) {
+    if (heldId && mode !== 'empty') {
       const w = itemDef(heldId).weapon
       if (w) weapon = w // cầm một vũ khí khác trong ô tiện ích: hiện vũ khí đó
       else if (hasHandModel(heldId)) item = heldId

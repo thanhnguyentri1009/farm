@@ -7,7 +7,8 @@ import { strikeOre } from '../world/gather'
 import { endlessVitals } from '../systems/perks'
 import { playerStats } from '../systems/stats'
 import { useRpg } from '../systems/rpgStore'
-import { clone } from '../systems/state'
+import { WEAPON_HAND, clone } from '../systems/state'
+import { holdHand } from '../systems/character'
 import { sfx } from '../core/audio'
 import { addNum, addShot, battle, explode, hitMob, nearestMob } from './battle'
 import { player } from './playerState'
@@ -110,11 +111,18 @@ function spendMp(cost: number) {
 /** Nhịp gõ cuốc (giây giữa hai nhát) */
 const MINE_INTERVAL = 0.45
 
+/** Hai tay đang trống mà bấm đánh / đỡ / kỹ năng: rút vũ khí ra luôn, khỏi phải bấm thêm */
+function drawWeapon() {
+  const st = useRpg.getState()
+  if (handMode(st.game) === 'empty') st.act((g) => holdHand(g, WEAPON_HAND), { quiet: true })
+}
+
 /**
  * Tay đang cầm thứ không phải vũ khí: cuốc thì gõ mỏ gần nhất, còn lại báo phải đổi sang vũ khí.
  * Trả về true nếu đã xử lý (không đánh / không dùng kỹ năng).
  */
 function nonWeaponHand(skill: boolean) {
+  drawWeapon()
   const st = useRpg.getState()
   const g = st.game
   const mode = handMode(g)
@@ -123,7 +131,7 @@ function nonWeaponHand(skill: boolean) {
   if (mode === 'pick' && !skill) {
     const o = runtime.current.oreNear?.(player.x, player.z, player.facing)
     if (!o) {
-      st.notify(`No rock to mine here. Select an empty hand slot to fight.`, true)
+      st.notify(`No rock to mine here. Draw your weapon (T) to fight.`, true)
       return true
     }
     player.facing = Math.atan2(o.x - player.x, o.z - player.z)
@@ -135,7 +143,7 @@ function nonWeaponHand(skill: boolean) {
     return true
   }
   const weapon = itemDef(g.hand[g.held]!).weapon
-  st.notify(weapon ? `Press F to equip the ${name} first` : `You are holding ${name}. Select an empty hand slot to fight.`, true)
+  st.notify(weapon ? `Press F to equip the ${name} first` : `You are holding ${name}. Draw your weapon (T) to fight.`, true)
   sfx('error')
   return true
 }
@@ -381,6 +389,7 @@ export function stepPlayerCombat(dt: number, stamina: { value: number }, moveX: 
   pc.iframes = Math.max(0, pc.iframes - dt)
   pc.swing = Math.max(0, pc.swing - dt * 4)
   stepFlurry(dt)
+  if (combatInput.block && runtime.current.combat) drawWeapon()
   const kind = weaponKind(useRpg.getState().game)
   battle.hitType = kind ? WEAPON_DAMAGE[kind] : 'crush'
   const glideDef = kind ? GLIDES[kind] : undefined

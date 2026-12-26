@@ -13,7 +13,7 @@ import { countOf } from '../systems/inventory'
 import { playerStats } from '../systems/stats'
 import { BossBar, SkillBar } from './CombatHud'
 import { applyHeld, drinkItem, pressHand } from './itemActions'
-import { HAND_FIRST_KEY } from '../systems/state'
+import { HAND_FIRST_KEY, WEAPON_HAND } from '../systems/state'
 import { combatKey } from '../entities/playerCombat'
 import { GoldCounter } from './components'
 import { ShopRouter } from './shops/ShopRouter'
@@ -137,13 +137,14 @@ function drinkPotion(k: 'q' | 'r') {
   if (id) drinkItem(id)
 }
 
-/** Giữa đáy màn hình: 5 ô tiện ích (phím 1–5). Bấm ô = cầm; bấm lại ô đang cầm hoặc F = dùng */
+/** Giữa đáy màn hình: ô vũ khí (T) và 5 ô tiện ích (phím 1–5); chọn ô tiện ích trống = hai tay trống. Bấm ô = cầm; bấm lại ô đang cầm hoặc F = dùng */
 function HandBar() {
   const hand = useRpg((s) => s.game.hand)
   const held = useRpg((s) => s.game.held)
   const bag = useRpg((s) => s.game.bag)
   const weapon = useRpg((s) => s.game.equip.weapon?.id ?? null)
   const heldId = hand[held] && countOf(bag, hand[held]!) > 0 ? hand[held] : null
+  const drawn = held === WEAPON_HAND
   const click = IS_MOBILE ? 'tap ⚔' : 'click'
   return (
     <div className="rpg-handbar">
@@ -161,11 +162,21 @@ function HandBar() {
           )
         ) : (
           <>
-            {weapon ? itemDef(weapon).name : 'Bare hands'} <small>{click} to attack</small>
+            {drawn && weapon ? itemDef(weapon).name : 'Empty hands'} <small>{click} to {drawn || !weapon ? 'attack' : 'draw your weapon'}</small>
           </>
         )}
       </div>
       <div className="rpg-hand">
+        <button
+          className={`rpg-handslot weapon${drawn ? ' on' : ''}${weapon ? '' : ' empty'}`}
+          onClick={() => pressHand(WEAPON_HAND, false)}
+          title={`${weapon ? itemDef(weapon).name : 'No weapon equipped'} (T)`}
+          aria-label={`Weapon: ${weapon ? itemDef(weapon).name : 'none'}, key T`}
+          aria-pressed={drawn}
+        >
+          <kbd>T</kbd>
+          <span className="icon" aria-hidden>{weapon ? <ItemIcon id={weapon} /> : null}</span>
+        </button>
         {hand.map((id, i) => {
           const n = id ? countOf(bag, id) : 0
           const name = id ? itemDef(id).name : 'Empty'
@@ -250,6 +261,7 @@ export function RpgHud() {
       const hk = HAND_KEY.exec(e.code)?.[1] ?? (/^[1-5]$/.test(e.key) ? e.key : null)
       if (hk) return pressHand(Number(hk) - HAND_FIRST_KEY, false)
       if (e.code === 'KeyF') return applyHeld()
+      if (e.code === 'KeyT') return pressHand(WEAPON_HAND, false)
       combatKey(e)
     }
     window.addEventListener('keydown', onKey)

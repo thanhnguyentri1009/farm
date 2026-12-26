@@ -12,6 +12,8 @@ export const SAVE_VERSION = 3
 /** Số ô tiện ích; phím chọn là 1..HAND_SLOTS (kỹ năng dùng Z X C V) */
 export const HAND_SLOTS = 5
 export const HAND_FIRST_KEY = 1
+/** `held` khi đang rút vũ khí (ô vũ khí riêng, phím T); chọn ô tiện ích trống thì hai tay trống */
+export const WEAPON_HAND = -1
 export const BAG_START = 40
 export const BAG_MAX = 60
 export const STORAGE_START = 80
@@ -78,7 +80,7 @@ export type GameState = {
   bag: Slot[]
   equip: Record<EquipSlot, Item | null>
   hotkeys: { q: string | null; r: string | null }
-  /** 5 ô tiện ích (phím 1–5): id món trong túi, số lượng đọc từ túi; `held` = ô đang cầm */
+  /** 5 ô tiện ích (phím 1–5): id món trong túi, số lượng đọc từ túi; `held` = ô đang cầm, WEAPON_HAND = vũ khí */
   hand: (string | null)[]
   held: number
   storage: Slot[]
@@ -149,7 +151,7 @@ export function newGame(classId: ClassId = DEFAULT_CLASS, name = 'Adventurer'): 
     },
     hotkeys: { q: 'pot-hp-s', r: null },
     hand: ['pot-hp-s', 'pick-wood', null, null, null],
-    held: 2, // ô trống = cầm vũ khí (cầm bình thuốc / cuốc thì không đánh được)
+    held: WEAPON_HAND,
     storage: Array.from({ length: STORAGE_START }, () => null),
     storageGold: 0,
     classId,

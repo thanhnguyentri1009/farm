@@ -8,7 +8,7 @@ import { recordKill, recordTrial } from './quests'
 import { rollAffixes, rollRarity } from './crafting'
 import { freshItem } from './economy'
 import { playerStats } from './stats'
-import type { GameState, Item } from './state'
+import { WEAPON_HAND, type GameState, type Item } from './state'
 
 /*
  * Công thức chiến đấu và phần thưởng (đặc tả mục 12, 14). Thuần, không Three.js.
@@ -28,14 +28,16 @@ export const weaponKind = (s: Pick<GameState, 'equip'>): WeaponKind | null => (s
 
 /**
  * Tay phải đang cầm gì khi bấm đánh:
- * - 'weapon': ô trống (vũ khí đang trang bị, hoặc tay không) hoặc ô chứa đúng vũ khí đang trang bị → đánh
+ * - 'weapon': ô vũ khí, hoặc ô chứa đúng vũ khí đang trang bị → đánh
+ * - 'empty': ô tiện ích trống (hoặc đã dùng hết món) → hai tay trống; bấm đánh thì rút vũ khí ra
  * - 'pick': cuốc → gõ mỏ quặng
  * - 'other': vũ khí khác chưa trang bị, bình thuốc, đồ ăn… → không đánh được, phải đổi sang vũ khí
  */
-export type HandMode = 'weapon' | 'pick' | 'other'
+export type HandMode = 'weapon' | 'empty' | 'pick' | 'other'
 export function handMode(s: Pick<GameState, 'hand' | 'held' | 'bag' | 'equip'>): HandMode {
+  if (s.held === WEAPON_HAND) return 'weapon'
   const id = s.hand[s.held]
-  if (!id || countOf(s.bag, id) <= 0) return 'weapon'
+  if (!id || countOf(s.bag, id) <= 0) return 'empty'
   if (id === s.equip.weapon?.id) return 'weapon'
   const d = itemDef(id)
   if (d.pick !== undefined) return 'pick'

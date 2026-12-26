@@ -221,7 +221,7 @@ function MenuPanel() {
           UI size <input type="range" min={100} max={130} step={5} value={Math.round(settings.uiScale * 100)} onChange={(e) => set('uiScale', Number(e.target.value) / 100)} /> {Math.round(settings.uiScale * 100)}%
         </li>
       </ul>
-      <p className="rpg-muted">Keys: WASD move · Shift run · Space dodge · Left click attack (bow: hold to draw, release to shoot) · Right click block/aim · Z X C V skills · 1–5 hand slots · F use held item · Q/R potions · I bag · P character · J quests · M map · E interact</p>
+      <p className="rpg-muted">Keys: WASD move · Shift run · Space dodge · Left click attack (bow: hold to draw, release to shoot) · Right click block/aim · Z X C V skills · T weapon · 1–5 hand slots (an empty slot frees your hands) · F use held item · Q/R potions · I bag · P character · J quests · M map · E interact</p>
     </Window>
   )
 }

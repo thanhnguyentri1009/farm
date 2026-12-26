@@ -5,7 +5,7 @@ import { refreshOrders } from './economy'
 import { addAll, removeQty } from './inventory'
 import { refreshConsignment } from './services'
 import { POINTS_PER_LEVEL, playerStats, slotOf } from './stats'
-import { HAND_FIRST_KEY, HAND_SLOTS, clone, fail, type Alloc, type GameState, type Result } from './state'
+import { HAND_FIRST_KEY, HAND_SLOTS, WEAPON_HAND, clone, fail, type Alloc, type GameState, type Result } from './state'
 import type { EquipSlot } from '../data/items'
 
 /*
@@ -121,9 +121,9 @@ export function setHand(state: GameState, i: number, id: string | null): Result 
   return { ok: true, state: s, msg: id ? `${itemDef(id).name} → slot ${HAND_FIRST_KEY + i}` : undefined }
 }
 
-/** Chọn ô đang cầm */
+/** Chọn ô đang cầm; WEAPON_HAND = rút vũ khí */
 export function holdHand(state: GameState, i: number): Result {
-  if (i < 0 || i >= HAND_SLOTS || state.held === i) return fail('')
+  if (i < WEAPON_HAND || i >= HAND_SLOTS || state.held === i) return fail('')
   return { ok: true, state: { ...state, held: i } }
 }
 
