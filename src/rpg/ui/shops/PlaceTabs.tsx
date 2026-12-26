@@ -1,3 +1,4 @@
+import { Glyph } from '../Glyph'
 import { ItemIcon } from '../ItemIcon'
 import { useState } from 'react'
 import { CITIES, fare } from '../../data/cities'
@@ -106,7 +107,7 @@ export function RestTab() {
   }
   return (
     <div className="rpg-detail rpg-center">
-      <h3>🛏️ A warm bed</h3>
+      <h3><Glyph icon="🛏️" /> A warm bed</h3>
       <p>Now: {clockText(game.clock)} → wake up {clockText(wakeClock(game.clock))}</p>
       <p>
         HP {game.hp}/{st.maxHp} · MP {game.mp}/{st.maxMp} → {stable ? 'recover 50%' : 'fully restored'}
@@ -128,14 +129,14 @@ export function MealTab() {
     <div className="rpg-cards">
       {cur && (
         <p className="rpg-muted">
-          Active: {cur.icon} {cur.name} ({cur.desc}) — {Math.max(0, game.meal!.until - game.clock)} min left
+          Active: <Glyph icon={cur.icon} /> {cur.name} ({cur.desc}) — {Math.max(0, game.meal!.until - game.clock)} min left
         </p>
       )}
       {MEALS.map((m) => {
         const run = () => sfx(act((g) => eat(g, m.id), { save: true }).ok ? 'coin' : 'error')
         return (
           <div key={m.id} className="rpg-card">
-            <span className="rpg-card-icon">{m.icon}</span>
+            <span className="rpg-card-icon"><Glyph icon={m.icon} /></span>
             <b>{m.name}</b>
             <p>{m.desc} for 10 minutes</p>
             <MainButton label={`Order (${m.price})`} reason={m.price > game.gold ? `Need ${m.price - game.gold} more gold` : ''} onClick={() => (cur ? setConfirm({ text: `${m.name} will replace your ${cur.name}. Order anyway?`, ok: run }) : run())} />
@@ -164,7 +165,7 @@ export function CoachMap() {
           const locked = !!cannotTravel(game, x.id) && x.id !== game.city
           return (
             <button key={x.id} className={`rpg-city${x.id === sel ? ' on' : ''}${locked ? ' locked' : ''}${x.id === game.city ? ' here' : ''}`} style={{ left: `${x.map.x}%`, top: `${x.map.y}%` }} onClick={() => setSel(x.id)}>
-              {x.id === game.city ? '📍' : locked ? '🔒' : '🏘️'} {x.name}
+              <Glyph icon={x.id === game.city ? '📍' : locked ? '🔒' : '🏘️'} /> {x.name}
             </button>
           )
         })}

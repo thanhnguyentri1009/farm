@@ -1,3 +1,4 @@
+import { Glyph } from '../Glyph'
 import { useState } from 'react'
 import { FLOORS, MID_BOSS_FLOOR, floorOf } from '../../data/dungeons'
 import { RARITY, itemDef } from '../../data/items'
@@ -25,9 +26,9 @@ export function CaveFloorDone() {
   const guard = (go: () => void) => () => (claimed ? go() : setConfirm({ text: 'You have not opened the chest yet. You would have to clear this floor again. Go anyway?', ok: go }))
   return (
     <Window title={`Floor ${cave.floor} cleared`}>
-      <p className="cave-big">⏱ {clock(time)} · ⚔ {cave.stats.floorKills} · ✨ {cave.stats.floorXp} XP</p>
-      {!claimed && <p className="rpg-warn">🎁 You have not opened the chest!</p>}
-      {def && !lock && <p>Next: <b>{def.name}</b>, suggested level {def.level}{next === MID_BOSS_FLOOR || next === FLOORS ? ' 👑 boss floor' : ''}</p>}
+      <p className="cave-big"><Glyph icon="⏱" /> {clock(time)} · <Glyph icon="⚔" /> {cave.stats.floorKills} · <Glyph icon="🌟" /> {cave.stats.floorXp} XP</p>
+      {!claimed && <p className="rpg-warn"><Glyph icon="🎁" /> You have not opened the chest!</p>}
+      {def && !lock && <p>Next: <b>{def.name}</b>, suggested level {def.level}{next === MID_BOSS_FLOOR || next === FLOORS ? ' (boss floor)' : ''}</p>}
       <div className="rpg-row wrap cave-actions">
         <button className="rpg-btn" onClick={guard(() => leaveCave())}>Leave</button>
         <button className="rpg-btn" onClick={guard(() => startFloor(cave.floor))}>Play again</button>
@@ -49,7 +50,7 @@ export function CaveDefeat() {
   return (
     <Window title="You were defeated" sticky className="cave-defeat">
       <p>By <b>{d.by}</b></p>
-      <p>💡 {d.tip}</p>
+      <p><Glyph icon="💡" /> {d.tip}</p>
       <ul className="rpg-stats">
         <li><b>Lost:</b> {d.gold} gold{d.lost.map((x) => ` · ${x.n} ${itemDef(x.id).name}`).join('')}</li>
         <li><b>Kept:</b> gear · chest rewards · XP · floor progress</li>
@@ -71,9 +72,9 @@ export function CaveSummary() {
   const left = stillMissing()
   return (
     <Window title="Run summary">
-      <p className="cave-big">⏱ {String(s.minutes).padStart(2, '0')}:{String(s.seconds).padStart(2, '0')} · ⚔ {s.kills} · ✨ {s.xp} XP · 🪙 {s.gold}</p>
+      <p className="cave-big"><Glyph icon="⏱" /> {String(s.minutes).padStart(2, '0')}:{String(s.seconds).padStart(2, '0')} · <Glyph icon="⚔" /> {s.kills} · <Glyph icon="🌟" /> {s.xp} XP · <Glyph icon="🪙" /> {s.gold}</p>
       <p>Floors cleared: {s.floors.length ? s.floors.join(', ') : 'none'}{s.chests.length ? ` · Chests opened: ${s.chests.join(', ')}` : ''}</p>
-      {left.length > 0 && <p className="rpg-warn">🎁 Chests still waiting on floors {left.join(', ')}.</p>}
+      {left.length > 0 && <p className="rpg-warn"><Glyph icon="🎁" /> Chests still waiting on floors {left.join(', ')}.</p>}
       <div className="rpg-row">
         {(['all', 'gear', 'mats'] as const).map((t) => <button key={t} className={`rpg-btn small${tab === t ? ' on' : ''}`} onClick={() => setTab(t)}>{t === 'all' ? 'All' : t === 'gear' ? 'Gear' : 'Materials'}</button>)}
       </div>

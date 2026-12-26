@@ -1,3 +1,4 @@
+import { Glyph } from './Glyph'
 import { useEffect, useRef, useState } from 'react'
 import { questDef } from '../data/quests'
 import { player } from '../entities/playerState'
@@ -174,7 +175,7 @@ function BigMap() {
     <div className="rpg-window-back" onClick={() => open(null)}>
       <div className="rpg-panel rpg-mapwin" onClick={(e) => e.stopPropagation()}>
         <header className="rpg-shop-head">
-          <h2>🗺️ {info.title}</h2>
+          <h2><Glyph icon="🗺️" /> {info.title}</h2>
           <small>{info.subtitle}</small>
           <button className="rpg-btn close" onClick={() => open(null)}>Close ✕</button>
         </header>
@@ -204,7 +205,7 @@ function BigMap() {
               <li><i className="you">➤</i> You are here</li>
               {info.legend.map((e) => (
                 <li key={e.label}>
-                  {e.color ? <i className="gem" style={{ background: e.color }} /> : <i>{e.icon}</i>} {e.label}
+                  {e.color ? <i className="gem" style={{ background: e.color }} /> : <i><Glyph icon={e.icon} /></i>} {e.label}
                 </li>
               ))}
             </ul>

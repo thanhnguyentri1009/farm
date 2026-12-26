@@ -1,12 +1,14 @@
+import { Glyph } from '../Glyph'
 import { useEffect, useState } from 'react'
-import { FLOORS, MID_BOSS_FLOOR, dungeonOf, floorOf, rosterOf, type Difficulty } from '../../data/dungeons'
+import { FLOORS, MID_BOSS_FLOOR, dungeonOf, floorOf, poolAt, type Difficulty } from '../../data/dungeons'
 import { itemDef } from '../../data/items'
 import { chestView } from '../../systems/dungeons/chestService'
 import { bossWait, farmUnlocked, floorLock, floorStatus, levelRisk, progressOf, suggestedFloor } from '../../systems/dungeons/progress'
+import { LINEUP } from '../../systems/dungeons/encounter'
 import { countOf } from '../../systems/inventory'
 import { useRpg } from '../../systems/rpgStore'
 import { TICK_MS } from '../../systems/dayNight'
-import { WEAK_NAME, enterCave, useCave } from '../../world/dungeons/caveRun'
+import { enterCave, useCave } from '../../world/dungeons/caveRun'
 import { ConfirmBox, type Confirm } from '../components'
 import { ItemIcon } from '../ItemIcon'
 import { Window } from '../Window'
@@ -35,6 +37,7 @@ export function CaveEnter() {
   const [confirm, setConfirm] = useState<Confirm>(null)
 
   const f = floorOf(id, floor)
+  const pool = poolAt(floor)
   const status = floorStatus(game, id, floor)
   const lock = floorLock(game, id, floor)
   const claimed = p.claimed.includes(floor)
@@ -43,7 +46,7 @@ export function CaveEnter() {
   const risk = levelRisk(game.level, f.level)
   const wait = bossWait(game, id)
   // tập trung vào con không xuất hiện ở tầng này thì bỏ qua
-  const target = focus && f.monsters.includes(focus) ? focus : null
+  const target = focus && pool.some((m) => m.id === focus) ? focus : null
 
   const go = () => {
     if (lock) return
@@ -74,7 +77,7 @@ export function CaveEnter() {
       title={
         <>
           {d.name}
-          <small>{d.forest} · Lv {d.levels[0]}–{d.levels[1]} · Floors {p.completed.length}/{FLOORS} · 🎁 {p.claimed.length}/{FLOORS}</small>
+          <small>{d.forest} · Lv {d.levels[0]}–{d.levels[1]} · Floors {p.completed.length}/{FLOORS} · Chests {p.claimed.length}/{FLOORS}</small>
         </>
       }
     >
@@ -87,8 +90,8 @@ export function CaveEnter() {
               <li key={n}>
                 <button className={`${s}${n === floor ? ' on' : ''}`} onClick={() => setFloor(n)} aria-current={n === floor}>
                   <b>{n}</b>
-                  <span>{def.name}{n === FLOORS || n === MID_BOSS_FLOOR ? ' 👑' : ''}</span>
-                  <i aria-label={s}>{STATUS[s]}</i>
+                  <span>{def.name}{(n === FLOORS || n === MID_BOSS_FLOOR) && <> <Glyph icon="👑" /></>}</span>
+                  <i aria-label={s}><Glyph icon={STATUS[s]} /></i>
                 </button>
               </li>
             )
@@ -97,18 +100,12 @@ export function CaveEnter() {
 
         <section className="cave-floor-info">
           <h3>Floor {floor}: {f.name} <small className={risk ? `risk${risk}` : ''}>Suggested level {f.level}{risk ? ' ⚠' : ''}</small></h3>
-          <p><b>🎯 {f.objective.text}{f.objective.count && f.objective.count > 1 ? ` (${f.objective.count})` : ''}.</b> {f.special}</p>
-          {boss && <p className="cave-boss-line">👑 {boss.name} — {boss.title}, level {boss.level}</p>}
+          <p><b><Glyph icon="🎯" /> {f.objective.text}{f.objective.count && f.objective.count > 1 ? ` (${f.objective.count})` : ''}.</b> {f.special}</p>
+          {boss && <p className="cave-boss-line"><Glyph icon="👑" /> {boss.name} — {boss.title}, level {boss.level}</p>}
           <div className="cave-line">
             <b>Monsters</b>
             <div className="cave-chips">
-              {f.monsters.map((m) => {
-                const r = rosterOf(m)!
-                const c = game.dungeon.codex[m]
-                if (!c?.seen) return <span key={m} className="cave-chip unknown" title="Not met yet">❔ Unknown</span>
-                const weak = c.weak || c.kills >= 5
-                return <span key={m} className="cave-chip" title={r.desc}>{r.mat.icon} {r.name}{weak ? <small>weak: {WEAK_NAME[r.weak]}</small> : null}</span>
-              })}
+              <span className="cave-chip unknown">Random every visit · up to {LINEUP} of {pool.length} kinds</span>
             </div>
           </div>
           <div className="cave-line">
@@ -118,8 +115,8 @@ export function CaveEnter() {
           <div className={`cave-line cave-rewards${claimed ? ' taken' : ''}`}>
             <b>{claimed ? 'Chest ✔ taken' : 'First-time chest'}</b>
             <div className="cave-chips">
-              <span className="cave-chip">🪙 {chest.gold}</span>
-              <span className="cave-chip">✨ {chest.xp} XP</span>
+              <span className="cave-chip"><Glyph icon="🪙" /> {chest.gold}</span>
+              <span className="cave-chip"><Glyph icon="🌟" /> {chest.xp} XP</span>
               {chest.items.map((x, i) => <span key={i} className="cave-chip"><ItemIcon id={x.id} /> {itemDef(x.id).name}{x.qty > 1 ? ` ×${x.qty}` : ''}</span>)}
               {chest.choices.map((c) => (
                 <span key={c.id} className="cave-chip pick">{c.label}: {c.options.map((o, i) => <ItemIcon key={i} id={o.id} />)}</span>
@@ -136,7 +133,7 @@ export function CaveEnter() {
               <label>Focus{' '}
                 <select value={target ?? ''} onChange={(e) => setFocus(e.target.value || null)}>
                   <option value="">No focus</option>
-                  {f.monsters.map((m) => <option key={m} value={m}>{rosterOf(m)!.name} ({rosterOf(m)!.mat.name})</option>)}
+                  {pool.map((m) => <option key={m.id} value={m.id}>{m.name} ({m.mat.name})</option>)}
                 </select>
               </label>
             </fieldset>
@@ -146,7 +143,7 @@ export function CaveEnter() {
       </div>
       <footer className="cave-foot">
         <span className={hp && scroll ? '' : 'cave-low'}>
-          🎒 {hp} HP potions · {mp} MP potions · {scroll} return scrolls{!hp ? ' — no healing potions!' : !scroll ? ' — no return scroll!' : ''}
+          <Glyph icon="🎒" /> {hp} HP potions · {mp} MP potions · {scroll} return scrolls{!hp ? ' — no healing potions!' : !scroll ? ' — no return scroll!' : ''}
         </span>
         <button className="rpg-btn primary" disabled={!!lock} onClick={go}>
           {lock ? (status === 'boss-wait' ? `The boss returns in ${realTime(wait)}` : lock) : claimed ? `Farm floor ${floor}` : `Enter floor ${floor}`}

@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { input } from '../../shared/engine/input'
 import { useCharacter } from '../../shared/character/useCharacter'
 import type { LookId } from '../../shared/character/rig/looks'
 import { BOW_DRAW } from '../../shared/character/rig/clips'
@@ -14,6 +13,7 @@ import { pc } from './playerCombat'
 import { blockDef, guarding } from './guard'
 import { playerFx } from './playerFx'
 import { hidden } from './stealth'
+import { runtime } from '../world/runtime'
 import { PLAYER } from '../../shared/engine/config'
 import { SKILLS } from '../data/skills'
 
@@ -44,7 +44,7 @@ export function RpgAvatar({ model, motion }: { model: LookId; motion: React.RefO
     const s = seen.current
     // đang lướt: chạy hết tốc độ thay vì lăn
     const speed = pc.gliding ? PLAYER.runSpeed : motion.current.speed
-    a.setMotion(speed, pc.gliding || (input.run && speed > 2.6))
+    a.setMotion(speed)
     if (playerFx.dead !== s.dead) {
       s.dead = playerFx.dead
       if (s.dead) a.play('death')
@@ -101,7 +101,7 @@ export function RpgAvatar({ model, motion }: { model: LookId; motion: React.RefO
     }
     ch.setGhost(hidden())
 
-    a.update(Math.min(dt, 0.1))
+    ch.updateOn(Math.min(dt, 0.1), runtime.current.floorAt)
   })
 
   return <primitive object={ch.root} />

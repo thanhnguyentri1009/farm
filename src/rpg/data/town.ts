@@ -114,7 +114,7 @@ export type Npc = {
   rotY: number // hướng mặt (0 = nhìn +z)
   talk: { x: number; z: number }
   lines: string[]
-  /** ngoại hình nhân vật (rig tự dựng) */
+  /** ngoại hình nhân vật */
   model: LookId
   service?: ServiceId
 }
@@ -127,11 +127,11 @@ const local = (p: { x: number; z: number; rotY: number }, lx: number, lz: number
 const MODELS: Record<ServiceId, LookId> = {
   weapons: 'guard',
   smith: 'smith',
-  armor: 'guard',
-  potion: 'scholar',
+  armor: 'armorer',
+  potion: 'elder',
   general: 'merchant',
   magic: 'scholar',
-  buyer: 'traveler',
+  buyer: 'matron',
   consign: 'merchant',
   storage: 'smith',
   inn: 'villager',
@@ -149,11 +149,11 @@ export const NPCS: Npc[] = [
   keeperOf('storage', STORAGE_HOUSE, STORAGE_HOUSE.d / 2 + 0.6, STORAGE_HOUSE.d / 2 + 2.6),
   keeperOf('inn', INN_HOUSE, INN_HOUSE.d / 2 + 0.9, INN_HOUSE.d / 2 + 2.9),
   keeperOf('coach', COACH_STATION, 2.2, 3.6),
-  { id: 'gate-guard', name: 'Sergeant Hale', role: 'Gate Guard', x: STREET.cx + 2.6, z: GATE_Z + 1.4, rotY: 0,
-    talk: { x: STREET.cx + 2.6, z: GATE_Z + 3.2 }, model: 'guard',
+  { id: 'gate-guard', name: 'Sergeant Hale', role: 'Gate Guard', x: STREET.cx + 2.4, z: GATE_Z + 2.5, rotY: 0,
+    talk: { x: STREET.cx + 2.4, z: GATE_Z + 4.3 }, model: 'guard',
     lines: ['Halt. The outskirts are crawling with slimes this season.', 'The gate opens once the guild clears you for field work. Check with the receptionist.'] },
   { id: 'dungeon-guard', name: 'Warden Ysolde', role: 'Dungeon Warden', x: DUNGEON_GATE.x + 2.4, z: DUNGEON_GATE.z + 2.4, rotY: 0,
-    talk: { x: DUNGEON_GATE.x + 2.4, z: DUNGEON_GATE.z + 4.2 }, model: 'traveler',
+    talk: { x: DUNGEON_GATE.x + 2.4, z: DUNGEON_GATE.z + 4.2 }, model: 'armorer',
     lines: ['This arch opens on the dungeon road out of town.', 'Follow the painted posts: one blue stripe for the first dungeon, two red stripes for the second.', 'Pack potions and a Return Scroll. Every floor keeps a chest you can open only once.'] },
 ]
 
@@ -194,9 +194,12 @@ export const CITIZENS = [
   hair: ['#2a1a10', '#6b3f22', '#c9a24a', '#1c1c2a', '#8a4a2a'][i % 5],
 }))
 
+/** Ngoại hình dân thường, lần lượt theo thứ tự trong CITIZENS (thợ rèn, bà lão để riêng cho chủ tiệm, không thì gặp người sinh đôi) */
+export const CITIZEN_MODELS: LookId[] = ['villager', 'villager2', 'matron', 'traveler', 'merchant', 'scholar']
+
 export const CITIZEN_LINES = [
   'Lovely day for the market, isn’t it?',
-  'They say the Slime Grotto glows at night.',
+  'They say the Deepwood Dungeon glows at night.',
   'Brann’s blades are the best in Deerbrook.',
   'Have you seen the new notices at the guild?',
   'My cousin went to Timberhold and never came back. Well, he writes.',

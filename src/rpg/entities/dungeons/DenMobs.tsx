@@ -28,14 +28,14 @@ const goblin = (m: Mob, v: Vis, o: Pose, time: number, down: boolean) => {
 const still = (m: Mob, _v: Vis, o: Pose, time: number) => void (m.id === 'goblin-forge' && (o.size *= 1 + Math.sin(time * 9) * 0.008))
 
 const KINDS: Record<string, Kind> = {
-  'den-scout': { geo: DEN_SCOUT, max: 10, stride: 4.6, tall: 1.12, pose: goblin },
-  'goblin-slinger': { geo: GOBLIN_SLINGER, max: 8, stride: 4.6, tall: 1.12, pose: goblin },
-  'den-warrior': { geo: DEN_WARRIOR, max: 8, stride: 4, tall: 1.1, pose: goblin },
-  'goblin-shield': { geo: IRONSHIELD, max: 6, stride: 4, tall: 1.1, pose: goblin },
-  'goblin-shaman': { geo: GOBLIN_SHAMAN, max: 6, stride: 4.4, tall: 1.1, pose: goblin },
-  'hook-butcher': { geo: BUTCHER_GEO, max: 1, stride: 2.6, tall: 1.15, pose: goblin },
-  'goblin-chief': { geo: CHIEF_GEO, max: 1, stride: 2.6, tall: 1.5, pose: goblin, swap: () => (den.axe.live ? 'chief-bare' : null) },
-  'chief-bare': { geo: CHIEF_BARE, max: 1, stride: 2.6 },
+  'den-scout': { geo: DEN_SCOUT, model: { id: 'goblin-scout', h: 1.2 }, max: 10, stride: 4.6, tall: 1.12, pose: goblin },
+  'goblin-slinger': { geo: GOBLIN_SLINGER, model: { id: 'goblin-slinger', h: 1.2 }, max: 8, stride: 4.6, tall: 1.12, pose: goblin },
+  'den-warrior': { geo: DEN_WARRIOR, model: { id: 'goblin-warrior', h: 1.15 }, max: 8, stride: 4, tall: 1.1, pose: goblin },
+  'goblin-shield': { geo: IRONSHIELD, model: { id: 'goblin-shield', h: 1.15 }, max: 6, stride: 4, tall: 1.1, pose: goblin },
+  'goblin-shaman': { geo: GOBLIN_SHAMAN, model: { id: 'goblin-shaman', h: 1.2 }, max: 6, stride: 4.4, tall: 1.1, pose: goblin },
+  'hook-butcher': { geo: BUTCHER_GEO, model: { id: 'goblin-butcher', h: 1.2 }, max: 1, stride: 2.6, tall: 1.15, pose: goblin },
+  'goblin-chief': { geo: CHIEF_GEO, model: { id: 'goblin-chief', h: 1.1 }, max: 1, stride: 2.6, tall: 1.5, pose: goblin, swap: () => (den.axe.live ? 'chief-bare' : null) },
+  'chief-bare': { geo: CHIEF_BARE, model: { id: 'goblin-chief-bare', h: 1.1 }, max: 1, stride: 2.6, tall: 1.5, pose: goblin },
   'meat-plate': { geo: MEAT_PLATE, max: 4, stride: 0, tall: 1.5, pose: still },
   'goblin-forge': { geo: FORGE_GEO, max: 3, stride: 0, pose: still },
 }

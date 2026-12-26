@@ -1,10 +1,22 @@
-/* Cửa sổ, cửa hàng, HUD chiến đấu của chế độ RPG. Bảng màu theo đặc tả: gỗ tối, giấy da, viền vàng đồng. */
+/* Cửa sổ, cửa hàng, màn hình bắt đầu của chế độ RPG: nền than ấm, chữ ngà, nhấn vàng đồng. HUD trong trận ở hud.css. */
+
+@font-face {
+  font-family: 'Cinzel';
+  font-weight: 600;
+  font-display: swap;
+  src: url('/assets/fonts/cinzel-600-latin.woff2') format('woff2');
+}
 
 :root {
-  --rpg-wood: #2b1d14;
-  --rpg-paper: #f0e3c4;
-  --rpg-ink: #2a2018;
-  --rpg-gold: #c2933f;
+  --rpg-wood: #14120f;
+  --rpg-paper: #f0e6d2;
+  --rpg-ink: #1c1712;
+  --rpg-gold: #d3a955;
+  --rpg-panel: #1b1916;
+  --rpg-text: #e9e0cf;
+  --rpg-line: rgba(255, 226, 170, 0.16);
+  --rpg-title: 'Cinzel', Georgia, 'Times New Roman', serif;
+  --rpg-body: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
   --rpg-ui-scale: 1;
 }
 
@@ -16,15 +28,15 @@
 .rpg-btn {
   min-height: 40px;
   padding: 6px 14px;
-  border: 2px solid var(--rpg-gold);
-  border-radius: 6px;
-  background: #4a3423;
+  border: 1px solid rgba(211, 169, 85, 0.45);
+  border-radius: 4px;
+  background: rgba(255, 235, 200, 0.07);
   color: var(--rpg-paper);
   font: inherit;
   font-size: 15px;
   cursor: pointer;
 }
-.rpg-btn:hover:not(:disabled) { background: #5d432d; }
+.rpg-btn:hover:not(:disabled) { background: rgba(255, 235, 200, 0.16); }
 .rpg-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .rpg-btn.small { min-height: 34px; padding: 3px 10px; font-size: 14px; }
 .rpg-btn.primary { background: var(--rpg-gold); color: var(--rpg-ink); font-weight: 700; }
@@ -48,8 +60,9 @@
   flex-direction: column;
   width: min(1040px, calc(100vw - 24px));
   height: min(680px, calc(100vh - 24px));
-  border: 3px solid var(--accent, var(--rpg-gold));
-  border-radius: 10px;
+  border: 1px solid rgba(211, 169, 85, 0.4);
+  border-top: 2px solid color-mix(in srgb, var(--accent, var(--rpg-gold)) 70%, #ffe0a0);
+  border-radius: 6px;
   background: var(--rpg-wood);
   color: var(--rpg-paper);
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
@@ -64,10 +77,10 @@
   align-items: center;
   gap: 10px;
   padding: 10px 14px;
-  border-bottom: 2px solid rgba(194, 147, 63, 0.5);
-  background: linear-gradient(#3a281b, #2b1d14);
+  border-bottom: 1px solid var(--rpg-line);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent, #6b5330) 28%, #14120f), #14120f 70%);
 }
-.rpg-shop-head h2 { margin: 0; font-size: 21px; color: #ffd38a; }
+.rpg-shop-head h2 { margin: 0; font: 600 20px var(--rpg-title); letter-spacing: 0.04em; color: #f6e3b8; }
 .rpg-shop-icon { font-size: 28px; }
 .rpg-tabs { display: flex; gap: 4px; padding: 6px 10px 0; border-bottom: 2px solid rgba(194, 147, 63, 0.35); overflow-x: auto; }
 .rpg-tabs button {
@@ -82,7 +95,7 @@
   cursor: pointer;
   white-space: nowrap;
 }
-.rpg-tabs button.on { background: var(--rpg-paper); color: var(--rpg-ink); border-color: var(--accent, var(--rpg-gold)); font-weight: 700; }
+.rpg-tabs button.on { background: var(--rpg-panel); color: #f6e3b8; border-color: var(--rpg-line); font-weight: 700; }
 .rpg-shop-body { display: flex; flex: 1; min-height: 0; }
 .rpg-npc { width: 170px; padding: 14px; border-right: 2px solid rgba(194, 147, 63, 0.3); text-align: center; color: #d8c8a4; font-style: italic; }
 .rpg-npc-face { font-size: 56px; margin-bottom: 8px; }
@@ -91,9 +104,10 @@
   min-width: 0;
   padding: 14px;
   overflow: auto;
-  background: var(--rpg-paper);
-  color: var(--rpg-ink);
+  background: var(--rpg-panel);
+  color: var(--rpg-text);
 }
+.rpg-panel-body, .rpg-shop-main, .start-info, .rpg-map-side, .rpg-tabs, .cave-floors, .cave-floor-info { scrollbar-width: thin; scrollbar-color: rgba(211, 169, 85, 0.45) transparent; }
 .rpg-panel-body h3 { margin: 12px 0 6px; font-size: 17px; }
 
 /* ─── Bố cục chung ─── */
@@ -103,16 +117,16 @@
 .rpg-toolbar input, .rpg-toolbar select, .rpg-inputs input, .rpg-settings select, .rpg-hotkey select, .rpg-panel-body select {
   min-height: 38px;
   padding: 4px 8px;
-  border: 1px solid #a88a5a;
+  border: 1px solid var(--rpg-line);
   border-radius: 5px;
-  background: #fffaf0;
-  color: var(--rpg-ink);
+  background: rgba(255, 240, 215, 0.05);
+  color: var(--rpg-text);
   font: inherit;
   font-size: 15px;
 }
-.rpg-muted { color: #7a6650; font-size: 15px; }
-.rpg-empty { padding: 18px; text-align: center; color: #7a6650; font-style: italic; }
-.rpg-warn { padding: 6px 10px; border-radius: 5px; background: #f6d4c4; color: #8e2f2b; }
+.rpg-muted { color: #a89c88; font-size: 15px; }
+.rpg-empty { padding: 18px; text-align: center; color: #a89c88; font-style: italic; }
+.rpg-warn { padding: 6px 10px; border-radius: 5px; background: rgba(200, 70, 50, 0.2); color: #f2a08e; }
 .rpg-center { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 .rpg-desc { line-height: 1.45; }
 .rpg-check { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
@@ -124,84 +138,84 @@
   justify-content: space-between;
   min-height: 42px;
   padding: 6px 10px;
-  border: 1px solid #c9b58a;
+  border: 1px solid var(--rpg-line);
   border-radius: 6px;
-  background: #fbf4e2;
-  color: var(--rpg-ink);
+  background: rgba(255, 240, 215, 0.05);
+  color: var(--rpg-text);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
-.rpg-row-btn span { color: #7a6650; }
-.rpg-row-btn.on { border: 2px solid var(--accent, var(--rpg-gold)); background: #fff; }
+.rpg-row-btn span { color: #a89c88; }
+.rpg-row-btn.on { border: 2px solid var(--accent, var(--rpg-gold)); background: rgba(255, 240, 215, 0.12); }
 .rpg-row-btn.dim { opacity: 0.6; }
 .rpg-craft { display: grid; grid-template-columns: 260px 1fr; gap: 14px; }
 
 /* ─── Ô đồ ─── */
 .rpg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 6px; }
 .rpg-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.rpg-price { font-size: 14px; font-weight: 700; color: #7a5410; }
+.rpg-price { font-size: 14px; font-weight: 700; color: #f0cc74; }
 .rpg-slot {
   position: relative;
   width: 56px;
   height: 56px;
-  border: 2px solid #b39a6c;
+  border: 2px solid var(--rpg-line);
   border-radius: 7px;
-  background: #e8d8b4;
+  background: rgba(0, 0, 0, 0.32);
   cursor: pointer;
   display: grid;
   place-items: center;
 }
-.rpg-slot.empty { background: #ddd0b0; border-style: dashed; cursor: default; }
+.rpg-slot.empty { background: rgba(0, 0, 0, 0.32); border-style: dashed; cursor: default; }
 .rpg-slot.sel { border-color: var(--accent, var(--rpg-gold)); box-shadow: 0 0 0 2px var(--accent, var(--rpg-gold)); }
 .rpg-slot.dim { opacity: 0.45; }
 .rpg-slot:focus-visible { outline: 3px solid #2f6fd0; }
 .rpg-slot-icon { font-size: 28px; line-height: 1; }
-.rpg-slot-qty { position: absolute; right: 3px; bottom: 1px; font: 700 13px system-ui; color: #2a2018; text-shadow: 0 0 2px #fff; }
-.rpg-slot-plus { position: absolute; left: 3px; top: 1px; font: 700 12px system-ui; color: #7a3fa0; }
+.rpg-slot-qty { position: absolute; right: 3px; bottom: 1px; font: 700 13px system-ui; color: #fff; text-shadow: 0 1px 2px #000; }
+.rpg-slot-plus { position: absolute; left: 3px; top: 1px; font: 700 12px system-ui; color: #c89af0; }
 .rpg-slot-mark { position: absolute; right: 3px; top: 0; font-size: 13px; font-weight: 700; }
 .rpg-slot-lock { position: absolute; left: 2px; bottom: 0; font-size: 12px; }
 .rpg-slot-badge { position: absolute; left: -4px; top: -6px; padding: 0 4px; border-radius: 4px; background: #2f6fd0; color: #fff; font: 700 11px/16px system-ui; }
 
 /* ─── Chi tiết món đồ ─── */
-.rpg-detail { padding: 12px; border: 1px solid #c9b58a; border-radius: 8px; background: #fbf4e2; align-self: start; }
+.rpg-detail { padding: 12px; border: 1px solid var(--rpg-line); border-radius: 8px; background: rgba(255, 240, 215, 0.05); align-self: start; }
 .rpg-detail-head { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; }
 .rpg-detail-icon { font-size: 40px; }
 .rpg-stats { margin: 6px 0; padding-left: 18px; line-height: 1.6; }
 .rpg-compare { list-style: none; margin: 6px 0; padding: 0; font-weight: 700; }
-.rpg-compare .up { color: #2c7a2c; }
-.rpg-compare .down { color: #b03a2e; }
+.rpg-compare .up { color: #86d47e; }
+.rpg-compare .down { color: #f08a78; }
 .rpg-main-btn { margin-top: 10px; }
 .rpg-main-btn .rpg-btn { width: 100%; }
-.rpg-reason { margin-top: 4px; font-size: 14px; color: #b03a2e; }
+.rpg-reason { margin-top: 4px; font-size: 14px; color: #f08a78; }
 .rpg-qty { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
 .rpg-qty input { width: 64px; min-height: 38px; text-align: center; font: inherit; }
 .rpg-total { margin-top: 6px; font-weight: 700; }
 .rpg-gold-count { margin-left: auto; color: #ffd979; font-weight: 700; }
-.rpg-chance { font-weight: 700; color: #2f6fd0; }
+.rpg-chance { font-weight: 700; color: #8ab8ff; }
 .rpg-anvil { display: flex; justify-content: center; margin: 10px 0; }
 .rpg-upgrade.rolling .rpg-anvil { animation: rpg-shake 0.15s infinite; }
 .rpg-result { margin-top: 8px; font-weight: 700; font-size: 18px; }
 @keyframes rpg-shake { 50% { transform: translateX(3px) rotate(2deg); } }
 
 /* ─── Xác nhận ─── */
-.rpg-confirm { width: min(420px, calc(100vw - 32px)); padding: 18px; border: 3px solid var(--rpg-gold); border-radius: 10px; background: var(--rpg-paper); color: var(--rpg-ink); }
+.rpg-confirm { width: min(420px, calc(100vw - 32px)); padding: 18px; border: 1px solid rgba(211, 169, 85, 0.5); border-radius: 6px; background: var(--rpg-panel); color: var(--rpg-text); }
 
 /* ─── Bảng / thẻ ─── */
 .rpg-table-wrap { overflow-x: auto; }
 .rpg-table { width: 100%; border-collapse: collapse; font-size: 15px; }
-.rpg-table th, .rpg-table td { padding: 6px 8px; border-bottom: 1px solid #d8c8a4; text-align: left; }
+.rpg-table th, .rpg-table td { padding: 6px 8px; border-bottom: 1px solid var(--rpg-line); text-align: left; }
 .rpg-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
-.rpg-card { padding: 10px 12px; margin-bottom: 8px; border: 1px solid #c9b58a; border-radius: 8px; background: #fbf4e2; }
+.rpg-card { padding: 10px 12px; margin-bottom: 8px; border: 1px solid var(--rpg-line); border-radius: 8px; background: rgba(255, 240, 215, 0.05); }
 .rpg-card p { margin: 4px 0; }
 .rpg-card-icon { font-size: 26px; }
-.rpg-tag { display: inline-block; padding: 0 6px; border-radius: 4px; background: #e2cf9f; font-size: 13px; font-weight: 700; }
+.rpg-tag { display: inline-block; padding: 0 6px; border-radius: 4px; background: rgba(255, 225, 165, 0.16); font-size: 13px; font-weight: 700; }
 .rank-badge { display: inline-grid; place-items: center; min-width: 30px; height: 30px; border-radius: 50%; color: #fff; font-weight: 700; text-shadow: 0 1px 2px #000; }
 .rpg-doll { display: flex; align-items: center; gap: 6px; }
 .rpg-doll-figure { font-size: 28px; }
 .rpg-belt { display: flex; gap: 12px; flex-wrap: wrap; }
 .rpg-hotkey { display: flex; align-items: center; gap: 6px; }
-.rpg-hotkey kbd, .rpg-potion kbd, .rpg-skill kbd { padding: 0 5px; border-radius: 3px; background: var(--rpg-gold); color: var(--rpg-ink); font: 700 12px/18px system-ui; }
+.rpg-hotkey kbd { padding: 0 5px; border-radius: 3px; background: var(--rpg-gold); color: var(--rpg-ink); font: 700 12px/18px system-ui; }
 .rpg-fade { position: fixed; inset: 0; background: #000; animation: rpg-fade 1.6s forwards; pointer-events: none; }
 @keyframes rpg-fade { 0% { opacity: 0; } 40%, 60% { opacity: 1; } 100% { opacity: 0; } }
 
@@ -213,10 +227,10 @@
   transform: translate(-50%, -50%);
   min-height: 36px;
   padding: 4px 10px;
-  border: 2px solid #8a5a34;
+  border: 2px solid var(--rpg-line);
   border-radius: 18px;
-  background: #fbf4e2;
-  color: var(--rpg-ink);
+  background: rgba(255, 240, 215, 0.05);
+  color: var(--rpg-text);
   font: inherit;
   font-size: 14px;
   white-space: nowrap;
@@ -235,97 +249,6 @@
 .rpg-settings li { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 .rpg-settings input[type='range'] { flex: 1; }
 
-/* ─── HUD: đồng hồ, điểm, nhiệm vụ, thuốc ─── */
-.rpg-portrait {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 2px solid var(--accent, var(--rpg-gold));
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--accent, #8a5a34) 35%, #241810);
-  font-size: 22px;
-  overflow: hidden;
-}
-.rpg-portrait img { width: 100%; height: 100%; object-fit: cover; }
-.rpg-points { padding: 0 6px; border-radius: 9px; background: #5fb04a; color: #fff; font: 700 12px/18px system-ui; }
-.rpg-clock { margin-top: 6px; font: 13px system-ui, sans-serif; color: #e0cfa8; }
-/* ─── Bố cục HUD: lưới 3 cột × 2 hàng, mỗi khối một ô nên không thể đè nhau ───
-   trên: thông tin nhân vật | tên khu vực | bản đồ nhỏ + nhiệm vụ
-   dưới: kỹ năng | ô tiện ích | thuốc Q/R + HP/MP/SP */
-.rpg-layout {
-  position: absolute;
-  inset: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto;
-  gap: 10px 14px;
-  pointer-events: none;
-}
-.rpg-layout > * { min-width: 0; min-height: 0; }
-.rpg-cell-tl { grid-area: 1 / 1; justify-self: start; align-self: start; }
-.rpg-cell-tc { position: relative; grid-area: 1 / 2; justify-self: center; align-self: start; display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.rpg-right { grid-area: 1 / 3; justify-self: end; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; overflow: hidden; }
-.rpg-right > * { pointer-events: auto; }
-.rpg-cell-bl { grid-area: 2 / 1; justify-self: start; align-self: end; }
-.rpg-cell-bc { grid-area: 2 / 2; justify-self: center; align-self: end; }
-.rpg-cell-br { grid-area: 2 / 3; justify-self: end; align-self: end; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-
-.rpg-tracker {
-  flex: 0 1 auto;
-  min-height: 0;
-  overflow: hidden;
-  width: 250px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.rpg-tracker div { padding: 6px 10px; border-left: 3px solid var(--rpg-gold); border-radius: 4px; background: rgba(36, 24, 16, 0.72); font-size: 14px; }
-.rpg-tracker div.ready { border-color: #6fd05a; }
-.rpg-tracker b { display: block; color: #ffd38a; }
-.rpg-tracker span { font: 13px system-ui, sans-serif; color: #e0cfa8; }
-/* ô thuốc nhanh Q / R: ngay trên khung HP/MP/SP, canh phải */
-.rpg-potions { display: flex; gap: 10px; padding-top: 7px; /* chừa chỗ nhãn phím nhô lên */ }
-.rpg-potion {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  padding: 0;
-  border: 2px solid var(--rpg-gold);
-  border-radius: 10px;
-  background: radial-gradient(circle at 50% 35%, rgba(255, 220, 160, 0.18), rgba(20, 13, 8, 0.9) 70%);
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.4);
-  color: var(--rpg-paper);
-  cursor: pointer;
-  transition: transform 0.08s, box-shadow 0.15s;
-}
-.rpg-potion:hover:not(:disabled) { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.5), 0 0 10px rgba(255, 200, 110, 0.55); }
-.rpg-potion:active:not(:disabled) { transform: scale(0.94); }
-.rpg-potion:focus-visible { outline: 2px solid #ffd27a; outline-offset: 2px; }
-.rpg-potion .icon { font-size: 24px; line-height: 1; filter: drop-shadow(0 1px 2px #000); }
-.rpg-potion kbd { position: absolute; left: -6px; top: -7px; min-width: 12px; text-align: center; box-shadow: 0 1px 3px #000; }
-.rpg-potion .qty { position: absolute; right: 3px; bottom: 1px; font: 800 13px system-ui, sans-serif; color: #fff; text-shadow: 0 0 3px #000, 0 1px 2px #000; font-variant-numeric: tabular-nums; }
-.rpg-potion:disabled { cursor: default; filter: grayscale(0.7); opacity: 0.55; }
-.rpg-potion.empty { border-style: dashed; background: rgba(20, 13, 8, 0.6); }
-.rpg-tip {
-  position: absolute;
-  left: 50%;
-  top: 64px;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  max-width: min(560px, calc(100vw - 32px));
-  padding: 8px 12px;
-  border: 2px solid #6fa0d0;
-  border-radius: 8px;
-  background: rgba(20, 30, 44, 0.85);
-  font: 15px system-ui, sans-serif;
-  pointer-events: auto;
-}
 .rpg-scene-fade {
   position: fixed;
   inset: 0;
@@ -340,16 +263,6 @@
 .rpg-scene-fade.on { opacity: 1; pointer-events: auto; }
 .rpg-scene-fade p { font-size: 24px; letter-spacing: 0.08em; color: #ffd38a; }
 
-/* ─── Bản đồ nhỏ ─── */
-.rpg-minimap {
-  flex: none;
-  width: 150px;
-  height: 150px;
-  border: 2px solid var(--rpg-gold);
-  border-radius: 50%;
-  pointer-events: auto;
-  cursor: pointer;
-}
 .rpg-mapwin.rpg-panel { width: min(980px, calc(100vw - 24px)); height: min(760px, calc(100vh - 24px)); }
 .rpg-mapwin .rpg-shop-head small { opacity: 0.8; font-style: italic; }
 .rpg-map-body { flex: 1; min-height: 0; display: flex; }
@@ -359,9 +272,9 @@
 .rpg-map-view:active { cursor: grabbing; }
 /* nút zoom: góc dưới phải khung bản đồ (la bàn vẽ ở góc trên phải) */
 .rpg-map-zoom { position: absolute; right: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 6px; }
-.rpg-map-zoom .rpg-btn { width: 40px; height: 40px; padding: 0; font-size: 20px; line-height: 1; }
-.rpg-map-side { width: 220px; padding: 12px 14px; overflow-y: auto; border-left: 3px solid #8a5a34; background: #e3d0a2; color: var(--rpg-ink); font-size: 14px; }
-.rpg-map-side h3 { margin: 0 0 6px; padding-bottom: 4px; border-bottom: 1px solid #b39a6c; font-size: 16px; }
+.rpg-map-zoom .rpg-btn { background: #1b1916; width: 40px; height: 40px; padding: 0; font-size: 20px; line-height: 1; }
+.rpg-map-side { width: 220px; padding: 12px 14px; overflow-y: auto; border-left: 1px solid var(--rpg-line); background: #14120f; color: var(--rpg-text); font-size: 14px; }
+.rpg-map-side h3 { margin: 0 0 6px; padding-bottom: 4px; border-bottom: 1px solid var(--rpg-line); font-size: 16px; }
 .rpg-map-side ul { list-style: none; margin: 0 0 14px; padding: 0; }
 .rpg-map-side li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
 .rpg-map-side i { flex: none; width: 20px; text-align: center; font-style: normal; }
@@ -372,68 +285,13 @@
 .rpg-map-side p b.ready { background: #4fa04a; color: #fff; }
 .rpg-map-side p small { display: block; margin-left: 22px; opacity: 0.75; }
 
-/* ─── Chiến đấu ─── */
-.rpg-skills {
-  display: flex;
-  flex-wrap: wrap; /* màn hình hẹp: xuống hàng trong ô của mình thay vì tràn sang ô tiện ích */
-  gap: 6px;
-}
-.rpg-skill {
-  position: relative;
-  width: 56px;
-  height: 56px;
-  border: 2px solid var(--rpg-gold);
-  border-radius: 10px;
-  background: rgba(36, 24, 16, 0.85);
-  color: var(--rpg-paper);
-  overflow: hidden;
-  cursor: pointer;
-  touch-action: none;
-}
-.rpg-skill .icon { font-size: 26px; }
-.rpg-skill kbd { position: absolute; left: 2px; top: 2px; }
-.rpg-skill small { position: absolute; left: 0; right: 0; bottom: 1px; font: 600 11px system-ui; }
-.rpg-skill.locked { opacity: 0.5; }
-.rpg-skill.nomp { border-color: #5a8fd6; }
-.rpg-skill .cd { position: absolute; left: 0; right: 0; bottom: 0; display: grid; place-items: center; background: rgba(0, 0, 0, 0.6); font: 700 16px system-ui; }
-/* nằm trong ô giữa trên: chừa hai bên cho khung nhân vật và bản đồ */
-.rpg-boss { width: min(520px, calc(100vw - 590px)); text-align: center; }
-.rpg-boss b { color: #ff9a8a; letter-spacing: 0.05em; text-shadow: 0 1px 3px #000; }
-.rpg-boss .rpg-bar { height: 18px; }
-.rpg-labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 5; }
-.rpg-labels > span { position: absolute; left: 0; top: 0; font: 700 18px system-ui, sans-serif; text-shadow: 0 1px 3px #000, 0 0 2px #000; white-space: nowrap; }
-.rpg-labels > span.big { font-size: 26px; }
-/* nhãn trên đầu quái: tên + cấp, thanh máu bên dưới khi đã mất máu */
-.rpg-mobtag {
-  position: absolute; left: 0; top: 0; display: none; flex-wrap: wrap; justify-content: center; align-items: baseline;
-  gap: 0 5px; width: 140px; font: 600 12px system-ui, sans-serif; color: #f4efe4; white-space: nowrap;
-  text-shadow: 0 1px 2px #000, 0 0 3px rgba(0, 0, 0, 0.9);
-}
-.rpg-mobtag.elite span { color: #ffd35a; }
-.rpg-mobtag b { font-weight: 700; font-size: 11px; color: #d9e6c8; }
-.rpg-mobtag b.tough { color: #ffc24a; }
-.rpg-mobtag b.hard { color: #ff6a5a; }
-.rpg-mobtag b.easy { color: #a7a7a7; }
-.rpg-mobbar { flex-basis: 100%; max-width: 56px; height: 5px; margin-top: 2px; border-radius: 2px; background: rgba(0, 0, 0, 0.6); display: none; }
-.rpg-mobbar i { display: block; height: 100%; border-radius: 2px; background: #d65a4a; }
-/* tên đồ nhặt được / thảo dược (màu đặt theo độ hiếm từ JS) */
-.rpg-itemtag {
-  position: absolute; left: 0; top: 0; display: none; padding: 1px 6px; border-radius: 4px;
-  background: rgba(16, 12, 8, 0.55); font: 600 12px system-ui, sans-serif; white-space: nowrap;
-  text-shadow: 0 1px 2px #000;
-}
-@media (max-width: 760px), (pointer: coarse) {
-  .rpg-mobtag, .rpg-itemtag { font-size: 11px; }
-}
-
 @media (max-width: 760px) {
   .rpg-shop-body { flex-direction: column; }
   .rpg-npc { display: none; }
   .rpg-trade, .rpg-craft, .rpg-char { grid-template-columns: 1fr; }
-  .rpg-tracker { width: 200px; }
-  .rpg-minimap { width: 100px; height: 100px; }
+  .rpg-mapwin .rpg-shop-head small { display: none; }
   .rpg-map-body { flex-direction: column; }
-  .rpg-map-side { width: auto; max-height: 26%; border-left: 0; border-top: 3px solid #8a5a34; }
+  .rpg-map-side { width: auto; max-height: 26%; border-left: 0; border-top: 1px solid var(--rpg-line); }
   .rpg-map-side ul { display: grid; grid-template-columns: 1fr 1fr; }
 }
 
@@ -445,7 +303,7 @@
 .rpg-lab input[type='range'] { width: 100%; }
 
 /* ===== Màn hình bắt đầu: màn hình chính, chọn ô lưu, chọn class, nhập tên ===== */
-.start-ui { position: fixed; inset: 0; pointer-events: none; color: #f6ead8; font-family: Georgia, 'Times New Roman', serif; }
+.start-ui { position: fixed; inset: 0; pointer-events: none; color: #f6ead8; font-family: var(--rpg-body); }
 .start-ui > * { pointer-events: auto; }
 .start-ui button:focus-visible, .start-ui input:focus-visible { outline: 3px solid #ffd27a; outline-offset: 2px; }
 .start-btn { display: block; min-width: 220px; min-height: 48px; padding: 10px 20px; border-radius: 10px; border: 1px solid #c9a46a88;
@@ -457,10 +315,10 @@
 .start-row { display: flex; gap: 12px; justify-content: flex-end; margin-top: 14px; }
 .start-row .start-btn { min-width: 120px; }
 /* nhiều nhân vật (admin 14 ô): cả khối cuộn được, không tràn khỏi màn hình */
-.start-title { position: absolute; left: 50%; top: 8vh; transform: translateX(-50%); text-align: center; width: min(92vw, 560px); max-height: 88vh; overflow-y: auto; box-sizing: border-box; padding: 4px; scrollbar-width: thin; scrollbar-color: #c9a46a88 transparent; }
-.start-title h1 { font-size: clamp(30px, 6vw, 52px); margin: 0; text-shadow: 0 3px 12px #000; letter-spacing: 1px; }
+.start-title { position: absolute; left: 50%; top: 4vh; bottom: 4vh; display: flex; flex-direction: column; transform: translateX(-50%); text-align: center; width: min(94vw, 860px); overflow-y: auto; box-sizing: border-box; padding: 4px; scrollbar-width: thin; scrollbar-color: #c9a46a88 transparent; }
+.start-title h1 { font: 600 clamp(28px, 5vw, 50px) var(--rpg-title); margin: 0; color: #f8e6bd; text-shadow: 0 2px 18px #000, 0 0 2px #000; letter-spacing: 0.05em; }
 .start-sub { opacity: 0.85; margin: 6px 0 22px; text-shadow: 0 2px 6px #000; }
-.start-menu { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.start-menu { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .start-saves { margin-top: 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 6px; justify-items: center; }
 .start-saves h2 { grid-column: 1 / -1; font-size: 16px; margin: 0 0 4px; opacity: 0.85; }
 .start-slot { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; width: min(100%, 360px); min-height: 48px; padding: 8px 14px; text-align: left;
@@ -472,12 +330,12 @@
 .start-center > * { flex-shrink: 0; }
 .start-confirm { position: fixed; inset: 0; background: #000a; display: grid; place-content: center; text-align: center; padding: 20px; }
 .start-confirm h3 { margin: 0 0 6px; font-size: 22px; }
-.start-select .start-heading { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); margin: 0; font-size: 22px; text-shadow: 0 2px 8px #000; }
+.start-select .start-heading { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); margin: 0; font: 600 22px var(--rpg-title); letter-spacing: 0.04em; text-shadow: 0 2px 8px #000; }
 .start-back { position: absolute; top: 14px; left: 14px; min-height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid #c9a46a66;
   background: #1e150fcc; color: inherit; font: inherit; cursor: pointer; }
 .start-info { position: absolute; right: 3vw; top: 64px; max-height: calc(100vh - 64px - 164px); overflow-y: auto; box-sizing: border-box; width: min(380px, 40vw); background: #1e150fe6;
   border: 1px solid #c9a46a55; border-top: 5px solid var(--accent); border-radius: 12px; padding: 16px 20px; }
-.start-info h1 { margin: 0; font-size: 30px; }
+.start-info h1 { margin: 0; font: 600 28px var(--rpg-title); }
 .start-info h3 { margin: 14px 0 6px; font-size: 15px; letter-spacing: 1px; text-transform: uppercase; opacity: 0.8; }
 .start-diff { margin: 2px 0 8px; color: var(--accent); filter: brightness(1.5); font-weight: bold; }
 .start-bars { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 6px; }
@@ -514,7 +372,7 @@
 .start-name input { width: 100%; box-sizing: border-box; min-height: 46px; font: inherit; font-size: 20px; padding: 6px 12px; border-radius: 8px; border: 1px solid #c9a46a88; background: #0d0907; color: #fff; }
 .start-name input[aria-invalid='true'] { border-color: #ff8a7a; }
 .start-error { min-height: 1.3em; margin: 6px 0 0; color: #ffab9e; font-size: 14px; }
-.start-loading { position: fixed; inset: 0; display: grid; place-content: center; gap: 12px; text-align: center; background: #1b130d; color: #f6ead8; font-family: Georgia, serif; }
+.start-loading { position: fixed; inset: 0; display: grid; place-content: center; gap: 12px; text-align: center; background: #1b130d; color: #f6ead8; font-family: var(--rpg-body); }
 .start-loading .bar { width: min(70vw, 360px); }
 .start-fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 1.2s; }
 .start-fade.on { opacity: 1; }
@@ -541,51 +399,9 @@
 /* bình thuốc SVG: cỡ theo font-size, canh như emoji */
 .rpg-item-svg { display: inline-block; vertical-align: -0.15em; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35)); }
 
-/* ─── Ô tiện ích (phím 1–5) giữa đáy màn hình ─── */
-.rpg-handbar { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.rpg-held { min-height: 22px; padding: 2px 12px; border-radius: 11px; background: rgba(20, 13, 8, 0.7); font-size: 14px; white-space: nowrap; text-shadow: 0 1px 2px #000; }
-.rpg-held kbd { margin-left: 6px; padding: 0 5px; border-radius: 3px; background: var(--rpg-gold); color: var(--rpg-ink); font: 700 12px/18px system-ui; }
-.rpg-held small { margin-left: 4px; font: 12px system-ui, sans-serif; opacity: 0.8; }
-.rpg-hand { display: flex; gap: 6px; padding: 5px; border-radius: 12px; background: rgba(20, 13, 8, 0.55); border: 1px solid rgba(194, 147, 63, 0.4); }
-.rpg-handslot {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 54px;
-  height: 54px;
-  padding: 0;
-  border: 2px solid rgba(194, 147, 63, 0.7);
-  border-radius: 10px;
-  background: radial-gradient(circle at 50% 35%, rgba(255, 220, 160, 0.14), rgba(20, 13, 8, 0.9) 70%);
-  color: var(--rpg-paper);
-  cursor: pointer;
-  transition: transform 0.08s, box-shadow 0.15s, border-color 0.15s;
-}
-.rpg-handslot.weapon { margin-right: 7px; }
-.rpg-handslot.weapon::after { content: ''; position: absolute; right: -9px; top: 8px; bottom: 8px; width: 2px; border-radius: 1px; background: rgba(194, 147, 63, 0.5); }
-.rpg-handslot .icon { font-size: 26px; line-height: 1; filter: drop-shadow(0 1px 2px #000); }
-.rpg-handslot kbd { position: absolute; left: 3px; top: 2px; font: 700 11px system-ui; color: #e9d6a8; opacity: 0.85; }
-.rpg-handslot .qty { position: absolute; right: 4px; bottom: 2px; font: 800 13px system-ui, sans-serif; color: #fff; text-shadow: 0 0 3px #000, 0 1px 2px #000; font-variant-numeric: tabular-nums; }
-.rpg-handslot.on { border-color: #ffd27a; box-shadow: 0 0 0 2px rgba(255, 210, 122, 0.5), 0 0 14px rgba(255, 200, 110, 0.55); transform: translateY(-4px); }
-.rpg-handslot.empty { border-style: dashed; background: rgba(20, 13, 8, 0.5); }
-.rpg-handslot.out .icon { filter: grayscale(1); opacity: 0.45; }
-.rpg-handslot:focus-visible { outline: 2px solid #ffd27a; outline-offset: 2px; }
-@media (pointer: coarse), (max-width: 760px) {
-  .rpg-handslot { width: 46px; height: 46px; }
-  .rpg-handslot .icon { font-size: 22px; }
-  .rpg-held { font-size: 12px; }
-}
-
 /* túi đồ: hàng ô tiện ích phía trên lưới túi */
-.rpg-handrow { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; padding: 8px; border: 1px dashed #b39a6c; border-radius: 8px; background: #f6ecd2; }
+.rpg-handrow { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; padding: 8px; border: 1px dashed var(--rpg-line); border-radius: 8px; background: rgba(255, 240, 215, 0.05); }
 .rpg-handrow > b { margin-right: 4px; }
 .rpg-handcell { position: relative; }
 .rpg-handcell kbd { position: absolute; left: -4px; top: -6px; padding: 0 5px; border-radius: 3px; background: var(--rpg-gold); color: var(--rpg-ink); font: 700 11px/16px system-ui; pointer-events: none; }
 .rpg-hand-pick { flex-wrap: wrap; gap: 6px; margin: 8px 0; }
-
-/* đang có mẹo 💡 thì thông báo ngắn hiện bên dưới, không đè lên */
-.rpg-hud:has(.rpg-tip) .rpg-toast { top: 150px; }
-/* điện thoại nhỏ nằm ngang: mẹo lọt giữa khung nhân vật và bản đồ */
-@media (max-height: 480px) and (max-width: 760px) and (orientation: landscape) {
-  .rpg-hud .rpg-tip { left: 258px; right: 118px; top: 48px; max-width: none; transform: none; box-sizing: border-box; padding: 5px 9px; font-size: 12px; }
-}

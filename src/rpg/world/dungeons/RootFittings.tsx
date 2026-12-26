@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { canvasTexture } from '../../../shared/engine/meshUtils'
 import { battle } from '../../entities/battle'
-import { LASH_STAY, clearRoots, cloudOn, roots } from '../../entities/dungeons/rootHazards'
+import { LASH_STAY, clearRoots, roots } from '../../entities/dungeons/rootHazards'
 import { player } from '../../entities/playerState'
 import { sampleField, type Field } from '../../systems/dungeons/floorShape'
 import type { FloorLayout, PoiKind } from '../../systems/dungeons/layout'
@@ -17,9 +17,6 @@ import { FIRE, KNOB, LASH_ROOT, LEAVES, NEST, POST, RINGS, RING_HUB, SAP, SEED, 
  */
 
 const FRUIT = new THREE.IcosahedronGeometry(0.42, 2)
-/** Khối mây: bầu dẹt, mép mờ dần theo góc nhìn */
-const PUFF = new THREE.IcosahedronGeometry(1, 3)
-const PUFFS = 4
 const KNOBS = ['#f0402c', '#3fc04a', '#3c8cf0'].map((c) => new THREE.Color(c))
 const LEAF_ON = new THREE.Color('#d8ff7a')
 const LEAF_OFF = new THREE.Color('#6f7a3a')
@@ -37,21 +34,6 @@ const done = (mesh: THREE.InstancedMesh | null, n: number) => {
   mesh.instanceMatrix.needsUpdate = true
 }
 type Mesh = THREE.InstancedMesh | null
-
-const cloudMaterial = () =>
-  new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    vertexShader: /* glsl */ `varying vec3 vN; varying vec3 vV;
-      void main(){ vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.); vN = normalMatrix * mat3(instanceMatrix) * normal; vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: /* glsl */ `varying vec3 vN; varying vec3 vV;
-      void main(){
-        float d = abs(dot(normalize(vN), normalize(vV)));
-        // đứng trong mây thì phần sát camera tan bớt để còn thấy đường
-        float near = smoothstep(.6, 3.5, length(vV));
-        gl_FragColor = vec4(.86, .76, .26, d * d * .34 * near);
-      }`,
-  })
 
 /** Vân gỗ đồng tâm trên sàn phòng tròn */
 const treeRings = () =>
@@ -82,7 +64,6 @@ export function RootFittings({ l, field, wood, floorAt }: { l: FloorLayout; fiel
       painted: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }),
       glow: glowMaterial(1.1),
       fire: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
-      cloud: cloudMaterial(),
       knob: new THREE.MeshBasicMaterial({ toneMapped: false }),
       fruit: new THREE.MeshStandardMaterial({ color: '#7a3a22', roughness: 0.6, emissive: '#5a1a08' }),
       leaf: [0, 1, 2].map(() => new THREE.MeshBasicMaterial({ color: LEAF_OFF, toneMapped: false })),
@@ -133,19 +114,6 @@ export function RootFittings({ l, field, wood, floorAt }: { l: FloorLayout; fiel
     }
     done(R.lash, n)
     done(R.fruit, f)
-
-    n = 0
-    if (R.cloud)
-      for (const c of roots.clouds) {
-        if (!cloudOn(c) || (c.room >= 0 && !live.visible.includes(c.room))) continue
-        const fade = c.until === Infinity ? 1 : Math.min(1, (c.until - battle.time) / 0.8)
-        for (let i = 0; i < PUFFS; i++) {
-          const a = i * 1.571 + t * 0.12 + c.x
-          const d = c.r * 0.42
-          R.cloud.setMatrixAt(n++, put(c.x + Math.sin(a) * d, floorAt(c.x, c.z) + 0.75 + Math.sin(t * 0.8 + i * 2) * 0.15, c.z + Math.cos(a) * d, 0, a, 0, c.r * 0.68 * fade, c.r * 0.46 * fade, c.r * 0.68 * fade))
-        }
-      }
-    done(R.cloud, n)
 
     n = 0
     if (R.post)
@@ -253,7 +221,6 @@ export function RootFittings({ l, field, wood, floorAt }: { l: FloorLayout; fiel
   return (
     <>
       <instancedMesh ref={set('lash')} args={[LASH_ROOT, wood, roots.strikes.length]} frustumCulled={false} castShadow />
-      <instancedMesh ref={set('cloud')} args={[PUFF, mats.cloud, (l.clouds.length + 8) * PUFFS]} frustumCulled={false} renderOrder={2} />
       {l.goal.type === 'boss' && <instancedMesh ref={set('fruit')} args={[FRUIT, mats.fruit, roots.strikes.length]} frustumCulled={false} castShadow />}
       {l.posts.length > 0 && <instancedMesh ref={set('post')} args={[POST, wood, l.posts.length]} frustumCulled={false} castShadow receiveShadow />}
       {of.nest.length > 0 && (

@@ -22,7 +22,7 @@ import { gateLock } from './fieldQuery'
 
 const RANGE = IS_MOBILE ? 260 : 340
 const OPEN_R = 12
-const WALL_CAST: Partial<Record<GuildMat, boolean>> = { stone: true, roof: true, plaster: !IS_MOBILE }
+const WALL_CAST: Partial<Record<GuildMat, boolean>> = { stone: true, roof: true, rock: true, plaster: !IS_MOBILE }
 const SIGN_GEO = new THREE.PlaneGeometry(3.6, 0.9).rotateY(Math.PI)
 const LEAF = { left: doorLeafGeometry(-1), right: doorLeafGeometry(1) }
 
@@ -106,8 +106,8 @@ function CityRing({ id }: { id: CityId }) {
       {(Object.keys(geos) as GuildMat[]).map((key) => (
         <mesh key={key} geometry={geos[key]} material={mats[key]} castShadow={WALL_CAST[key] ?? false} receiveShadow />
       ))}
-      <instancedMesh ref={left} args={[LEAF.left, mats.paint, frames.length]} castShadow />
-      <instancedMesh ref={right} args={[LEAF.right, mats.paint, frames.length]} castShadow />
+      <instancedMesh ref={left} args={[LEAF.left, mats.wood, frames.length]} castShadow />
+      <instancedMesh ref={right} args={[LEAF.right, mats.wood, frames.length]} castShadow />
       {frames.map((f) => (
         <group key={f.side} position={[f.ox - site.x, 0, f.oz - site.z]} rotation-y={f.rot}>
           <mesh geometry={SIGN_GEO} material={sign} position={[0, 5.55, WALL_Z - 0.86]} />

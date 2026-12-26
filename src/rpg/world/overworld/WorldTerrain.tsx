@@ -25,7 +25,7 @@ type Shown = { tile: string; geo: THREE.BufferGeometry }
 export function WorldTerrain() {
   const grass = usePbr('leafy_grass', 50)
   const dirt = usePbr('forest_ground_04', 12)
-  const rock = usePbr('rocky_terrain_02', 1)
+  const rock = usePbr('cliff_rock', 1)
   const mat = useMemo(() => worldGroundMaterial({ grass: grass.diff, dirt: dirt.diff, rock: rock.diff }), [grass, dirt, rock])
   useEffect(() => () => mat.dispose(), [mat])
 

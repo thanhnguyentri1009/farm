@@ -198,8 +198,10 @@ export function worldGroundMaterial(m: GroundMaps) {
         // cỏ lấy mẫu hai tỉ lệ rồi trộn để bớt lặp hoạ tiết khi nhìn xa
         vec3 gTex = mix(texture2D(map, vWorld / 3.0).rgb, texture2D(map, vWorld / 11.0).rgb, 0.4);
         vec3 dTex = texture2D(uDirt, vWorld / 3.5).rgb;
-        vec3 rTex = texture2D(uRock, vWorld / 6.0).rgb;
-        vec3 col = gTex;
+        vec3 rTex = mix(texture2D(uRock, vWorld / 5.0).rgb, texture2D(uRock, vWorld / 19.0).rgb, 0.5);
+        // nhạt vàng của ảnh gốc kéo về xanh cho khớp cỏ mọc bên trên, loang theo mảng lớn
+        float patchy = texture2D(uDirt, vWorld / 47.0).g;
+        vec3 col = gTex * mix(vec3(0.44, 0.60, 0.30), vec3(0.62, 0.72, 0.42), smoothstep(0.15, 0.5, patchy));
         col = mix(col, dTex * uFloorTint / max(vColor.rgb, vec3(0.2)), vMix.x);
         col = mix(col, dTex * uTrailTint / max(vColor.rgb, vec3(0.2)), vMix.y);
         col = mix(col, rTex * uRockTint / max(vColor.rgb, vec3(0.2)), vMix.z);

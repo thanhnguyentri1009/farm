@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { holdHand, setHand } from '../systems/character'
+import { drawFromHand, holdHand, setHand } from '../systems/character'
 import { loadGame } from '../core/save'
 import { HAND_SLOTS, WEAPON_HAND, newGame, type GameState, type Result } from '../systems/state'
 
@@ -59,13 +59,49 @@ describe('what the right hand does on attack', () => {
     expect(handMode(g)).toBe('pick')
     g.held = g.hand.indexOf('pot-hp-s')
     expect(handMode(g)).toBe('other')
-    // vũ khí khác chưa trang bị: phải bấm F trước
+    // vũ khí khác chưa trang bị
     g.bag[20] = { id: 'eq-copper-sword', qty: 1, uid: 99 }
     g.hand[3] = 'eq-copper-sword'
     g.held = 3
     expect(handMode(g)).toBe('other')
     g.equip.weapon = { id: 'eq-copper-sword', qty: 1, uid: 99 }
     expect(handMode(g)).toBe('weapon')
+  })
+})
+
+describe('weapons in a hand slot', () => {
+  const start = () => {
+    const g = newGame()
+    g.level = 30
+    g.equip.weapon = { id: 'eq-copper-sword', qty: 1, uid: 1 }
+    g.bag[20] = { id: 'eq-iron-sword', qty: 1, uid: 2 }
+    g.hand[3] = 'eq-iron-sword'
+    return g
+  }
+
+  it('are ready to use as soon as the slot is picked, and swap back when picked again', () => {
+    const a = ok(drawFromHand(start(), 3))
+    expect(a.equip.weapon?.id).toBe('eq-iron-sword')
+    expect([a.held, a.hand[3], a.bag[20]?.id]).toEqual([WEAPON_HAND, 'eq-copper-sword', 'eq-copper-sword'])
+    const b = ok(drawFromHand(a, 3))
+    expect([b.equip.weapon?.id, b.hand[3]]).toEqual(['eq-copper-sword', 'eq-iron-sword'])
+  })
+
+  it('stay in the slot when the character cannot use them', () => {
+    const g = start()
+    g.level = 1
+    expect(drawFromHand(g, 3).ok).toBe(false)
+  })
+
+  it('attacking with a weapon that was only held (old save) equips it', async () => {
+    const { useRpg } = await import('../systems/rpgStore')
+    const { combatInput, pc, stepPlayerCombat } = await import('../entities/playerCombat')
+    useRpg.setState({ game: { ...start(), held: 3 } })
+    combatInput.attack = true
+    stepPlayerCombat(1, { value: 100 }, 0, 0)
+    const g = useRpg.getState().game
+    expect([g.equip.weapon?.id, g.held]).toEqual(['eq-iron-sword', WEAPON_HAND])
+    pc.attackT = 0 // test sau đánh lại từ đầu
   })
 })
 

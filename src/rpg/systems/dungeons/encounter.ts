@@ -1,5 +1,5 @@
-import type { Rng } from '../../core/rng'
-import { floorOf, rosterOf, type DungeonId, type RosterMonster } from '../../data/dungeons'
+import { rng, seedOf, shuffle, type Rng } from '../../core/rng'
+import { floorOf, poolAt, rosterOf, type DungeonId, type Role, type RosterMonster } from '../../data/dungeons'
 import { ROLE } from '../../data/dungeons/rules'
 
 /*
@@ -13,8 +13,28 @@ export const ELITES: Record<number, [number, number]> = { 3: [0, 1], 4: [0, 1], 
 
 export type Pick = { id: string; elite?: boolean }
 
-export function encounter(r: Rng, dungeon: DungeonId, floor: number, elite: boolean, focus?: string | null): Pick[][] {
-  const pool = floorOf(dungeon, floor).monsters.flatMap((id) => rosterOf(id) ?? [])
+/** Số loài trong một tầng: đủ lạ mắt mà vẫn ít lượt vẽ (mỗi loài một InstancedMesh) */
+export const LINEUP = 5
+/** Mỗi vai trò góp nhiều nhất bấy nhiêu loài, để tầng nào cũng có đủ kiểu đánh */
+const ROLE_MAX: Record<Role, number> = { swarm: 1, melee: 2, ranged: 2, tank: 2, support: 1, assassin: 2, brute: 2 }
+const isFighter = (m: RosterMonster) => m.role !== 'swarm' && m.role !== 'ranged' && m.role !== 'support'
+
+/** Bốc các loài của tầng từ kho chung: loài bắt buộc và loài đang farm trước, rồi một con đánh gần, còn lại ngẫu nhiên */
+export function rollLineup(seed: number, dungeon: DungeonId, floor: number, focus?: string | null): string[] {
+  const pool = shuffle(rng(seedOf(seed, 'lineup')), poolAt(floor))
+  const must = [...floorOf(dungeon, floor).always, focus]
+  const out = pool.filter((m) => must.includes(m.id))
+  // luôn có con đánh gần: phòng tinh anh cần nó, và phòng không chỉ toàn quái đứng bắn
+  if (!out.some(isFighter)) out.push(pool.find(isFighter)!)
+  for (const m of pool) {
+    if (out.length >= LINEUP) break
+    if (!out.includes(m) && out.filter((x) => x.role === m.role).length < ROLE_MAX[m.role]) out.push(m)
+  }
+  return out.map((m) => m.id)
+}
+
+export function encounter(r: Rng, lineup: string[], floor: number, elite: boolean, focus?: string | null): Pick[][] {
+  const pool = lineup.flatMap((id) => rosterOf(id) ?? [])
   // tầng 1 dạy cơ bản: tối đa 3 quái mỗi phòng
   const cap = floor === 1 ? 3 : 12
   let budget = ROOM_BUDGET[floor]

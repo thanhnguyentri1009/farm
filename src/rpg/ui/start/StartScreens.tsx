@@ -1,3 +1,4 @@
+import { Glyph } from '../Glyph'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CLASSES, CLASS_ORDER, NAME_MAX, validateName } from '../../data/classes'
 import { SKILLS } from '../../data/skills'
@@ -202,7 +203,7 @@ export function ClassSelect() {
                   onFocus={() => setTip(i)}
                   onBlur={() => setTip(-1)}
                 >
-                  <span>{s.icon}</span> {s.name} <small>Coming soon</small>
+                  <span><Glyph icon={s.icon} /></span> {s.name} <small>Coming soon</small>
                 </button>
                 {tip === i && (
                   <div className="start-tip" role="tooltip" id={`skill-tip-${i}`}>
@@ -223,7 +224,7 @@ export function ClassSelect() {
                 onFocus={() => setTip(i)}
                 onBlur={() => setTip(-1)}
               >
-                <span>{s.icon}</span> {s.name} <small>Lv {s.level}</small>
+                <span><Glyph icon={s.icon} /></span> {s.name} <small>Lv {s.level}</small>
               </button>
               {tip === i && (
                 <div className="start-tip" role="tooltip" id={`skill-tip-${i}`}>
@@ -241,7 +242,7 @@ export function ClassSelect() {
       <div className="start-picker" role="radiogroup" aria-label="Class">
         {CLASS_IDS.map((id) => (
           <button key={id} role="radio" aria-checked={id === classId} className={id === classId ? 'on' : ''} style={{ ['--accent' as string]: CLASSES[id].accentColor }} onClick={() => pick(id)}>
-            <span className="icon" aria-hidden>{WEAPONS[CLASSES[id].weaponType].icon}</span>
+            <span className="icon" aria-hidden><Glyph icon={WEAPONS[CLASSES[id].weaponType].icon} /></span>
             <b>{CLASSES[id].name}</b>
             <small>{CLASSES[id].role}</small>
           </button>

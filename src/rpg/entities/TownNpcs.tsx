@@ -2,20 +2,18 @@ import { Suspense, useLayoutEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useCharacter } from '../../shared/character/useCharacter'
-import type { LookId } from '../../shared/character/rig/looks'
-import { CITIZENS, NPCS } from '../data/town'
+import { CITIZEN_MODELS, CITIZENS, NPCS } from '../data/town'
 import { useRpg } from '../systems/rpgStore'
 import { citizens, stepCitizens } from './citizenMotion'
 import { player } from './playerState'
 
 /*
- * NPC thị trấn bằng nhân vật tự dựng (không cầm vũ khí): chủ tiệm / lính gác đứng yên, dân thường đi theo tuyến.
+ * NPC thị trấn (không cầm vũ khí): chủ tiệm / lính gác đứng yên, dân thường đi theo tuyến.
  * Mỗi người 1 SkinnedMesh (phần thân đã gộp). Xa camera > 30 m: animation chỉ cập nhật 10 lần / giây, bỏ đổ bóng.
  */
 
 const FAR = 30
 const SHADOW_NEAR = 22
-const CITIZEN_MODELS: LookId[] = ['villager', 'villager2', 'merchant', 'traveler', 'smith', 'scholar']
 
 function useLod(ch: ReturnType<typeof useCharacter>) {
   const meshes = useMemo(() => {

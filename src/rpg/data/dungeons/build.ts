@@ -5,8 +5,8 @@ import { FLOORS, MID_BOSS_FLOOR, type ChestReward, type DungeonDef, type FloorDe
  * Dựng 10 tầng + 10 rương của một hầm từ bảng gọn (mọi hầm dùng chung mẫu rương ở mục 8, chỉ khác bậc và số vàng / XP).
  */
 
-/** [cấp, tên, mục tiêu, điểm riêng] */
-export type FloorRow = [level: number, name: string, objective: Objective, special: string]
+/** [cấp, tên, mục tiêu, điểm riêng, loài chắc chắn có] */
+export type FloorRow = [level: number, name: string, objective: Objective, special: string, always?: string[]]
 
 export type ChestPlan = {
   gold: number[]
@@ -55,12 +55,12 @@ function chest(p: ChestPlan, floor: number, relicId: string, titleId: string): C
 
 type Input = Omit<DungeonDef, 'floors' | 'levels'> & { rows: FloorRow[]; chests: ChestPlan }
 export function defineDungeon({ rows, chests, ...d }: Input): DungeonDef {
-  const floors = rows.map(([level, name, objective, special], i): FloorDef => {
+  const floors = rows.map(([level, name, objective, special, always = []], i): FloorDef => {
     const floor = i + 1
     return {
       floor, level, name, objective, special,
       layout: floor === MID_BOSS_FLOOR || floor === FLOORS ? 'fixed' : 'generated',
-      monsters: d.roster.filter((m) => m.from <= floor).map((m) => m.id),
+      always,
       chest: chest(chests, floor, d.relicId, d.titleId),
       // Hắc Long: cần hạng S (chỉ số 6 trong RANKS)
       requiredRank: d.id === 'dragonfire_abyss' && floor === FLOORS ? 6 : undefined,

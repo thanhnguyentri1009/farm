@@ -10,76 +10,32 @@ import { QUESTS, RANK_COLOR } from '../../farm/data/guildQuests'
 
 const SERIF = 'Georgia, "Times New Roman", serif'
 
-/** Đá xây: hàng đá so le, mạch vữa tối, nhiễu nhẹ (2 m mỗi lần lặp) */
-export const masonryTex = canvasTexture(
-  256,
-  256,
-  (g) => {
-    const rand = mulberry32(77)
-    g.fillStyle = '#9a9a9a'
-    g.fillRect(0, 0, 256, 256)
-    const rows = 9
-    const rh = 256 / rows
-    for (let r = 0; r < rows; r++) {
-      let x = r % 2 ? -20 : 0
-      while (x < 256) {
-        const w = 30 + rand() * 34
-        const v = 190 + Math.floor(rand() * 55)
-        g.fillStyle = `rgb(${v},${v},${v - 4})`
-        g.fillRect(x + 2, r * rh + 2, w - 4, rh - 4)
-        // bản sao ở mép để lặp liền
-        if (x + w > 256) g.fillRect(x - 256 + 2, r * rh + 2, w - 4, rh - 4)
-        x += w
-      }
-    }
-    for (let i = 0; i < 1800; i++) {
-      const v = 150 + Math.floor(rand() * 100)
-      g.fillStyle = `rgba(${v},${v},${v},0.25)`
-      g.fillRect(rand() * 256, rand() * 256, 2, 2)
-    }
-  },
-  true,
-)
-
-/** Vữa trát: nhiễu xám nhạt */
-export const plasterTex = canvasTexture(
-  128,
-  128,
-  (g) => {
-    const rand = mulberry32(78)
-    g.fillStyle = '#ececec'
-    g.fillRect(0, 0, 128, 128)
-    for (let i = 0; i < 900; i++) {
-      const v = 190 + Math.floor(rand() * 65)
-      g.fillStyle = `rgba(${v},${v},${v},0.4)`
-      g.fillRect(rand() * 128, rand() * 128, 1 + rand() * 3, 1 + rand() * 3)
-    }
-  },
-  true,
-)
-
-/** Kính ô chì hình thoi, màu hổ phách (UV theo mét × 3) */
-export const glassTex = canvasTexture(
-  64,
-  64,
-  (g) => {
-    const grd = g.createLinearGradient(0, 0, 64, 64)
-    grd.addColorStop(0, '#f3c77a')
-    grd.addColorStop(1, '#d99a45')
-    g.fillStyle = grd
-    g.fillRect(0, 0, 64, 64)
-    g.strokeStyle = '#2a1d12'
-    g.lineWidth = 4
-    g.beginPath()
-    g.moveTo(0, 32)
-    g.lineTo(32, 0)
-    g.lineTo(64, 32)
-    g.lineTo(32, 64)
-    g.closePath()
-    g.stroke()
-  },
-  true,
-)
+/** Kính ô chì hình thoi (UV theo mét × 3): mỗi ô một sắc xanh khói để ban ngày trông như kính thật */
+const leaded = (panes: string[]) =>
+  canvasTexture(
+    64,
+    64,
+    (g) => {
+      // bốn góc là một ô (lặp liền), giữa là ô thứ hai
+      g.fillStyle = panes[0]
+      g.fillRect(0, 0, 64, 64)
+      g.beginPath()
+      g.moveTo(0, 32)
+      g.lineTo(32, 0)
+      g.lineTo(64, 32)
+      g.lineTo(32, 64)
+      g.closePath()
+      g.fillStyle = panes[1]
+      g.fill()
+      g.strokeStyle = '#17130f'
+      g.lineWidth = 4
+      g.stroke()
+    },
+    true,
+  )
+export const glassTex = leaded(['#6d8791', '#8aa3a8'])
+/** Ánh đèn trong nhà hắt qua kính (chỉ dùng cho phần phát sáng) */
+export const glassGlowTex = leaded(['#e8a955', '#ffd08a'])
 
 /** Đốm khói mềm */
 export const smokeTex = canvasTexture(64, 64, (g) => {

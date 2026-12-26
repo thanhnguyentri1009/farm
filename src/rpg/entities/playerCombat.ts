@@ -8,7 +8,7 @@ import { endlessVitals } from '../systems/perks'
 import { playerStats } from '../systems/stats'
 import { useRpg } from '../systems/rpgStore'
 import { WEAPON_HAND, clone } from '../systems/state'
-import { holdHand } from '../systems/character'
+import { drawFromHand, holdHand } from '../systems/character'
 import { sfx } from '../core/audio'
 import { addNum, addShot, battle, explode, hitMob, nearestMob } from './battle'
 import { player } from './playerState'
@@ -142,8 +142,9 @@ function nonWeaponHand(skill: boolean) {
     }
     return true
   }
-  const weapon = itemDef(g.hand[g.held]!).weapon
-  st.notify(weapon ? `Press F to equip the ${name} first` : `You are holding ${name}. Draw your weapon (T) to fight.`, true)
+  // save cũ có thể đang cầm sẵn một vũ khí chưa trang bị: trang bị rồi đánh luôn
+  if (itemDef(g.hand[g.held]!).weapon) return !st.act((x) => drawFromHand(x, x.held)).ok
+  st.notify(`You are holding ${name}. Draw your weapon (T) to fight.`, true)
   sfx('error')
   return true
 }

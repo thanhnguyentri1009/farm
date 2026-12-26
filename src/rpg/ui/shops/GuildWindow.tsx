@@ -1,3 +1,4 @@
+import { Glyph } from '../Glyph'
 import { useState } from 'react'
 import { RANKS, RANK_COLORS, RANK_INFO, questReward } from '../../data/quests'
 import { MAX_ACTIVE, questDef } from '../../data/quests'
@@ -41,7 +42,7 @@ function Board() {
             <div key={def.id} className={`rpg-card quest${locked ? ' dim' : ''}`}>
               <div className="rpg-row"><Rank r={def.rank} /> <b>{def.title}</b> {def.daily && <span className="rpg-tag">Daily</span>}</div>
               <p>{def.goal}</p>
-              <p className="rpg-muted">📍 {def.where} · Lv {def.level}+</p>
+              <p className="rpg-muted"><Glyph icon="📍" /> {def.where} · Lv {def.level}+</p>
               <p className="rpg-muted">Reward: {r.xp} XP · {r.gold} gold · {r.gp} guild pts{def.rewardItems ? ' · bonus items' : ''}</p>
               {p && <p>Progress: {state === 'ready' ? 'Ready to turn in ✔' : `${p.count}/${def.qty}`}</p>}
               {state === 'available' ? (
@@ -82,12 +83,12 @@ function Desk() {
       </div>
       {game.dungeon.giftBox.length > 0 && (
         <div className="rpg-card">
-          <b>🎁 Gift box</b>
+          <b><Glyph icon="🎁" /> Gift box</b>
           <p>{game.dungeon.giftBox.length} dungeon reward(s) are waiting because your bag and storage were full.</p>
           <MainButton label="Take what fits" onClick={() => sfx(act((s) => { const g = clone(s); const n = takeGifts(g); return n ? { ok: true, state: g, msg: `Took ${n} item(s)` } : { ok: false, reason: 'Your bag is full' } }, { save: true }).ok ? 'success' : 'error')} />
         </div>
       )}
-      <button className="rpg-btn" onClick={() => { useRpg.getState().openShop(null); useRpg.getState().openPanel('codex') }}>📖 Dungeon codex</button>
+      <button className="rpg-btn" onClick={() => { useRpg.getState().openShop(null); useRpg.getState().openPanel('codex') }}><Glyph icon="📖" /> Dungeon codex</button>
       <h3>Turn in</h3>
       {!ready.length && <p className="rpg-empty">No finished quests yet. Check the quest board on the east wall to take one.</p>}
       {ready.map((p) => (

@@ -19,7 +19,7 @@ export function RpgScene() {
   const outdoor = scene !== 'dungeon' && scene !== 'cave'
   return (
     <>
-      {outdoor && <Environment files={SKY_HDRI} background backgroundIntensity={0.45} environmentIntensity={0.6} />}
+      {outdoor && <Environment files={SKY_HDRI} environmentIntensity={0.6} />}
       {/* rừng ngoại ô: sương gần hơn cho có chiều sâu, cũng che mép vùng rừng đang sinh (OutskirtsForest LOAD) */}
       {outdoor && <fog key={scene} attach="fog" args={scene === 'outskirts' ? [FOG_COLOR, 26, 100] : scene === 'world' ? [FOG_COLOR, 40, 190] : [FOG_COLOR, 70, 220]} />}
       {/* ngày đêm: chỉnh cường độ trời / sương / đèn mỗi khung hình (30 phút thật = 1 ngày) */}

@@ -1,3 +1,4 @@
+import { drawGlyph } from './glyphPath'
 import { player } from '../entities/playerState'
 import type { MapLayer, MapPlace, MapTree, TreeIcon } from '../world/mapData'
 
@@ -40,9 +41,12 @@ function circle(g: CanvasRenderingContext2D, x: number, y: number, r: number) {
   g.arc(x, y, r, 0, Math.PI * 2)
 }
 
+/** Cỡ lớn (thành phố) dùng Cinzel; tên có cấp thì không, vì số 1 của Cinzel trông như chữ I */
+const fontOf = (size: number) => `600 ${size}px ${size > 13 ? 'Cinzel, ' : ''}Georgia, 'Times New Roman', serif`
+
 /** Chữ có viền sáng (hoặc tối trong hang) để đọc được trên mọi nền; quá dài thì ngắt hai dòng, vẫn dài thì ép hẹp lại */
 function label(g: CanvasRenderingContext2D, text: string, x: number, y: number, max: number, cave: boolean, size: number) {
-  g.font = `600 ${size}px Georgia, 'Times New Roman', serif`
+  g.font = fontOf(size)
   g.textBaseline = 'middle'
   const words = text.split(' ')
   const lines = g.measureText(text).width > max && words.length > 1 ? [words.slice(0, Math.ceil(words.length / 2)).join(' '), words.slice(Math.ceil(words.length / 2)).join(' ')] : [text]
@@ -86,7 +90,7 @@ function treeSprite(kind: TreeIcon): HTMLCanvasElement {
   }
   if (kind === 'pine') {
     // thông: các tầng hình sao nhọn, ngoài tối trong sáng, ngọn sáng nhất
-    const layers = [['#2f4a2a', 1], ['#3d5e33', 0.78], ['#4f7440', 0.55], ['#678c4f', 0.32]] as const
+    const layers = [['#2f4229', 1], ['#3a4f31', 0.78], ['#475e3a', 0.55], ['#566f46', 0.32]] as const
     for (const [col, k] of layers) {
       const n = 11
       g.fillStyle = col
@@ -98,7 +102,7 @@ function treeSprite(kind: TreeIcon): HTMLCanvasElement {
       }
       g.fill()
     }
-    lobe(cx - 1, cy - 1, R * 0.12, '#7fa362', '#a9c784')
+    lobe(cx - 1, cy - 1, R * 0.12, '#5f774c', '#75905d')
   } else if (kind === 'dead') {
     // cây chết (vùng tro): cành khô toả ra
     g.strokeStyle = '#5e5248'
@@ -114,14 +118,14 @@ function treeSprite(kind: TreeIcon): HTMLCanvasElement {
     lobe(cx, cy, R * 0.18, '#4a4038', '#7a6c60')
   } else {
     // lá rộng / dương: tán nhiều chùm tròn, chùm sáng phía trên trái
-    const pal = kind === 'aspen' ? ['#6f8a3e', '#b8c86e'] : ['#4c6d34', '#8fb05e']
+    const pal = kind === 'aspen' ? ['#7b7a36', '#a59c4c'] : ['#45592f', '#6b8147']
     const lobes = 8
     for (let i = 0; i < lobes; i++) {
       const a = (i / lobes) * Math.PI * 2
       lobe(cx + Math.cos(a) * R * 0.52, cy + Math.sin(a) * R * 0.52, R * 0.5, pal[0], pal[1])
     }
     lobe(cx, cy, R * 0.62, pal[0], pal[1])
-    lobe(cx - R * 0.28, cy - R * 0.3, R * 0.3, pal[1], kind === 'aspen' ? '#dfe6a0' : '#b5cf86')
+    lobe(cx - R * 0.28, cy - R * 0.3, R * 0.3, pal[1], kind === 'aspen' ? '#b8ae5e' : '#7d9355')
   }
   sprites.set(kind, c)
   return c
@@ -142,6 +146,13 @@ export function drawMap(ctx: CanvasRenderingContext2D, l: MapLayer, v: MapView) 
     g.fillStyle = CAVE
     g.fillRect(0, 0, w, h)
   } else g.drawImage(paperTexture(), 0, 0, w, h)
+
+  if (l.terrain) {
+    const hw = l.w / 2
+    const hh = l.h / 2
+    g.imageSmoothingQuality = 'high'
+    g.drawImage(l.terrain(mini ? 3 : 14), X(l.cx + hw), Y(l.cz + hh), l.w * scale, l.h * scale)
+  }
 
   // nền → đường đi → nhà / phòng, để đường không đè lên phòng
   for (const r of l.rects) {
@@ -231,9 +242,13 @@ export function drawMap(ctx: CanvasRenderingContext2D, l: MapLayer, v: MapView) 
 
   if (l.wall) drawWall(g, l.wall, X, Y, scale)
 
-  for (const p of l.places) {
-    if ((p.minScale && scale < p.minScale) || (p.maxScale && scale >= p.maxScale)) continue
-    if (seen(p.x, p.z, 20)) drawPlace(g, p, X, Y, w, v, cave)
+  const shown = l.places.filter((p) => !(p.minScale && scale < p.minScale) && !(p.maxScale && scale >= p.maxScale) && seen(p.x, p.z, 20))
+  // vẽ ngược để nơi quan trọng (đứng đầu danh sách) nằm trên; tên vẽ sau cùng, tên nào đè lên tên đã có thì bỏ
+  for (let i = shown.length - 1; i >= 0; i--) drawPlace(g, shown[i], X, Y, v)
+  if (!mini) {
+    taken.length = 0
+    for (const p of shown) if (!p.small) taken.push([X(p.x) - 12, Y(p.z) - 12, X(p.x) + 12, Y(p.z) + 12])
+    for (const p of shown) drawPlaceName(g, p, X, Y, w, v, cave)
   }
 
   for (const m of l.marks) {
@@ -302,7 +317,11 @@ function drawWall(g: CanvasRenderingContext2D, wall: NonNullable<MapLayer['wall'
   }
 }
 
-function drawPlace(g: CanvasRenderingContext2D, p: MapPlace, X: (x: number) => number, Y: (z: number) => number, w: number, v: MapView, cave: boolean) {
+/** Khung [x0, y0, x1, y1] đã có biểu tượng / tên trong lần vẽ này */
+const taken: [number, number, number, number][] = []
+const iconRadius = (v: MapView) => (v.mini ? 8 : Math.max(10, Math.min(14, v.scale * 2.4)))
+
+function drawPlace(g: CanvasRenderingContext2D, p: MapPlace, X: (x: number) => number, Y: (z: number) => number, v: MapView) {
   const x = X(p.x)
   const y = Y(p.z)
   g.textAlign = 'center'
@@ -323,21 +342,26 @@ function drawPlace(g: CanvasRenderingContext2D, p: MapPlace, X: (x: number) => n
     g.stroke()
     return
   }
-  const r = v.mini ? 8 : Math.max(10, Math.min(14, v.scale * 2.4))
+  const r = iconRadius(v)
   circle(g, x, y, r)
   g.fillStyle = '#f6ebcb'
   g.fill()
   g.lineWidth = v.mini ? 1.5 : 2.5
   g.strokeStyle = p.color
   g.stroke()
-  g.font = `${Math.round(r * 1.15)}px system-ui`
-  g.fillStyle = INK
-  g.fillText(p.icon, x, y + 1)
-  if (v.mini || !p.label) return
-  const size = w < 420 ? 11 : 13
-  if (p.side && p.edgeX !== undefined) {
-    // nhãn nằm ngoài tường, nối bằng nét mảnh
-    const edge = X(p.edgeX) + p.side * (v.scale * 1.3 + 6)
+  drawGlyph(g, p.icon, x, y, r * 1.35, INK)
+}
+
+function drawPlaceName(g: CanvasRenderingContext2D, p: MapPlace, X: (x: number) => number, Y: (z: number) => number, w: number, v: MapView, cave: boolean) {
+  if (!p.label || p.small) return
+  const x = X(p.x)
+  const y = Y(p.z)
+  const r = iconRadius(v)
+  const size = (w < 420 ? 11 : 13) + (p.major ? 3 : 0)
+  g.textAlign = 'center'
+  const edge = p.side && p.edgeX !== undefined ? X(p.edgeX) + p.side * (v.scale * 1.3 + 6) : 0
+  // nhãn nằm ngoài tường, nối bằng nét mảnh; lề không đủ chỗ thì để dưới biểu tượng thay vì ép chữ
+  if (p.side && (p.side > 0 ? w - edge : edge) > 110) {
     g.strokeStyle = 'rgba(59, 42, 26, 0.55)'
     g.lineWidth = 1
     g.beginPath()
@@ -346,7 +370,15 @@ function drawPlace(g: CanvasRenderingContext2D, p: MapPlace, X: (x: number) => n
     g.stroke()
     g.textAlign = p.side > 0 ? 'left' : 'right'
     label(g, p.label, edge + p.side * 5, y, (p.side > 0 ? w - edge : edge) - 14, cave, size)
-  } else label(g, p.label, x, y + r + size * 0.8, 160, cave, size)
+  } else {
+    const text = p.major ? p.label.toUpperCase() : p.label
+    const ty = y + r + size * 0.8
+    g.font = fontOf(size)
+    const half = Math.min(160, g.measureText(text).width) / 2
+    if (!p.major && taken.some(([x0, y0, x1, y1]) => x - half < x1 && x + half > x0 && ty - size * 0.5 < y1 && ty + size * 0.5 > y0 && !(x > x0 && x < x1 && y > y0 && y < y1))) return
+    taken.push([x - half, ty - size * 0.6, x + half, ty + size * 0.6])
+    label(g, text, x, ty, 160, cave, size)
+  }
 }
 
 function drawPlayer(g: CanvasRenderingContext2D, x: number, y: number, k: number) {

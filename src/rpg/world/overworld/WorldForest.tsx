@@ -5,8 +5,10 @@ import { addColliders } from '../../../shared/engine/colliders'
 import { IS_MOBILE } from '../../../shared/engine/config'
 import { cachedTreeTemplate, tickWind, type TreeTemplate } from '../../../shared/engine/ezTree'
 import { usePbr } from '../../../shared/engine/usePbr'
-import { rockGeometry, undergrowthKit } from '../forestParts'
+import { fieldRock } from '../crag'
+import { undergrowthKit } from '../forestParts'
 import { CELL, cellData, type CellData, type Plant, type TreeKind } from './cells'
+import { FarForest } from './FarForest'
 import { useActiveCells } from './useActiveCells'
 
 /*
@@ -68,21 +70,21 @@ function fill(mesh: THREE.InstancedMesh | null, list: Plant[], height: number, c
   mesh.computeBoundingSphere()
 }
 
-const ROCK_GEO = rockGeometry(5)
+const ROCK_GEO = fieldRock(5)
 
 export function WorldForest() {
   const active = useActiveCells(OPTS)
   const tpl = useMemo(() => Object.fromEntries(SLOTS.map((s) => [s, template(s)])) as Record<Slot, TreeTemplate>, [])
+  const farKinds = useMemo(() => ({ pine: tpl['pine:far'], oak: tpl['oak:far'], aspen: tpl['aspen:far'] }), [tpl])
   const kit = useMemo(() => undergrowthKit(), [])
-  const stone = usePbr('rocky_terrain_02', 1)
-  const rockMat = useMemo(() => new THREE.MeshStandardMaterial({ map: stone.diff, color: '#c9c2b6', roughness: 0.95 }), [stone])
+  const stone = usePbr('cliff_rock', 1)
+  const rockMat = useMemo(() => new THREE.MeshStandardMaterial({ map: stone.diff, normalMap: stone.nor, color: '#cdc8bd', roughness: 0.95 }), [stone])
   useEffect(() => () => rockMat.dispose(), [rockMat])
 
   const branches = useRef<Partial<Record<Slot, THREE.InstancedMesh | null>>>({})
   const leaves = useRef<Partial<Record<Slot, THREE.InstancedMesh | null>>>({})
   const rocks = useRef<THREE.InstancedMesh>(null)
   const ferns = useRef<THREE.InstancedMesh>(null)
-  const grass = useRef<THREE.InstancedMesh>(null)
   const st = useMemo(() => ({ x: Infinity, z: Infinity, dirty: true, cells: [] as CellData[] }), [])
 
   // ô vào / ra: sinh dữ liệu ô (cache), gắn / gỡ va chạm
@@ -122,7 +124,6 @@ export function WorldForest() {
     const lists = Object.fromEntries(SLOTS.map((s) => [s, [] as Plant[]])) as Record<Slot, Plant[]>
     const rockList: Plant[] = []
     const fernList: Plant[] = []
-    const grassList: Plant[] = []
     for (const c of st.cells) {
       const near = Math.hypot((c.ix + 0.5) * CELL - cx, (c.iz + 0.5) * CELL - cz) < NEAR
       for (const [key, plants] of c.parts) {
@@ -133,10 +134,7 @@ export function WorldForest() {
       }
       for (const r of c.rocks) rockList.push({ x: r.x, y: r.y + 0.08, z: r.z, h: r.s, rot: r.r, sy: 1, tint: 0 })
       // tầng thấp chỉ ở ô gần (nhỏ, xa không thấy)
-      if (near) {
-        for (const f of c.ferns) fernList.push(f)
-        for (const g of c.grass) grassList.push(g)
-      }
+      if (near) for (const f of c.ferns) fernList.push(f)
     }
     for (const s of SLOTS) {
       fill(branches.current[s] ?? null, lists[s], tpl[s].height, CAP[s], false)
@@ -144,7 +142,6 @@ export function WorldForest() {
     }
     fill(rocks.current, rockList, 1, 1200, false)
     fill(ferns.current, fernList, 1, 2500, false)
-    fill(grass.current, grassList, 1, 2500, false)
   })
 
   return (
@@ -158,10 +155,10 @@ export function WorldForest() {
           </group>
         )
       })}
+      <FarForest active={active} templates={farKinds} />
       <instancedMesh ref={rocks} args={[ROCK_GEO, rockMat, 1200]} castShadow receiveShadow />
       {/* sát đất, nhỏ: không đổ bóng */}
       <instancedMesh ref={ferns} args={[kit.fern.geometry, kit.fern.material, 2500]} receiveShadow />
-      <instancedMesh ref={grass} args={[kit.grass.geometry, kit.grass.material, 2500]} receiveShadow />
     </>
   )
 }

@@ -31,7 +31,7 @@ export const weaponKind = (s: Pick<GameState, 'equip'>): WeaponKind | null => (s
  * - 'weapon': ô vũ khí, hoặc ô chứa đúng vũ khí đang trang bị → đánh
  * - 'empty': ô tiện ích trống (hoặc đã dùng hết món) → hai tay trống; bấm đánh thì rút vũ khí ra
  * - 'pick': cuốc → gõ mỏ quặng
- * - 'other': vũ khí khác chưa trang bị, bình thuốc, đồ ăn… → không đánh được, phải đổi sang vũ khí
+ * - 'other': bình thuốc, đồ ăn… → không đánh được (vũ khí chưa trang bị còn cầm từ save cũ thì tự trang bị khi đánh)
  */
 export type HandMode = 'weapon' | 'empty' | 'pick' | 'other'
 export function handMode(s: Pick<GameState, 'hand' | 'held' | 'bag' | 'equip'>): HandMode {

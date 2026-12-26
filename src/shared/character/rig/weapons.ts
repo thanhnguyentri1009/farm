@@ -9,8 +9,8 @@ import { RIG_MATERIAL } from './material'
 
 export type WeaponKind = 'sword' | 'bow' | 'staff' | 'dagger' | 'mace' | 'tome' | 'holy'
 /** Bộ hoạt ảnh dùng cho từng loại vũ khí (clip `attack_<style>`, `idle_<style>`…): vũ khí mới mượn dáng cầm gần nhất */
-export type AnimStyleId = 'sword' | 'bow' | 'staff'
-export const ANIM_STYLE: Record<WeaponKind, AnimStyleId> = { sword: 'sword', bow: 'bow', staff: 'staff', dagger: 'sword', mace: 'sword', tome: 'staff', holy: 'staff' }
+export type AnimStyleId = 'sword' | 'dagger' | 'bow' | 'staff'
+export const ANIM_STYLE: Record<WeaponKind, AnimStyleId> = { sword: 'sword', bow: 'bow', staff: 'staff', dagger: 'dagger', mace: 'sword', tome: 'staff', holy: 'staff' }
 export type Hand = 'right' | 'left'
 
 const STEEL: Surface = { color: '#d4d9e0', rough: 0.22, metal: 0.95 }

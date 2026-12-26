@@ -1,12 +1,13 @@
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { FOG_COLOR, IS_MOBILE } from '../../shared/engine/config'
+import { IS_MOBILE } from '../../shared/engine/config'
 import { nightGlow } from '../../shared/engine/nightGlow'
 import { mulberry32 } from '../../shared/engine/random'
 import { useRpg } from '../systems/rpgStore'
 import { timeOfDay } from '../systems/state'
 import { TICK_MS, clockTick, dayLight, lightDirection, type DayLight } from '../systems/dayNight'
+import { SkyDome } from './sky/SkyDome'
 import { skyLight } from './skyLight'
 
 /** Dev: `?hour=21` giữ trời ở 21h để xem ban đêm (không đổi đồng hồ trong save) */
@@ -14,17 +15,26 @@ const HOUR_PARAM = import.meta.env.DEV ? new URLSearchParams(location.search).ge
 const FIXED_HOUR = HOUR_PARAM !== null && HOUR_PARAM !== '' ? Number(HOUR_PARAM) : NaN
 
 const C = {
-  noon: new THREE.Color('#fff2e0'),
-  warm: new THREE.Color('#ff9556'),
+  noon: new THREE.Color('#ffeed6'),
+  warm: new THREE.Color('#ff9550'),
   moon: new THREE.Color('#9db4ff'),
-  fogDay: new THREE.Color(FOG_COLOR),
-  fogWarm: new THREE.Color('#b8968a'),
-  fogNight: new THREE.Color('#1b2233'),
-  hemiSkyDay: new THREE.Color('#fff1d6'),
+  fogDay: new THREE.Color('#b4cada'),
+  fogWarm: new THREE.Color('#d8a88c'),
+  fogNight: new THREE.Color('#1a2338'),
+  zenithDay: new THREE.Color('#3a6fb2'),
+  zenithWarm: new THREE.Color('#4c5f96'),
+  zenithNight: new THREE.Color('#070d1e'),
+  // trời xanh hắt vào bóng râm, đất hắt lên màu ấm
+  hemiSkyDay: new THREE.Color('#b9d3f2'),
   hemiSkyNight: new THREE.Color('#5d73b8'),
   hemiGroundDay: new THREE.Color('#5a5040'),
   hemiGroundNight: new THREE.Color('#1a1e2a'),
 }
+
+/** Nắng gắt hơn, ánh sáng nền dịu đi: khối có bên sáng bên tối rõ ràng thay vì phẳng */
+const SUN_BOOST = 1.45
+const ENV_CUT = 0.6
+const HEMI_BOOST = 2.1
 
 const STAR_COUNT = IS_MOBILE ? 450 : 900
 const STAR_RADIUS = 520 // trong far 800 của camera
@@ -72,17 +82,20 @@ export function DayNight() {
     const l = dayLight(hour, st.l)
     const isSun = lightDirection(hour, skyLight.dir)
 
-    skyLight.intensity = l.light
+    skyLight.intensity = l.light * (1 + (SUN_BOOST - 1) * (1 - l.night))
+    skyLight.night = l.night
+    skyLight.warm = l.warm
     if (isSun) skyLight.color.copy(C.noon).lerp(C.warm, l.warm)
     else skyLight.color.copy(C.moon)
 
-    scene.backgroundIntensity = l.bg
-    scene.environmentIntensity = l.env
-    if (scene.fog instanceof THREE.Fog) scene.fog.color.copy(C.fogDay).lerp(C.fogWarm, l.warm * 0.6).lerp(C.fogNight, l.night)
+    scene.environmentIntensity = l.env * (ENV_CUT + (1 - ENV_CUT) * l.night)
+    skyLight.fog.copy(C.fogDay).lerp(C.fogWarm, l.warm * 0.75).lerp(C.fogNight, l.night)
+    skyLight.zenith.copy(C.zenithDay).lerp(C.zenithWarm, l.warm * 0.7).lerp(C.zenithNight, l.night)
+    if (scene.fog instanceof THREE.Fog) scene.fog.color.copy(skyLight.fog)
 
     const h = hemi.current
     if (h) {
-      h.intensity = l.hemi
+      h.intensity = l.hemi * (HEMI_BOOST - (HEMI_BOOST - 1) * l.night)
       h.color.copy(C.hemiSkyDay).lerp(C.hemiSkyNight, l.night)
       h.groundColor.copy(C.hemiGroundDay).lerp(C.hemiGroundNight, l.night)
     }
@@ -99,6 +112,7 @@ export function DayNight() {
 
   return (
     <>
+      <SkyDome />
       <hemisphereLight ref={hemi} args={['#fff1d6', '#5a5040', 0.35]} />
       <points ref={stars} geometry={starGeo} material={STAR_MAT} frustumCulled={false} renderOrder={-1} />
     </>

@@ -39,6 +39,8 @@ export type FloorLayout = {
   floor: number
   level: number
   seed: number
+  /** các loài quái bốc được cho tầng này */
+  lineup: string[]
   rooms: Room[]
   links: Link[]
   pillars: (Pt & { r: number })[]

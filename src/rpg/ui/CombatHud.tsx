@@ -1,4 +1,5 @@
 import { CLASSES } from '../data/classes'
+import { Glyph } from './Glyph'
 import { useEffect, useState } from 'react'
 import { IS_MOBILE } from '../../shared/engine/config'
 import { DUNGEONS } from '../data/dungeons'
@@ -73,6 +74,7 @@ export function SkillBar() {
   useTicker(on)
   return (
     <>
+      {unarmed && <div className="rpg-skill-note">Equip a weapon to use skills</div>}
       <div className={`rpg-skills${unarmed ? ' unarmed' : ''}`} title={unarmed ? 'No weapon: buy one for your class to unlock skills' : undefined}>
         {SKILLS[kind].map((sk, i) => {
           const locked = unarmed || level < sk.level
@@ -84,9 +86,9 @@ export function SkillBar() {
               title={`${sk.name} — ${sk.desc} (${sk.mp} MP, ${sk.cd}s)`}
               onPointerDown={() => (combatInput.skill = i)}
             >
-              <span className="icon">{locked ? '🔒' : sk.icon}</span>
+              <span className="icon"><Glyph icon={sk.icon} /></span>
               <kbd>{SKILL_KEYS[i]}</kbd>
-              {locked ? <small>{unarmed ? 'No weapon' : `Lv ${sk.level}`}</small> : cd > 0 && <span className="cd" style={{ height: `${(cd / sk.cd) * 100}%` }}>{Math.ceil(cd)}</span>}
+              {locked ? !unarmed && <small>Lv {sk.level}</small> : cd > 0 && <span className="cd" style={{ height: `${(cd / sk.cd) * 100}%` }}>{Math.ceil(cd)}</span>}
             </button>
           )
         })}
@@ -94,7 +96,7 @@ export function SkillBar() {
         {SKILLS[kind].length === 0 &&
           upcoming?.map((sk, i) => (
             <button key={sk.name} className="rpg-skill locked" title={`${sk.name} — ${sk.desc} (coming soon)`}>
-              <span className="icon">{sk.icon}</span>
+              <span className="icon"><Glyph icon={sk.icon} /></span>
               <kbd>{SKILL_KEYS[i]}</kbd>
               <small>Soon</small>
             </button>
@@ -102,11 +104,11 @@ export function SkillBar() {
         {IS_MOBILE && on && (
           <>
             <button className="rpg-skill" onPointerDown={() => (combatInput.dodge = true)}>
-              <span className="icon">💨</span>
+              <span className="icon"><Glyph icon="💨" /></span>
               <small>Dodge</small>
             </button>
             <button className="rpg-skill" onPointerDown={() => (combatInput.block = true)} onPointerUp={() => (combatInput.block = false)} onPointerLeave={() => (combatInput.block = false)}>
-              <span className="icon">{GLIDES[kind] ? '⚡' : '🛡️'}</span>
+              <span className="icon"><Glyph icon={GLIDES[kind] ? '⚡' : '🛡️'} /></span>
               <small>{GLIDES[kind] ? 'Dash' : BLOCKS[kind] ? 'Block' : 'Aim'}</small>
             </button>
           </>

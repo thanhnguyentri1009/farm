@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { noise } from '../../systems/dungeons/floorShape'
-import { slimeTime } from './slimeMaterial'
+import { NOISE, slimeTime } from './slimeMaterial'
 import { merge, paint } from './caveModels'
 
 /*
@@ -72,7 +72,7 @@ export function creatureMaterial() {
       .replace(
         '#include <common>',
         /* glsl */ `#include <common>
-        uniform float uTime; attribute vec2 aPivot; attribute vec3 aGain; attribute vec4 iAnim; varying float vFlash; varying vec3 vHot;
+        uniform float uTime; attribute vec2 aPivot; attribute vec3 aGain; attribute vec4 iAnim; varying float vFlash; varying vec3 vHot; varying vec3 vO;
         float hinge(){ return aGain.x * sin(iAnim.x) * iAnim.y + aGain.y * iAnim.z + aGain.z * sin(uTime * 1.7 + iAnim.x * .1 + position.y * 2.); }
         vec3 bend(vec3 v, float a){ float c = cos(a), s = sin(a); return vec3(v.x, v.y * c - v.z * s, v.y * s + v.z * c); }`,
       )
@@ -80,14 +80,34 @@ export function creatureMaterial() {
       .replace(
         '#include <begin_vertex>',
         /* glsl */ `#include <begin_vertex>
-        vec3 pv = vec3(0., aPivot); transformed = bend(transformed - pv, hinge()) + pv;
+        vO = position; vec3 pv = vec3(0., aPivot); transformed = bend(transformed - pv, hinge()) + pv;
         vFlash = iAnim.w; vHot = max(color.rgb - 1., 0.);`,
       )
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vFlash; varying vec3 vHot;')
+      .replace('#include <common>', `#include <common>\nvarying float vFlash; varying vec3 vHot; varying vec3 vO;\n${NOISE}\nfloat hide(vec3 p){ return vn(p * vec3(26., 11., 26.)) * .5 + vn(p * 58.) * .32 + vn(p * 130.) * .18; }`)
+      // vân da / vỏ / rêu theo toạ độ của chính con quái (không cần uv, không thêm texture): loang màu, sần, rãnh sẫm
+      .replace(
+        '#include <color_fragment>',
+        /* glsl */ `#include <color_fragment>
+        float hd = hide(vO); float blot = vn(vO * 6.5 + 3.);
+        float cool = step(max(vHot.r, max(vHot.g, vHot.b)), .001);
+        diffuseColor.rgb *= mix(vec3(1.), mix(vec3(.52, .47, .42), vec3(1.22, 1.18, 1.1), smoothstep(.22, .72, hd)) * (.78 + blot * .42), cool);`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + (.5 - hd) * .5, .3, 1.);',
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        /* glsl */ `#include <normal_fragment_maps>
+        vec3 hx = dFdx(vViewPosition), hy = dFdy(vViewPosition);
+        vec3 r1 = cross(hy, normal), r2 = cross(normal, hx); float det = dot(hx, r1);
+        vec3 hg = sign(det) * (dFdx(hd) * r1 + dFdy(hd) * r2);
+        normal = normalize(abs(det) * normal + hg * .011 * cool);`,
+      )
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vHot * 1.4 + diffuseColor.rgb * vFlash;')
   }
-  m.customProgramCacheKey = () => 'root-creature'
+  m.customProgramCacheKey = () => 'root-creature-2'
   return m
 }
 

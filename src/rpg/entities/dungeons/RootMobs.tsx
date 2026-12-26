@@ -3,10 +3,14 @@ import * as THREE from 'three'
 import { creatureMaterial, rigged } from '../../world/dungeons/rootKit'
 import { BARK_BEETLE, BARK_BOAR, BOAR_BARK, FANG_SQUIRREL, HEAL_BUD, HUNTER_VINE, ROT_SPIRIT, SHROOM_RUNNER, TREANT, WHIP } from '../../world/dungeons/rootMonsters'
 import type { SceneRuntime } from '../../world/runtime'
+import { creature } from '../creatures/creatureModel'
+import { monsterGeometry } from '../monsterModels'
 import { RigMobs, type Extra, type Kind } from './RigMobs'
 
-/* Quái Hầm Rễ Mục, cộng vỏ cây trên lưng lợn rừng và roi của dây leo. */
+/* Quái Hầm Rễ Mục và dơi rêu, cộng vỏ cây trên lưng lợn rừng và roi của dây leo. */
 
+/** Lợn rừng cao bao nhiêu mét khi size = 1 */
+const BOAR_H = 0.95
 const KINDS: Record<string, Kind> = {
   'shroom-runner': {
     geo: SHROOM_RUNNER, max: 16, stride: 7,
@@ -18,14 +22,15 @@ const KINDS: Record<string, Kind> = {
       o.glow = 0.2 + u * 0.6 + Math.sin(time * 40) * 0.2
     },
   },
+  'moss-bat': { geo: monsterGeometry('moss-bat'), model: { id: 'moss-bat', h: 2.3, fly: 1 }, max: 16, stride: 4 },
   'bark-beetle': { geo: BARK_BEETLE, max: 10, stride: 6 },
-  'fang-squirrel': { geo: FANG_SQUIRREL, max: 10, stride: 5, pose: (_m, v, o) => void (o.lean = v.hit * 0.5) },
+  'fang-squirrel': { geo: FANG_SQUIRREL, model: { id: 'fang-squirrel', h: 1.15 }, max: 10, stride: 5, pose: (_m, v, o) => void (o.lean = v.hit * 0.5) },
   'hunter-vine': { geo: HUNTER_VINE, max: 8, stride: 0 },
   'rot-spirit': { geo: ROT_SPIRIT, max: 6, stride: 1, pose: (m, _v, o, time) => void (o.lift = 0.35 + Math.sin(time * 1.8 + m.uid) * 0.12) },
   'heal-bud': { geo: HEAL_BUD, max: 3, stride: 0, pose: (m, _v, o, time) => void (o.size *= 1 + Math.sin(time * 3 + m.uid) * 0.05) },
-  'bark-boar': { geo: BARK_BOAR, max: 1, stride: 3.4, pose: (_m, _v, o, time, down) => void (down && (o.lean = 0.12 + Math.sin(time * 9) * 0.03)) },
+  'bark-boar': { geo: BARK_BOAR, model: { id: 'bark-boar', h: BOAR_H }, max: 1, stride: 3.4, pose: (_m, _v, o, time, down) => void (down && (o.lean = 0.12 + Math.sin(time * 9) * 0.03)) },
   'rotten-treant': {
-    geo: TREANT, max: 1, stride: 2,
+    geo: TREANT, model: { id: 'rotten-treant', h: 1.9 }, max: 1, stride: 2,
     pose: (m, v, o, _time, down) => {
       // khuỵu gối khi sơ hở; quét cành thì xoay cả thân
       if (down) o.lean = 0.3
@@ -46,7 +51,10 @@ function barkAndWhips(geo: THREE.BufferGeometry, on: Meshes): Extra {
     mob: (mob, v, matrix, y, size, glow) => {
       const b = mob.brain!
       if (mob.id === 'bark-boar' && b.bark && on.bark) {
-        on.bark.setMatrixAt(nk++, matrix)
+        // vỏ dựng theo cỡ size = 1, còn ma trận của model thật theo đơn vị riêng của file
+        const c = creature('bark-boar')
+        const k = c ? c.moves.height / BOAR_H : 1
+        on.bark.setMatrixAt(nk++, t.m.copy(matrix).scale(t.s.setScalar(k)))
         ;(geo.getAttribute('iAnim') as THREE.InstancedBufferAttribute).setXYZW(0, 0, 0, 0, glow)
         geo.getAttribute('iAnim').needsUpdate = true
       }

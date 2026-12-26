@@ -25,6 +25,7 @@ import { BAR_GEO, GLOW_SHROOM, LAMP_SHROOM, SPIKE_GEO, boulderGeometry } from '.
 import { DenFittings } from './DenFittings'
 import { GROUND_TORCH, HIDE_TENT, SCRAP, SHORING, STAKE_BAR } from './denProps'
 import { RootFittings } from './RootFittings'
+import { SporeClouds } from './SporeClouds'
 import { ROOTLET, ROOT_BAR, WALL_ROOT } from './rootProps'
 import { cave, useCave } from './caveRun'
 import { sceneReady } from '../travel'
@@ -191,7 +192,11 @@ export function CaveScene() {
       <CaveFittings l={l} ores={ores} stone={mats.prop} glow={mats.glow} floorAt={floorAt} bar={kit.bar} barMat={kind === 'grotto' ? mats.prop : mats.wood} dust={kit.dust} kegs={kind === 'den'} />
       {rooty && <RootFittings l={l} field={built.field} wood={mats.wood} floorAt={floorAt} />}
       {kind === 'den' && <DenFittings l={l} torches={props.caps} floorAt={floorAt} />}
-      {rooty ? <RootMobs floorAt={floorAt} /> : kind === 'den' ? <DenMobs floorAt={floorAt} /> : <CaveMobs floorAt={floorAt} />}
+      <SporeClouds l={l} floorAt={floorAt} />
+      {/* quái ngẫu nhiên: hầm nào cũng gặp được mọi loài; loài vắng mặt thì mesh ẩn */}
+      <CaveMobs floorAt={floorAt} />
+      <RootMobs floorAt={floorAt} />
+      <DenMobs floorAt={floorAt} />
       <BattleFx floorAt={floorAt} />
       <WorldLabels floorAt={floorAt} />
     </>

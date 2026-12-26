@@ -22,7 +22,6 @@ export type CellData = {
   parts: [PartKey, Plant[]][]
   rocks: Rock[]
   ferns: Plant[]
-  grass: Plant[]
   colliders: Collider[]
 }
 
@@ -157,20 +156,19 @@ export function cellData(ix: number, iz: number): CellData {
     if (s > 0.8) colliders.push({ kind: 'circle', x, z, r: 0.5 * s })
   }
 
-  // dương xỉ (dưới tán) / cỏ cao (chỗ trống)
+  // dương xỉ dưới tán; chỗ trống để cho cỏ của GrassField
   const ferns: Plant[] = []
-  const grass: Plant[] = []
   const nUnder = UNDER[biome]
   for (let i = 0; i < nUnder; i++) {
     const x = x0 + r() * CELL
     const z = z0 + r() * CELL
     if (roadDist(x, z) < 2.6 || trailDist(x, z) < 1.8 || cityGap(x, z) < 4) continue
     const fern = r() < 0.15 + treeDensity(x, z) * 0.8
-    const s = fern ? 0.75 + r() * 0.7 : 0.7 + r() * 0.6
-    ;(fern ? ferns : grass).push({ x, y: heightAt(x, z), z, h: s, rot: r() * Math.PI, sy: 0.85 + r() * 0.3, tint: 0 })
+    const s = 0.75 + r() * 0.7
+    if (fern) ferns.push({ x, y: heightAt(x, z), z, h: s, rot: r() * Math.PI, sy: 0.85 + r() * 0.3, tint: 0 })
   }
 
-  const data: CellData = { key, ix, iz, parts: [...parts], rocks, ferns, grass, colliders }
+  const data: CellData = { key, ix, iz, parts: [...parts], rocks, ferns, colliders }
   cache.set(key, data)
   return data
 }

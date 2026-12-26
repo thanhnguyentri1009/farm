@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { IS_MOBILE, PLAYER } from '../../shared/engine/config'
 import { attachDesktopInput, input } from '../../shared/engine/input'
 import { pointBlocked, resolveCollisions } from '../../shared/engine/colliders'
+import { viewGap } from '../../shared/engine/seeThrough'
 import { RpgAvatar } from './RpgAvatar'
 import { playerFx } from './playerFx'
 import { PLAZA } from '../data/town'
@@ -33,6 +34,8 @@ import { skyLight } from '../world/skyLight'
 const STEP = 1 / 60
 const RADIUS = 0.3
 const EYE = 1.1
+/** Mặc định là đi bộ như dân làng (m/s), nhanh hơn họ một chút; giữ Shift mới chạy */
+const WALK_SPEED = 1.5
 const TURN_RATE = 12 // rad/s, xoay theo hướng ngắn nhất
 const SPRINT_COST = 18 // thể lực / giây khi chạy
 const STAMINA_REGEN = 22
@@ -99,9 +102,9 @@ function step(dt: number, m: { speed: number }) {
   } else {
     const sprint = input.run && len > 0.05 && st.stamina > 1 && !combatInput.block
     st.stamina = Math.max(0, Math.min(MAX_STAMINA, st.stamina + (sprint ? -SPRINT_COST : STAMINA_REGEN * battle.breath) * dt))
-    const target = len > 0.05 ? (sprint ? PLAYER.runSpeed : PLAYER.walkSpeed * 1.25) * len * speedK : 0
-    // tăng tốc tới tối đa trong ~0.15 s, dừng trong ~0.12 s (tuyến tính, không trôi)
-    const rate = target > m.speed ? PLAYER.runSpeed / 0.15 : PLAYER.runSpeed / 0.12
+    const target = len > 0.05 ? (sprint ? PLAYER.runSpeed : WALK_SPEED) * len * speedK : 0
+    // bứt tốc trong ~0.28 s, hãm trong ~0.2 s: đủ để thấy đà của người thật mà bấm vẫn nhạy (tuyến tính, không trôi)
+    const rate = target > m.speed ? PLAYER.runSpeed / 0.28 : PLAYER.runSpeed / 0.2
     m.speed += Math.max(-rate * dt, Math.min(rate * dt, target - m.speed))
     if (len > 0.05) {
       const want = Math.atan2(dirX, dirZ)
@@ -161,6 +164,9 @@ export function RpgPlayer({ outdoor }: { outdoor: boolean }) {
     if (IS_MOBILE) return
     return attachDesktopInput(gl.domElement)
   }, [gl])
+
+  // rời chế độ RPG thì tắt, nông trại dùng chung mẫu cây
+  useEffect(() => () => void (viewGap.value = 0), [])
 
   useFrame(({ camera }, rawDt) => {
     if (teleport.next) {
@@ -240,6 +246,7 @@ export function RpgPlayer({ outdoor }: { outdoor: boolean }) {
     }
     st.cam.lerp(want, Math.min(1, rawDt * 12))
     camera.position.copy(st.cam)
+    viewGap.value = st.cam.distanceTo(look)
     // rung màn hình khi trúng đòn (tắt được trong cài đặt)
     if (battle.shake > 0) {
       battle.shake = Math.max(0, battle.shake - rawDt)

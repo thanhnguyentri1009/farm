@@ -1,3 +1,4 @@
+import { Glyph } from './Glyph'
 import { dropCard, useWorld } from '../world/travel'
 
 /** Màn chuyển cảnh: chỉ tối dần với tên nơi đến, hoặc màn chờ đầy đủ khi vào tầng hầm (tên, mẹo, tiến độ) */
@@ -29,7 +30,7 @@ export function SceneFade() {
           ) : (
             <>
               <div className="bar" role="progressbar" aria-valuenow={Math.round(progress * 100)}><i style={{ width: `${progress * 100}%` }} /></div>
-              <p>💡 {card.tip}</p>
+              <p><Glyph icon="💡" /> {card.tip}</p>
             </>
           )}
         </div>

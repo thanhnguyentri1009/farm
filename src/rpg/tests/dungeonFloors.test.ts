@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { DUNGEONS, floorOf } from '../data/dungeons'
+import { DUNGEONS, floorOf, poolAt } from '../data/dungeons'
 import { ROLE } from '../data/dungeons/rules'
 import { rosterOf } from '../data/dungeons'
 import { rng, seedOf } from '../core/rng'
-import { ROOM_BUDGET, encounter } from '../systems/dungeons/encounter'
+import { LINEUP, ROOM_BUDGET, encounter, rollLineup } from '../systems/dungeons/encounter'
 import { generateFloor, SAFE_SEED, tryFloor } from '../systems/dungeons/floorGenerator'
 import { sampleField } from '../systems/dungeons/floorShape'
 import { validateFloor } from '../systems/dungeons/floorValidator'
@@ -62,7 +62,7 @@ describe('encounters', () => {
     for (const d of DUNGEONS)
       for (const f of FLOORS)
         for (let s = 0; s < 20; s++) {
-          const waves = encounter(rng(seedOf(d.id, f, s)), d.id, f, false)
+          const waves = encounter(rng(seedOf(d.id, f, s)), rollLineup(s, d.id, f), f, false)
           const all = waves.flat()
           expect(all.length).toBeGreaterThan(0)
           const role = (id: string) => rosterOf(id)!.role
@@ -74,9 +74,25 @@ describe('encounters', () => {
           for (const m of all) expect(rosterOf(m.id)!.from).toBeLessThanOrEqual(f)
         }
   })
+  it('a floor draws its monsters at random from every dungeon', () => {
+    const seen = new Set<string>()
+    for (let s = 0; s < 60; s++) {
+      const a = rollLineup(s, 'slime_cave', 6)
+      expect(rollLineup(s, 'slime_cave', 6)).toEqual(a)
+      expect(new Set(a).size).toBe(LINEUP)
+      a.forEach((id) => seen.add(id))
+    }
+    expect([...seen].sort()).toEqual(poolAt(6).map((m) => m.id).sort())
+  })
+  it('keeps the farm target and the monsters a floor is built around', () => {
+    for (let s = 0; s < 30; s++) {
+      expect(rollLineup(s, 'goblin_den', 9, 'moss-bat')).toContain('moss-bat')
+      expect(rollLineup(s, 'rotwood_hollow', 4)).toContain('hunter-vine')
+    }
+  })
   it('an elite room has exactly one elite with company', () => {
     for (let s = 0; s < 30; s++) {
-      const all = encounter(rng(s), 'slime_cave', 8, true).flat()
+      const all = encounter(rng(s), rollLineup(s, 'slime_cave', 8), 8, true).flat()
       expect(all.filter((m) => m.elite).length).toBe(1)
       expect(all.length).toBeGreaterThan(1)
     }

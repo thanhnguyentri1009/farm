@@ -1,3 +1,4 @@
+import './hud.css'
 import { ItemIcon } from './ItemIcon'
 import { useEffect } from 'react'
 import { IS_MOBILE } from '../../shared/engine/config'

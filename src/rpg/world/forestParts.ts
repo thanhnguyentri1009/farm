@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { windTime } from '../../shared/engine/ezTree'
+import { seeThrough } from '../../shared/engine/seeThrough'
 import { canvasTexture } from '../../shared/engine/meshUtils'
 import { mulberry32 } from '../../shared/engine/random'
 import { OUT, trailX, type Outskirts } from '../data/outskirts'
@@ -76,49 +77,67 @@ export function groundMaterial(m: GroundMaps, grassTint: string) {
   return mat
 }
 
-// ─── tầng thấp: dương xỉ + cỏ cao (tấm chéo, canvas 256 px) ───
+// ─── tầng thấp: dương xỉ + cỏ cao (canvas nhỏ) ───
 
+/** Một tàu dương xỉ duỗi thẳng (gốc ở đáy): cuống + lá chét thon dần, mép lá có thuỳ nhỏ */
 function drawFern(g: CanvasRenderingContext2D) {
-  const S = 256
-  g.clearRect(0, 0, S, S)
+  const [W, H] = [128, 256]
+  g.clearRect(0, 0, W, H)
   const rand = mulberry32(41)
-  // 7 lá kép xoè từ gốc; mỗi lá là cuống cong + các lá chét nhỏ dần về ngọn
-  for (let f = 0; f < 7; f++) {
-    const a = -1.25 + (f / 6) * 2.5 + (rand() - 0.5) * 0.2
-    const len = 150 + rand() * 70
-    const bend = (a > 0 ? 1 : -1) * (0.25 + rand() * 0.25)
-    g.save()
-    g.translate(128, S - 4)
-    for (let i = 0; i < 24; i++) {
-      const t = i / 24
-      const segA = a * (0.55 + t * 0.6) + bend * t * t
-      const x = Math.sin(segA) * len * t
-      const y = -Math.cos(segA) * len * t * 0.95
-      const w = (1 - t) * 26 + 4
-      const shade = 0.75 + rand() * 0.25
-      g.fillStyle = `rgb(${Math.round(58 * shade)}, ${Math.round(112 * shade)}, ${Math.round(42 * shade)})`
-      for (const side of [-1, 1]) {
-        g.save()
-        g.translate(x, y)
-        g.rotate(segA + side * 1.05)
+  const n = 21
+  for (let i = n; i >= 1; i--) {
+    const t = i / n
+    const y = H - 14 - t * (H - 24)
+    // lá chét dài nhất ở khoảng 1/3 cuống, thu nhọn về ngọn
+    const len = 58 * Math.min(1, t * 3.2 + 0.25) * (1 - t) ** 0.7 + 5
+    for (const side of [-1, 1]) {
+      const k = 0.72 + rand() * 0.34 + t * 0.12
+      g.save()
+      g.translate(W / 2, y)
+      g.rotate(side * (1.32 - t * 0.45))
+      const grd = g.createLinearGradient(0, 0, 0, -len)
+      grd.addColorStop(0, `rgb(${40 * k | 0}, ${74 * k | 0}, ${26 * k | 0})`)
+      grd.addColorStop(1, `rgb(${98 * k | 0}, ${138 * k | 0}, ${54 * k | 0})`)
+      g.fillStyle = grd
+      const lobes = Math.max(3, Math.round(len / 6))
+      for (let l = 0; l < lobes; l++) {
+        const u = (l + 0.5) / lobes
         g.beginPath()
-        g.ellipse(0, -w / 2, 3.6 * (1 - t * 0.5), w / 2, 0, 0, Math.PI * 2)
+        g.ellipse(0, -len * u, 4.4 * (1 - u * 0.7), len / lobes, 0, 0, Math.PI * 2)
         g.fill()
-        g.restore()
       }
+      g.restore()
     }
-    g.strokeStyle = '#3d5e26'
-    g.lineWidth = 2.4
-    g.beginPath()
-    g.moveTo(0, 0)
-    for (let i = 1; i <= 24; i++) {
-      const t = i / 24
-      const segA = a * (0.55 + t * 0.6) + bend * t * t
-      g.lineTo(Math.sin(segA) * len * t, -Math.cos(segA) * len * t * 0.95)
-    }
-    g.stroke()
-    g.restore()
   }
+  g.strokeStyle = '#5a4a28'
+  g.lineWidth = 3.4
+  g.beginPath()
+  g.moveTo(W / 2, H)
+  g.lineTo(W / 2, 14)
+  g.stroke()
+}
+
+/** Bụi dương xỉ: các tàu lá xoè tròn từ gốc, vươn lên rồi rủ ngọn; pháp tuyến nghiêng ra ngoài cho khối tròn */
+function fernGeometry() {
+  const FRONDS = 11
+  const parts = Array.from({ length: FRONDS }, (_, i) => {
+    const a = i * 2.4
+    const inner = i % 3 === 0 // vài tàu non đứng hơn ở giữa
+    const len = inner ? 0.42 : 0.55
+    const g = new THREE.PlaneGeometry(0.23, 1, 1, 4)
+    const p = g.getAttribute('position')
+    const n = g.getAttribute('normal')
+    for (let v = 0; v < p.count; v++) {
+      const u = p.getY(v) + 0.5
+      const out = len * u * (inner ? 0.35 + u * 0.35 : 0.55 + u * 0.4)
+      p.setXYZ(v, p.getX(v), (inner ? 0.85 : 0.72) * Math.sin(Math.min(1, u * 1.05) * (inner ? 1.75 : 2.15)) * len, out)
+      n.setXYZ(v, p.getX(v) * 0.6, 0.86, 0.45)
+    }
+    return g.rotateY(a)
+  })
+  const g = mergeGeometries(parts)!
+  parts.forEach((x) => x.dispose())
+  return g
 }
 
 function drawGrass(g: CanvasRenderingContext2D) {
@@ -157,6 +176,8 @@ function cardsMaterial(map: THREE.Texture, sway: number) {
   const m = new THREE.MeshStandardMaterial({ map, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9 })
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = windTime
+    // tấm lá hai mặt: giữ nguyên pháp tuyến đã đặt, nếu không mặt sau quay xuống đất và đen kịt
+    shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);')
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uTime;')
       .replace(
@@ -169,7 +190,7 @@ function cardsMaterial(map: THREE.Texture, sway: number) {
       )
   }
   m.customProgramCacheKey = () => `forest-cards-${sway}`
-  return m
+  return seeThrough(m)
 }
 
 export type Undergrowth = { geometry: THREE.BufferGeometry; material: THREE.Material; matrices: THREE.Matrix4[] }
@@ -195,7 +216,7 @@ export function undergrowth(l: Outskirts, count: number): { fern: Undergrowth; g
     ;(isFern ? fern : grass).push(new THREE.Matrix4().compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3(s, s * (0.85 + rand() * 0.3), s)))
   }
   return {
-    fern: { geometry: cardsGeometry(1.2, 0.9), material: cardsMaterial(canvasTexture(256, 256, drawFern), 0.05), matrices: fern },
+    fern: { geometry: fernGeometry(), material: cardsMaterial(canvasTexture(128, 256, drawFern), 0.03), matrices: fern },
     grass: { geometry: cardsGeometry(0.8, 0.75), material: cardsMaterial(canvasTexture(256, 256, drawGrass), 0.07), matrices: grass },
   }
 }
@@ -206,7 +227,7 @@ let kit: { fern: Omit<Undergrowth, 'matrices'>; grass: Omit<Undergrowth, 'matric
 export function undergrowthKit() {
   if (!kit)
     kit = {
-      fern: { geometry: cardsGeometry(1.2, 0.9), material: cardsMaterial(canvasTexture(256, 256, drawFern), 0.05) },
+      fern: { geometry: fernGeometry(), material: cardsMaterial(canvasTexture(128, 256, drawFern), 0.03) },
       grass: { geometry: cardsGeometry(0.8, 0.75), material: cardsMaterial(canvasTexture(256, 256, drawGrass), 0.07) },
     }
   return kit

@@ -1,3 +1,4 @@
+import { Glyph } from './Glyph'
 import { ItemIcon } from './ItemIcon'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { RARITY, itemDef, type StatKey } from '../data/items'
@@ -34,7 +35,7 @@ export function ItemSlot({ item, selected, onClick, onDoubleClick, dim, badge, t
       {item.qty > 1 && <span className="rpg-slot-qty">{item.qty}</span>}
       {item.plus ? <span className="rpg-slot-plus">+{item.plus}</span> : null}
       {r && item.rarity !== 'common' && <span className="rpg-slot-mark" style={{ color: r.color }}>{r.mark}</span>}
-      {item.locked && <span className="rpg-slot-lock">🔒</span>}
+      {item.locked && <span className="rpg-slot-lock"><Glyph icon="🔒" /></span>}
       {badge && <span className="rpg-slot-badge">{badge}</span>}
     </button>
   )
@@ -167,5 +168,5 @@ export function GoldCounter({ value }: { value: number }) {
     id = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(id)
   }, [value])
-  return <span className="rpg-gold-count">🪙 {shown.toLocaleString('en-US')}</span>
+  return <span className="rpg-gold-count"><Glyph icon="🪙" /> {shown.toLocaleString('en-US')}</span>
 }

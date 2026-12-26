@@ -1,8 +1,9 @@
-import { itemDef, type PotionArt } from '../data/items'
+import { ORES, TIER, itemDef, type OreId, type PotionArt } from '../data/items'
+import { Glyph } from './Glyph'
 
 /*
- * Biểu tượng món đồ. Emoji không có bình thuốc đỏ / xanh nên thuốc vẽ bằng SVG (cỡ theo font-size như emoji);
- * các món khác dùng emoji trong bảng dữ liệu.
+ * Biểu tượng món đồ (cỡ theo font-size): thuốc vẽ riêng để phân biệt màu và cỡ bình, món khác lấy nét vẽ ở glyphs.ts.
+ * Trang bị, quặng và thỏi tô theo màu kim loại của bậc.
  */
 
 const POTION_COLORS: Record<PotionArt['color'], { liquid: string; deep: string }> = {
@@ -43,5 +44,9 @@ function PotionSvg({ art }: { art: PotionArt }) {
 
 export function ItemIcon({ id }: { id: string }) {
   const d = itemDef(id)
-  return d.art ? <PotionSvg art={d.art} /> : <>{d.icon}</>
+  if (d.art) return <PotionSvg art={d.art} />
+  const ore = /^(?:ore|ingot)-(.+)$/.exec(id)?.[1] as OreId | undefined
+  // than gần như đen, tô màu thật thì chìm vào ô tối
+  const tint = d.tier ? TIER[d.tier].color : ore && ore !== 'coal' ? ORES[ore]?.color : undefined
+  return <Glyph icon={d.icon} tint={tint} />
 }

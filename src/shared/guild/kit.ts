@@ -8,7 +8,7 @@ import type { Box } from './layout'
  * Hộp khai báo bằng hai mép (x0..x1, y0..y1, z0..z1) cho khớp với bản vẽ mặt bằng.
  */
 
-export type GuildMat = 'stone' | 'plaster' | 'wood' | 'roof' | 'glass' | 'cloth' | 'brass' | 'sign' | 'paint' | 'fire' | 'ground'
+export type GuildMat = 'stone' | 'plaster' | 'wood' | 'roof' | 'glass' | 'cloth' | 'brass' | 'sign' | 'paint' | 'fire' | 'ground' | 'rock'
 /** Chỉ cần thêm khối: cho phép bọc kit (vd. đặt cả cụm theo vị trí + góc quay) */
 export type Kit = Pick<GeoKit<GuildMat>, 'add'>
 

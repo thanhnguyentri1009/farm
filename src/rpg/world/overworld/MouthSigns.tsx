@@ -48,8 +48,10 @@ export function MouthSigns({ mouths }: { mouths: readonly Mouth[] }) {
       if (read) {
         const g = useRpg.getState().game
         const def = dungeonOf(s.m.dungeon)
-        const text = `Lv ${def.levels[0]}–${def.levels[1]} · ${dungeonLock(g, def.id) ? '🔒 Sealed' : `Floors ${progressOf(g, def.id).completed.length}/10`}`
+        const locked = !!dungeonLock(g, def.id)
+        const text = `Lv ${def.levels[0]}–${def.levels[1]} · ${locked ? 'Sealed' : `Floors ${progressOf(g, def.id).completed.length}/10`}`
         if (s.info.textContent !== text) s.info.textContent = text
+        if (s.el.classList.contains('sealed') !== locked) s.el.classList.toggle('sealed', locked)
       }
       if ((s.info.style.display === 'none') === read) s.info.style.display = read ? 'block' : 'none'
     }

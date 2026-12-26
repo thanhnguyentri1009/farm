@@ -1,3 +1,4 @@
+import { Glyph } from '../Glyph'
 import { ItemIcon } from '../ItemIcon'
 import { useEffect, useMemo, useState } from 'react'
 import { ORES, RARITY, SMELT_ORE, itemDef, needsCoal, type OreId } from '../../data/items'
@@ -32,7 +33,7 @@ export function SmeltTab() {
         {!hasOre && <p className="rpg-empty">You have no ore yet. Mine copper in the fields beyond the south gate.</p>}
         {ores.map((o) => (
           <button key={o} className={`rpg-row-btn${o === ore ? ' on' : ''}`} onClick={() => setOre(o)}>
-            🪨 {ORES[o].name} Ore <span>{countOf(game.bag, `ore-${o}`)} owned</span>
+            <ItemIcon id={`ore-${o}`} /> {ORES[o].name} Ore <span>{countOf(game.bag, `ore-${o}`)} owned</span>
           </button>
         ))}
       </div>
@@ -65,7 +66,7 @@ function Inputs({ r }: { r: Recipe }) {
           </li>
         )
       })}
-      <li className={game.gold >= r.fee ? 'ok' : 'miss'}>🪙 Fee <b>{r.fee}</b></li>
+      <li className={game.gold >= r.fee ? 'ok' : 'miss'}><Glyph icon="🪙" /> Fee <b>{r.fee}</b></li>
     </ul>
   )
 }
@@ -192,7 +193,7 @@ export function UpgradeTab({ armorOnly = false }: { armorOnly?: boolean }) {
             </p>
           </>
         )}
-        <MainButton label="🔨 Hammer" reason={why} onClick={hammer} />
+        <MainButton label="Hammer" reason={why} onClick={hammer} />
         {anim && (
           <div className={`rpg-result${busy ? ' spin' : anim.good ? ' good' : ' bad'}`} onClick={() => setBusy(false)}>
             {busy ? 'Clang… clang… (click to skip)' : anim.text}

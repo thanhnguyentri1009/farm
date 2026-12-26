@@ -1,3 +1,4 @@
+import { Glyph } from '../Glyph'
 import { useState } from 'react'
 import { DUNGEONS, FLOORS, relicOf } from '../../data/dungeons'
 import { MONSTERS } from '../../data/monsters'
@@ -35,7 +36,7 @@ export function Codex() {
           return (
             <div key={d.id} className="rpg-card" style={{ borderTop: `5px solid ${d.theme.main}` }}>
               <b>{d.name}</b> <span className="rpg-muted">Lv {d.levels[0]}–{d.levels[1]}</span>
-              {lock ? <p className="rpg-muted">🔒 {lock}</p> : <p>Floors {p.completed.length}/{FLOORS} · 🎁 {p.claimed.length}/{FLOORS}{best.length ? ` · best floor ${Math.min(...best)}s` : ''}</p>}
+              {lock ? <p className="rpg-muted"><Glyph icon="🔒" /> {lock}</p> : <p>Floors {p.completed.length}/{FLOORS} · Chests {p.claimed.length}/{FLOORS}{best.length ? ` · best floor ${Math.min(...best)}s` : ''}</p>}
               {titles.includes(d.titleId) && <button className={`rpg-btn small${game.title === d.titleId ? ' on' : ''}`} onClick={() => wear(game.title === d.titleId ? null : d.titleId)}>🏅 {d.title}{game.title === d.titleId ? ' (worn)' : ''}</button>}
             </div>
           )
@@ -43,7 +44,7 @@ export function Codex() {
         {tab === 'monsters' && DUNGEONS.filter((d) => d.open).flatMap((d) => [
           ...d.roster.map((m) => {
             const c = codex[m.id]
-            if (!c?.seen) return <div key={m.id} className="rpg-card rpg-muted">❔ Unknown<p>{d.name}, floor {m.from}+</p></div>
+            if (!c?.seen) return <div key={m.id} className="rpg-card rpg-muted">Unknown<p>Any dungeon, floor {m.from}+</p></div>
             return (
               <div key={m.id} className="rpg-card" style={{ borderTop: `5px solid ${MONSTERS[m.id]?.color ?? d.theme.main}` }}>
                 <b>{m.name}</b> <span className="rpg-tag">{c.kills} defeated</span>
@@ -55,7 +56,7 @@ export function Codex() {
           }),
           ...[d.midBoss, d.finalBoss].map((b) => {
             const c = codex[b.id]
-            return <div key={b.id} className="rpg-card">👑 <b>{c?.seen ? b.name : 'Unknown boss'}</b>{c?.kills ? <p>{b.title}. HP {b.hp}, ATK {b.atk}, DEF {b.def}. Defeated {c.kills}×.</p> : <p className="rpg-muted">{d.name}</p>}</div>
+            return <div key={b.id} className="rpg-card"><Glyph icon="👑" /> <b>{c?.seen ? b.name : 'Unknown boss'}</b>{c?.kills ? <p>{b.title}. HP {b.hp}, ATK {b.atk}, DEF {b.def}. Defeated {c.kills}×.</p> : <p className="rpg-muted">{d.name}</p>}</div>
           }),
         ])}
         {tab === 'relics' && DUNGEONS.map((d) => {

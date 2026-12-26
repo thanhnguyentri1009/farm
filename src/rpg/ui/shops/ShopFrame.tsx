@@ -1,3 +1,4 @@
+import { Glyph } from '../Glyph'
 import { useState, type ReactNode } from 'react'
 import { GoldCounter } from '../components'
 import { useRpg } from '../../systems/rpgStore'
@@ -14,7 +15,7 @@ export function ShopFrame({ icon, name, color, keeper, line, tabs }: { icon: str
     <div className="rpg-window-back">
       <div className="rpg-shop" style={{ ['--accent' as string]: color }}>
         <header className="rpg-shop-head">
-          <span className="rpg-shop-icon">{icon}</span>
+          <span className="rpg-shop-icon"><Glyph icon={icon} /></span>
           <h2>{name}</h2>
           <GoldCounter value={gold} />
           <button className="rpg-btn close" onClick={() => close(null)} aria-label="Close">
@@ -30,7 +31,7 @@ export function ShopFrame({ icon, name, color, keeper, line, tabs }: { icon: str
         </nav>
         <div className="rpg-shop-body">
           <aside className="rpg-npc">
-            <div className="rpg-npc-face">{icon}</div>
+            <div className="rpg-npc-face"><Glyph icon={icon} /></div>
             <b>{keeper}</b>
             <p>“{line}”</p>
           </aside>

@@ -115,7 +115,7 @@ export function placeContent(r: Rng, l: FloorLayout, f: Field, goal: Objective, 
     }
     const fight = rm.kind === 'combat' || rm.kind === 'elite' || (rm.kind === 'objective' && target !== 'rings' && target !== 'hex') || (rm.kind === 'final' && goal.type === 'clear')
     if (fight)
-      rm.waves = encounter(r, l.dungeon, l.floor, rm.kind === 'elite', focus).map((w) =>
+      rm.waves = encounter(r, l.lineup, l.floor, rm.kind === 'elite', focus).map((w) =>
         w.flatMap((p) => {
           const at = spot(rm, 1, 7, 0.4) ?? spot(rm, 0.8, 5, 0.2)
           if (!at) return []
@@ -124,7 +124,7 @@ export function placeContent(r: Rng, l: FloorLayout, f: Field, goal: Objective, 
       )
     // doanh trại: ba đợt lính ở phòng cuối
     if (rm.kind === 'final' && den && goal.type === 'survive')
-      for (let i = 0; i < (goal.count ?? 3); i++) rm.waves.push(encounter(r, l.dungeon, l.floor, false)[0].flatMap((p) => {
+      for (let i = 0; i < (goal.count ?? 3); i++) rm.waves.push(encounter(r, l.lineup, l.floor, false)[0].flatMap((p) => {
         const at = spot(rm, 1, 7, 0.2)
         return at ? [{ ...at, id: p.id }] : []
       }))

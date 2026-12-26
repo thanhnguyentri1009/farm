@@ -139,5 +139,3 @@ export function monsterGeometry(id: string) {
   }
   return g
 }
-
-export const MONSTER_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 })

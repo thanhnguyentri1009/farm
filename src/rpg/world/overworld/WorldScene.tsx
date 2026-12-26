@@ -26,6 +26,8 @@ import { WorldFields } from './WorldFields'
 import { DungeonWoods } from './DungeonWoods'
 import { activateWoods, discoverCamp, woodsNear } from './woodsQuery'
 import { FORESTS } from '../../data/dungeons/forest'
+import { GrassField } from '../grass/GrassField'
+import { worldGrass } from '../grass/worldGrass'
 import { WorldForest } from './WorldForest'
 import { WorldTerrain } from './WorldTerrain'
 import { worldMapLayer } from './worldMap'
@@ -156,6 +158,7 @@ export function WorldScene() {
       <WorldMobs />
       <WorldTerrain />
       <WorldForest />
+      <GrassField sample={worldGrass} tint="#dfe8c8" step={0.75} />
       <WorldFields />
       <DungeonWoods />
       <CityWalls />

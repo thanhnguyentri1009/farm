@@ -1,6 +1,6 @@
 import { between, rng, seedOf, shuffle, type Rng } from '../../core/rng'
 import { floorOf, type DungeonId } from '../../data/dungeons'
-import { ELITES } from './encounter'
+import { ELITES, rollLineup } from './encounter'
 import { fixedFloor } from './fixedFloors'
 import { bakeField, ROOM_SHAPES, type Field } from './floorShape'
 import type { Objective } from '../../data/dungeons/types'
@@ -84,7 +84,7 @@ export function tryFloor(dungeon: DungeonId, floor: number, level: number, seed:
   if (goal.target) last.lock = 'goal'
 
   const layout: FloorLayout = {
-    dungeon, floor, level, seed, rooms, links, pillars: [], pois: [], pools: [], shrooms: [], clouds: [], lash: [], posts: [], spikes: [], walls: [], relief: { kind: 'flat' },
+    dungeon, floor, level, seed, lineup: rollLineup(seed, dungeon, floor, focus), rooms, links, pillars: [], pois: [], pools: [], shrooms: [], clouds: [], lash: [], posts: [], spikes: [], walls: [], relief: { kind: 'flat' },
     entry: { x: rooms[0].x, z: rooms[0].z, facing: Math.atan2(rooms[1].x - rooms[0].x, rooms[1].z - rooms[0].z) }, final, goal,
   }
   // cột đá trong vài phòng chiến đấu: chỗ nấp, phá dáng phòng trống

@@ -1,6 +1,5 @@
 import { sfx } from '../../core/audio'
 import { rng, seedOf, shuffle } from '../../core/rng'
-import { rosterOf } from '../../data/dungeons'
 import { addNum, battle, type Mob } from '../../entities/battle'
 import { spawnFixture, spawnRoster } from '../../entities/dungeons/brain'
 import { den, throwBomb } from '../../entities/dungeons/denHazards'
@@ -36,6 +35,8 @@ export function resetDenGoals(l: FloorLayout) {
   useCave.setState({ bombs: 0 })
 }
 
+/** Chỉ goblin biết thổi còi */
+const BUGLERS = ['den-scout', 'den-warrior']
 /** Vừa sinh một đợt quái: ai ngủ, ai cầm còi, ai mang màu bùa, hai vệ sĩ nào đi cặp */
 export function dressWave(l: FloorLayout, r: Room, wave: number, mobs: Mob[]) {
   if (l.dungeon !== 'goblin_den') return
@@ -54,7 +55,7 @@ export function dressWave(l: FloorLayout, r: Room, wave: number, mobs: Mob[]) {
   // trạm gác: hai phần ba lính ngủ, nhìn lưng mà đánh lén
   if (l.floor === 1) return mobs.forEach((m) => void (m.brain!.asleep = battle.rand() < 0.66))
   if (wave || r.kind === 'objective') return
-  const bugler = mobs.find((m) => !m.elite && ['assassin', 'melee'].includes(rosterOf(m.id)!.role))
+  const bugler = mobs.find((m) => !m.elite && BUGLERS.includes(m.id))
   if (bugler && battle.rand() < 0.6) bugler.brain!.horn = true
 }
 

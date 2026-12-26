@@ -92,13 +92,14 @@ export function startFloor(floor: number) {
   cave.stats.floorAt = performance.now()
   cave.stats.floorKills = cave.stats.floorXp = 0
   const def = floorOf(cave.dungeon, floor)
-  const card: LoadCard = { title: def.name, sub: `${d.name} · Floor ${floor}/${FLOORS}`, tip: loadTip(cave.dungeon, floor), color: d.theme.light, retry: () => startFloor(floor), back: () => leaveCave() }
+  const card: LoadCard = { title: def.name, sub: `${d.name} · Floor ${floor}/${FLOORS}`, tip: loadTip(cave.dungeon, floor, []), color: d.theme.light, retry: () => startFloor(floor), back: () => leaveCave() }
   try {
     cave.built = generateFloor(cave.dungeon, floor, cave.seed, { skip: cave.skip, focus: cave.focus })
   } catch {
     return loadFailed(card)
   }
   const l = cave.built.layout
+  card.tip = loadTip(cave.dungeon, floor, l.lineup)
   useCave.setState({
     phase: 'playing', floor, roomsSeen: 1, rooms: l.rooms.length, locked: false, torch: null, defeat: null, summary: null, cast: null,
     claimed: progressOf(st.game, cave.dungeon).claimed.includes(floor),
@@ -108,10 +109,10 @@ export function startFloor(floor: number) {
 }
 
 /** Một mẹo cho màn chờ: bẫy của hầm, quái của tầng, hoặc điểm riêng của tầng */
-export function loadTip(dungeon: DungeonId, floor: number) {
+export function loadTip(dungeon: DungeonId, floor: number, lineup: string[]) {
   const d = dungeonOf(dungeon)
   const f = floorOf(dungeon, floor)
-  const tips = [f.special, ...d.hazards.map((h) => `${h.name}: ${h.desc}`), ...f.monsters.map((m) => rosterOf(m)!).map((m) => `${m.name}: ${m.desc}`)]
+  const tips = [f.special, ...d.hazards.map((h) => `${h.name}: ${h.desc}`), ...lineup.map((m) => rosterOf(m)!).map((m) => `${m.name}: ${m.desc}`)]
   return tips[Math.floor(Math.random() * tips.length)]
 }
 

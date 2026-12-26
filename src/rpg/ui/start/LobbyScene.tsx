@@ -172,7 +172,10 @@ export function LobbyScene() {
       <color attach="background" args={['#1b130d']} />
       <fog attach="fog" args={['#1b130d', 7, 16]} />
       <ambientLight intensity={0.35} color="#ffd9b0" />
-      <hemisphereLight args={['#6a5a8a', '#2a1a10', 0.35]} />
+      <hemisphereLight args={['#8a86b0', '#4a3222', 0.9]} />
+      {/* đèn chính trước mặt + đèn viền sau lưng: cảnh không có HDRI nên thiếu chúng thì giáp thép đen thui */}
+      <directionalLight color="#ffe2bd" intensity={1.5} position={[-2.5, 3, 5]} />
+      <directionalLight color="#9db4ff" intensity={1.2} position={[3, 3.5, -3]} />
       <CameraRig />
       <Spot />
       <mesh geometry={G.floor} material={M.floor} receiveShadow />

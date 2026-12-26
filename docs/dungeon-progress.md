@@ -26,6 +26,11 @@ Spec: `dungeons.md` (user's own file, not in the repo). Work stops after each bl
 - Chief's Fang relic: +8% damage to targets below 30% HP.
 - All rigged dungeon monsters share `RigMobs.tsx`; add a species table and a geometry to add more.
 
+## Random monsters and place names (user's decision, 2026-12-26)
+- Monsters no longer belong to a dungeon. Every floor draws up to 5 kinds from one shared pool (`poolAt`, `rollLineup`), new on each visit. A dungeon's `roster` only adds its kinds to the pool once the dungeon is open.
+- Mid and final bosses stay fixed per dungeon. Floors built around a kind keep it (`always` in the floor row, or spawned by the goal: squirrel thieves, hex shamans, elite guards).
+- Names: Slime Grotto → Deepwood Dungeon, Rotwood Hollow → Hollow of Lost Roots, Goblin Warren → Shadowpine Depths, Silk Maze → Whispering Chasm. Ids are unchanged, so saves keep working. Older sections here use the old names.
+
 ## Design choices that differ from the spec
 - Clears of the old 4-floor Timberhold dungeon are not carried over: the new warren starts at floor 1 with every chest unclaimed.
 - Trees inside Old Wood are thinned (`WOOD_MAX` in `cells.ts`) to pay for the camp and the entrances.
@@ -38,4 +43,4 @@ Spec: `dungeons.md` (user's own file, not in the repo). Work stops after each bl
 - Remaining relic effects: they belong to dungeons that cannot be entered yet. Those dungeons have data only.
 
 ## Next
-Silk Maze (phase 7) to phase 10, after the user's play-test.
+Whispering Chasm (Silk Maze) and phases 7 to 10, after the user's play-test.

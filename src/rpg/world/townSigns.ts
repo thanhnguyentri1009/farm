@@ -1,5 +1,6 @@
 import type * as THREE from 'three'
 import { canvasTexture } from '../../shared/engine/meshUtils'
+import { drawGlyph } from '../ui/glyphPath'
 import { SERVICES } from '../data/town'
 import { GATE_CELL, GROTTO_CELL, SERVICE_ORDER, TOWN_ATLAS, boardCell, iconCell, type Cell } from './townAtlas'
 
@@ -31,10 +32,7 @@ function board(g: CanvasRenderingContext2D, [x, y, w, h]: Cell, text: string, co
   g.lineWidth = 3 * k
   g.strokeRect(x + 16 * k, y + 16 * k, w - 32 * k, h - 32 * k)
   if (icon) {
-    g.font = `${Math.round(64 * k)}px ${SERIF}`
-    g.textAlign = 'center'
-    g.textBaseline = 'middle'
-    g.fillText(icon, x + 70 * k, y + h / 2 + 4 * k)
+    drawGlyph(g, icon, x + 72 * k, y + h / 2, 72 * k, '#E8C87A')
   }
   fitText(g, text.toUpperCase(), x + (icon ? w / 2 + 40 * k : w / 2), y + h / 2 + 3 * k, w - (icon ? 170 : 60) * k, Math.round(54 * k), '#F0E3C4')
 }
@@ -49,10 +47,7 @@ function roundIcon(g: CanvasRenderingContext2D, [x, y, w, h]: Cell, icon: string
   g.strokeStyle = '#C2933F'
   g.lineWidth = 6
   g.stroke()
-  g.font = `70px ${SERIF}`
-  g.textAlign = 'center'
-  g.textBaseline = 'middle'
-  g.fillText(icon, cx, cy + 4)
+  drawGlyph(g, icon, cx, cy, 78, '#FFF1D0')
 }
 
 const gateSigns = new Map<string, THREE.CanvasTexture>()
@@ -70,5 +65,5 @@ export const townSignTex = canvasTexture(TOWN_ATLAS, TOWN_ATLAS, (g) => {
     roundIcon(g, iconCell(i), s.icon, s.color)
   })
   board(g, GATE_CELL, 'Deerbrook', '#C2933F')
-  board(g, GROTTO_CELL, 'Slime Grotto', '#4F8A4C', '🕳️')
+  board(g, GROTTO_CELL, 'Deepwood Dungeon', '#4F8A4C', '🕳️')
 })

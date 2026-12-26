@@ -39,7 +39,8 @@ export type FloorDef = {
   objective: Objective
   layout: 'generated' | 'fixed'
   special: string
-  monsters: string[]
+  /** loài chắc chắn có mặt (điểm riêng của tầng cần tới); còn lại bốc ngẫu nhiên từ kho chung */
+  always: string[]
   chest: ChestReward
   requiredRank?: number
 }
@@ -57,6 +58,7 @@ export type DungeonDef = {
   /** đã dựng xong, vào chơi được */
   open: boolean
   hazards: { id: string; name: string; desc: string }[]
+  /** quái góp vào kho chung: hầm đã mở thì loài của nó gặp được ở mọi hầm */
   roster: RosterMonster[]
   midBoss: DungeonBoss
   finalBoss: DungeonBoss

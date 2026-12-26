@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { MONSTERS } from '../data/monsters'
 import { RARITY, itemDef } from '../data/items'
 import { CONE_ARC, battle } from './battle'
-import { MONSTER_ART } from './monsterRig'
+import { headHeight } from './creatures/heights'
 import { sim } from './playerState'
 import { useRpg } from '../systems/rpgStore'
 import { SkillFxView } from './SkillFxView'
@@ -248,7 +248,7 @@ export function WorldLabels({ floorAt, nodes }: { floorAt: SceneRuntime['floorAt
       const bar = tag.appendChild(document.createElement('div'))
       bar.className = 'rpg-mobbar'
       const fill = bar.appendChild(document.createElement('i'))
-      return { tag, name, lv, bar, fill, key: '' }
+      return { tag, name, lv, bar, fill, key: '', x: 0, y: 0 }
     })
     // tên đồ nhặt được: thảo dược + đồ quái rơi (màu theo độ hiếm)
     const items = Array.from({ length: N_ITEMS }, () => {
@@ -299,9 +299,16 @@ export function WorldLabels({ floorAt, nodes }: { floorAt: SceneRuntime['floorAt
       const z = m.pz + (m.z - m.pz) * sim.alpha
       if (Math.hypot(x - camera.position.x, z - camera.position.z) > BAR_RANGE) continue
       const size = def.size * m.scale * (m.elite ? 1.25 : 1)
-      const head = (MONSTER_ART[m.id]?.h ?? 1.2) * size + (def.shape === 'flyer' || def.shape === 'ghost' ? 0.55 : 0.25)
+      const head = headHeight(m.id) * size + 0.25
       if (!project(x, floorAt(x, z, 0) + m.y + head, z)) continue
+      // đứng chụm thì nhãn sau nhích lên trên nhãn trước thay vì đè chữ
+      for (let j = 0; j < k; j++) {
+        const o = layer.bars[j]
+        if (Math.abs(o.x - pt.x) < 104 && Math.abs(o.y - pt.y) < 27) pt.y = o.y - 27
+      }
       const b = layer.bars[k++]
+      b.x = pt.x
+      b.y = pt.y
       const key = `${m.uid}:${plv}`
       if (b.key !== key) {
         // chỉ ghi chữ / màu khi đổi con quái hoặc người chơi lên cấp

@@ -16,7 +16,14 @@ const CAST: { model: LookId; weapon: WeaponKind | null; label: string }[] = [
   { model: 'warrior', weapon: 'sword', label: 'Warrior' },
   { model: 'ranger', weapon: 'bow', label: 'Archer' },
   { model: 'mage', weapon: 'staff', label: 'Mage' },
+  { model: 'assassin', weapon: 'dagger', label: 'Assassin' },
+  { model: 'guardian', weapon: 'mace', label: 'Guardian' },
+  { model: 'summoner', weapon: 'tome', label: 'Summoner' },
+  { model: 'healer', weapon: 'holy', label: 'Priest' },
   { model: 'guard', weapon: null, label: 'Guard' },
+  { model: 'armorer', weapon: null, label: 'Armorer' },
+  { model: 'elder', weapon: null, label: 'Elder' },
+  { model: 'matron', weapon: null, label: 'Matron' },
   { model: 'smith', weapon: null, label: 'Smith' },
   { model: 'merchant', weapon: null, label: 'Merchant' },
   { model: 'scholar', weapon: null, label: 'Scholar' },
@@ -37,7 +44,7 @@ function LabCharacter({ i, lab, selected, bones }: { i: number; lab: Lab; select
     lab.inst[i] = ch
   }, [ch, c, i, lab])
   useFrame((_, dt) => {
-    if (selected) ch.animator.setMotion(lab.speed, lab.speed > 3.6)
+    if (selected) ch.animator.setMotion(lab.speed)
     ch.animator.update(dt)
   })
   return (

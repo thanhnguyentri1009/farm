@@ -1,0 +1,228 @@
+/* HUD trong trận của chế độ RPG: không khung hộp, chữ và thanh nổi thẳng trên cảnh, chỉ tối nhẹ phía sau để đọc được. */
+
+.rpg-hud { position: fixed; inset: 0; pointer-events: none; font-family: var(--rpg-body); color: #f2eadb; }
+.rpg-hud button, .rpg-dialogue { pointer-events: auto; }
+/* tối bốn góc: mắt dồn vào giữa cảnh, chữ ở mép dễ đọc hơn */
+.rpg-hud::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 46%, transparent 52%, rgba(6, 8, 12, 0.42) 100%); }
+.rpg-hud :is(.rpg-name, .rpg-potion, .rpg-handslot, .rpg-skill, .rpg-minimap):focus-visible { outline: 2px solid #ffdf9a; outline-offset: 2px; }
+
+/* ─── Bố cục: lưới 3 cột × 2 hàng, mỗi khối một ô nên không thể đè nhau ───
+   trên: thông tin nhân vật | tên khu vực | bản đồ nhỏ + nhiệm vụ
+   dưới: kỹ năng | ô tiện ích | thuốc Q/R + HP/MP/SP */
+.rpg-layout {
+  position: absolute;
+  inset: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 10px 14px;
+  pointer-events: none;
+}
+.rpg-layout > * { min-width: 0; min-height: 0; }
+.rpg-cell-tl { grid-area: 1 / 1; justify-self: start; align-self: start; }
+.rpg-cell-tc { position: relative; grid-area: 1 / 2; justify-self: center; align-self: start; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.rpg-right { grid-area: 1 / 3; justify-self: end; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; overflow: hidden; }
+.rpg-right > * { pointer-events: auto; }
+.rpg-cell-bl { grid-area: 2 / 1; justify-self: start; align-self: end; }
+.rpg-cell-bc { grid-area: 2 / 2; justify-self: center; align-self: end; }
+.rpg-cell-br { grid-area: 2 / 3; justify-self: end; align-self: end; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+
+/* ─── Biểu tượng vẽ ─── */
+.rpg-glyph { display: inline-block; vertical-align: -0.14em; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6)); }
+
+/* ─── Góc trên trái: nhân vật ─── */
+.rpg-status { width: 230px; text-shadow: 0 1px 3px #000, 0 0 2px rgba(0, 0, 0, 0.8); }
+.rpg-name { display: flex; align-items: center; gap: 10px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-shadow: inherit; cursor: pointer; }
+/* chỉ tên được co lại (…); cấp, điểm luôn nguyên một dòng */
+.rpg-name > * { flex: none; }
+.rpg-name > .rpg-name-text { flex: 0 1 auto; display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.rpg-name .rpg-charname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; font-weight: 600; }
+.rpg-level { font-size: 12.5px; letter-spacing: 0.02em; color: #e6cf9c; }
+.rpg-portrait {
+  display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; overflow: hidden; font-size: 23px;
+  background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--accent, #8a5a34) 60%, #20242c), #0e1014);
+  box-shadow: 0 0 0 1.5px rgba(240, 215, 160, 0.85), 0 0 0 4px rgba(8, 9, 12, 0.5), 0 3px 10px rgba(0, 0, 0, 0.5);
+}
+.rpg-portrait img { width: 100%; height: 100%; object-fit: cover; }
+.rpg-points { margin-left: auto; padding: 0 7px; border-radius: 9px; background: #57a846; color: #fff; font: 700 12px/18px var(--rpg-body); }
+/* điện thoại + nhiều vàng: vàng xuống dòng riêng */
+.rpg-status-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; margin-top: 5px; white-space: nowrap; font-size: 13px; }
+.rpg-clock { color: #ddd5c6; }
+.rpg-status .rpg-gold-count { font-size: 15px; font-variant-numeric: tabular-nums; }
+
+/* ─── Thanh chỉ số ─── */
+.rpg-bar { position: relative; height: 14px; border-radius: 2px; background: rgba(8, 9, 12, 0.62); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), 0 1px 0 1px rgba(255, 235, 200, 0.1); overflow: hidden; }
+.rpg-bar span { position: absolute; inset: 0; font: 600 11.5px/14px var(--rpg-body); text-align: center; color: #fff; text-shadow: 0 1px 2px #000, 0 0 2px #000; font-variant-numeric: tabular-nums; }
+.rpg-bar-fill { height: 100%; transition: width 0.15s linear; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28); }
+/* lá chắn: phần trắng nối tiếp sau phần máu */
+.rpg-bar-shield { position: absolute; top: 0; bottom: 0; background: linear-gradient(#ffffff, #c9d6e8); transition: left 0.15s linear, width 0.15s linear; }
+.rpg-bar-hp .rpg-bar-fill { background: linear-gradient(#d9473c, #96201f); }
+.rpg-bar-mp .rpg-bar-fill { background: linear-gradient(#4d8fe0, #1f4d9c); }
+.rpg-bar-sp .rpg-bar-fill { background: linear-gradient(#e3c65a, #a8821f); }
+.rpg-bar-xp { height: 4px; margin-top: 8px; }
+.rpg-bar-xp .rpg-bar-fill { background: #b596ec; }
+.rpg-bar-xp span { display: none; }
+/* góc phải dưới: HP dày nhất, MP vừa, SP chỉ là vạch mảnh */
+.rpg-vitals { display: flex; flex-direction: column; gap: 5px; width: 240px; }
+.rpg-vitals .rpg-bar-hp { height: 18px; }
+.rpg-vitals .rpg-bar-hp span { font-size: 13px; line-height: 18px; }
+.rpg-vitals .rpg-bar-sp { height: 5px; }
+.rpg-vitals .rpg-bar-sp span { display: none; }
+
+/* ─── Giữa trên: tên khu vực, trùm ─── */
+.rpg-area { font: 600 17px var(--rpg-title); letter-spacing: 0.08em; white-space: nowrap; color: #f8ecd0; text-shadow: 0 1px 4px #000, 0 0 12px rgba(0, 0, 0, 0.7); }
+.rpg-area::after { content: ''; display: block; height: 1px; margin: 5px -26px 0; background: linear-gradient(90deg, transparent, rgba(240, 210, 140, 0.8), transparent); }
+/* nằm trong ô giữa trên: chừa hai bên cho khung nhân vật và bản đồ */
+.rpg-boss { width: min(520px, calc(100vw - 590px)); text-align: center; }
+.rpg-boss b { font: 600 17px var(--rpg-title); letter-spacing: 0.05em; color: #ffb3a4; text-shadow: 0 1px 4px #000; }
+.rpg-boss .rpg-bar { height: 14px; margin-top: 4px; }
+
+/* ─── Phải: bản đồ nhỏ, nhiệm vụ ─── */
+.rpg-minimap { flex: none; width: 146px; height: 146px; margin: 3px; border-radius: 50%; box-shadow: 0 0 0 1.5px rgba(240, 215, 160, 0.8), inset 0 0 18px #000, 0 4px 14px rgba(0, 0, 0, 0.45); cursor: pointer; }
+.rpg-tracker { flex: 0 1 auto; display: flex; flex-direction: column; gap: 8px; width: 250px; min-height: 0; overflow: hidden; }
+.rpg-tracker div { padding: 3px 11px 4px 0; border-right: 2px solid var(--rpg-gold); background: linear-gradient(270deg, rgba(8, 9, 12, 0.5), transparent); text-align: right; text-shadow: 0 1px 3px #000; }
+.rpg-tracker div.ready { border-color: #7fd86a; }
+.rpg-tracker b { display: block; font-size: 14.5px; font-weight: 600; color: #ffe3a6; }
+.rpg-tracker span { font-size: 13px; color: #e6decf; }
+
+/* ─── Ô vuông: kỹ năng, đồ cầm tay, thuốc ─── */
+.rpg-skill, .rpg-handslot, .rpg-potion {
+  position: relative; display: grid; place-items: center; box-sizing: border-box; padding: 0;
+  border: 1px solid rgba(240, 215, 160, 0.42); border-radius: 6px;
+  background: linear-gradient(160deg, rgba(48, 50, 58, 0.72), rgba(10, 11, 14, 0.8));
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35);
+  color: #f2eadb; cursor: pointer;
+  transition: transform 0.08s, border-color 0.15s, box-shadow 0.15s;
+}
+.rpg-skill:hover, .rpg-handslot:hover, .rpg-potion:hover:not(:disabled) { border-color: rgba(255, 232, 180, 0.9); }
+.rpg-skill:active, .rpg-handslot:active, .rpg-potion:active:not(:disabled) { transform: scale(0.94); }
+.rpg-skill .icon, .rpg-handslot .icon, .rpg-potion .icon { line-height: 1; filter: drop-shadow(0 1px 2px #000); }
+.rpg-skill kbd, .rpg-handslot kbd, .rpg-potion kbd { position: absolute; left: 4px; top: 2px; font: 700 11px/14px var(--rpg-body); color: #f3dfae; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
+.rpg-handslot .qty, .rpg-potion .qty { position: absolute; right: 4px; bottom: 2px; font: 700 13px/14px var(--rpg-body); color: #fff; text-shadow: 0 0 3px #000, 0 1px 2px #000; font-variant-numeric: tabular-nums; }
+
+/* màn hình hẹp: xuống hàng trong ô của mình thay vì tràn sang ô tiện ích */
+.rpg-skills { display: flex; flex-wrap: wrap; gap: 7px; }
+.rpg-skill { width: 54px; height: 54px; overflow: hidden; touch-action: none; }
+.rpg-skill .icon { font-size: 32px; }
+.rpg-skill small { position: absolute; left: 0; right: 0; bottom: 1px; font: 600 11px var(--rpg-body); text-align: center; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
+.rpg-skill.locked { border-color: rgba(240, 215, 160, 0.2); }
+.rpg-skill.locked .icon { filter: grayscale(1) brightness(0.62); opacity: 0.6; }
+.rpg-skill.nomp { border-color: #5a8fd6; }
+.rpg-skill .cd { position: absolute; left: 0; right: 0; bottom: 0; display: grid; place-items: center; background: rgba(4, 5, 8, 0.72); font: 700 17px var(--rpg-body); }
+.rpg-skill-note { margin-bottom: 6px; font-size: 12.5px; color: #ddd3c0; text-shadow: 0 1px 3px #000; }
+
+.rpg-handbar { display: flex; flex-direction: column; align-items: center; gap: 7px; }
+.rpg-held { font-size: 14px; font-weight: 600; white-space: nowrap; text-shadow: 0 1px 3px #000, 0 0 3px #000; }
+.rpg-held kbd { margin-left: 6px; padding: 0 5px; border-radius: 3px; background: var(--rpg-gold); color: var(--rpg-ink); font: 700 12px/17px var(--rpg-body); text-shadow: none; }
+.rpg-held small { margin-left: 5px; font-size: 12.5px; font-weight: 400; color: #ddd3c0; }
+.rpg-hand { display: flex; gap: 6px; }
+.rpg-handslot { width: 52px; height: 52px; }
+.rpg-handslot .icon { font-size: 30px; }
+.rpg-handslot.weapon { margin-right: 10px; }
+.rpg-handslot.on { border-color: #ffe0a0; box-shadow: inset 0 0 14px rgba(255, 205, 120, 0.28), 0 0 0 1px #ffe0a0, 0 0 12px rgba(255, 205, 120, 0.4); transform: translateY(-3px); }
+.rpg-handslot.empty, .rpg-potion.empty { background: rgba(10, 11, 14, 0.34); box-shadow: none; border-color: rgba(240, 215, 160, 0.22); }
+.rpg-handslot.empty.on { border-color: rgba(255, 224, 160, 0.8); box-shadow: 0 0 0 1px rgba(255, 224, 160, 0.45); }
+.rpg-handslot.out .icon { filter: grayscale(1); opacity: 0.45; }
+
+/* thuốc nhanh Q / R: ngay trên thanh HP, canh phải */
+.rpg-potions { display: flex; gap: 7px; }
+.rpg-potion { width: 46px; height: 46px; }
+.rpg-potion .icon { font-size: 28px; }
+.rpg-potion:disabled { cursor: default; opacity: 0.6; }
+
+/* ─── Nổi giữa màn hình ─── */
+.rpg-prompt {
+  position: absolute; left: 50%; bottom: max(22%, 150px); /* luôn nằm trên hàng ô tiện ích ở đáy */
+  transform: translateX(-50%); padding: 8px 18px 8px 10px; border: 1px solid rgba(240, 215, 160, 0.5); border-radius: 4px;
+  background-color: rgba(12, 13, 17, 0.78); color: #f6eedf; font: 600 15px var(--rpg-body); cursor: pointer;
+}
+.rpg-prompt kbd { display: inline-block; min-width: 22px; margin-right: 8px; padding: 0 6px; border-radius: 3px; background: #f0dcae; color: #1c1712; font: 700 13px/21px var(--rpg-body); text-align: center; }
+.rpg-dialogue {
+  position: absolute; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  box-sizing: border-box; width: min(720px, calc(100vw - 32px)); padding: 16px 24px 12px; border-top: 1px solid rgba(240, 215, 160, 0.65); border-radius: 3px;
+  background: linear-gradient(rgba(14, 15, 19, 0.9), rgba(14, 15, 19, 0.96)); box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5); cursor: pointer;
+}
+/* đang nói chuyện thì cất hàng dưới: hộp thoại nằm đúng chỗ đó */
+.rpg-hud:has(.rpg-dialogue) :is(.rpg-cell-bl, .rpg-cell-bc, .rpg-cell-br) { visibility: hidden; }
+.rpg-speaker { font: 600 18px var(--rpg-title); letter-spacing: 0.03em; color: #ffe0a0; }
+.rpg-speaker small { margin-left: 10px; font: 400 13px var(--rpg-body); letter-spacing: 0; color: #b9b0a0; }
+.rpg-dialogue p { margin: 8px 0 6px; font-size: 16.5px; line-height: 1.5; }
+.rpg-dialogue-next { text-align: right; font-size: 13px; color: #d9b873; }
+.rpg-hud .rpg-toast { box-sizing: border-box; width: max-content; max-width: min(520px, calc(100vw - 32px)); padding: 8px 22px; text-align: center; text-wrap: balance; border: 0; border-radius: 3px; background: rgba(12, 13, 17, 0.84); box-shadow: inset 0 -2px 0 var(--rpg-gold); color: #f6eedf; animation: rpg-toast 2.4s forwards; }
+.rpg-hud .rpg-toast.bad { box-shadow: inset 0 -2px 0 #e06a50; }
+/* điện thoại nằm ngang: chừa khung nhân vật (trái) và bản đồ nhỏ (phải) */
+@media (min-width: 701px) and (max-width: 1040px) { .rpg-hud .rpg-toast { max-width: calc(100vw - 510px); padding: 8px 14px; } }
+@keyframes rpg-toast { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+.rpg-tip {
+  position: absolute; left: 50%; top: 64px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px;
+  max-width: min(560px, calc(100vw - 32px)); padding: 9px 12px 9px 14px; border-left: 2px solid #ffd98a; border-radius: 3px;
+  background: rgba(12, 13, 17, 0.8); font-size: 14.5px; line-height: 1.4; pointer-events: auto;
+}
+.rpg-tip .rpg-glyph { flex: none; font-size: 22px; }
+.rpg-tip .rpg-btn { flex: none; }
+/* đang có mẹo thì thông báo ngắn hiện bên dưới, không đè lên */
+.rpg-hud:has(.rpg-tip) .rpg-toast { top: 150px; }
+
+/* ─── Nhãn trong thế giới ─── */
+.rpg-labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 5; }
+.rpg-labels > span { position: absolute; left: 0; top: 0; font: 700 18px var(--rpg-body); text-shadow: 0 1px 3px #000, 0 0 2px #000; white-space: nowrap; }
+.rpg-labels > span.big { font-size: 26px; }
+/* trên đầu quái: tên + cấp, thanh máu bên dưới khi đã mất máu */
+.rpg-mobtag {
+  position: absolute; left: 0; top: 0; display: none; flex-wrap: wrap; justify-content: center; align-items: baseline;
+  gap: 0 5px; width: 140px; font: 600 13px var(--rpg-body); color: #f4efe4; white-space: nowrap;
+  text-shadow: 0 1px 2px #000, 0 0 3px rgba(0, 0, 0, 0.9);
+}
+.rpg-mobtag.elite span { color: #ffd35a; }
+.rpg-mobtag b { font-weight: 700; font-size: 11px; color: #d9e6c8; }
+.rpg-mobtag b.tough { color: #ffc24a; }
+.rpg-mobtag b.hard { color: #ff6a5a; }
+.rpg-mobtag b.easy { color: #a7a7a7; }
+.rpg-mobbar { flex-basis: 100%; max-width: 78px; height: 7px; margin-top: 3px; box-sizing: border-box; border: 1px solid rgba(0, 0, 0, 0.85); border-radius: 2px; background: rgba(20, 12, 10, 0.75); display: none; }
+.rpg-mobbar i { display: block; height: 100%; background: linear-gradient(#ee6a58, #b52f28); }
+.rpg-mobtag.elite .rpg-mobbar { max-width: 96px; border-color: #d3a955; }
+/* tên đồ nhặt được / thảo dược (màu đặt theo độ hiếm từ JS) */
+.rpg-itemtag { position: absolute; left: 0; top: 0; display: none; padding: 1px 6px; border-radius: 3px; background: rgba(12, 13, 17, 0.55); font: 600 12px var(--rpg-body); white-space: nowrap; text-shadow: 0 1px 2px #000; }
+
+/* ─── Màn hình nhỏ / cảm ứng ─── */
+@media (pointer: coarse), (max-width: 760px) {
+  .rpg-vitals { width: 170px; }
+  /* thuốc + HP/MP/SP nằm trên nút hành động tròn (78 px, cách đáy 28 px) */
+  .rpg-cell-br { margin-bottom: 96px; }
+  .rpg-handslot { width: 46px; height: 46px; }
+  .rpg-handslot .icon { font-size: 26px; }
+  .rpg-held { font-size: 12px; }
+  .rpg-mobtag, .rpg-itemtag { font-size: 11px; }
+}
+@media (max-width: 760px) {
+  .rpg-status { width: 180px; }
+  .rpg-area { font-size: 13px; }
+  .rpg-tracker { width: 200px; }
+  .rpg-minimap { width: 100px; height: 100px; }
+}
+@media (max-width: 640px) {
+  .rpg-dialogue { bottom: 120px; }
+}
+/* điện thoại nhỏ nằm ngang: mẹo lọt giữa khung nhân vật và bản đồ */
+@media (max-height: 480px) and (max-width: 760px) and (orientation: landscape) {
+  .rpg-hud .rpg-tip { left: 212px; right: 130px; top: 48px; max-width: none; transform: none; box-sizing: border-box; padding: 5px 9px; font-size: 12px; }
+}
+/* điện thoại nằm ngang: cột phải thấp, chỉ đủ chỗ cho tên một nhiệm vụ */
+@media (max-height: 480px) {
+  .rpg-area::after { margin-left: 0; margin-right: 0; }
+  .rpg-tracker div:nth-child(n + 2), .rpg-tracker span { display: none; }
+}
+/* điện thoại dọc: tên khu vực xuống dưới khung nhân vật, ô tiện ích thành một hàng riêng ở đáy, nút đánh nhấc lên trên hàng đó */
+@media (max-width: 560px) and (orientation: portrait) {
+  .rpg-layout { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr) auto auto; }
+  .rpg-cell-tl { grid-area: 1 / 1; }
+  .rpg-cell-tc { grid-area: 2 / 1; justify-self: start; align-items: flex-start; }
+  .rpg-area::after { margin-left: 0; }
+  .rpg-right { grid-area: 1 / 2 / 3 / 3; }
+  .rpg-cell-bl { grid-area: 3 / 1; }
+  .rpg-cell-br { grid-area: 3 / 2; }
+  .rpg-cell-bc { grid-area: 4 / 1 / 5 / 3; }
+  .rpg-skills { max-width: 122px; }
+  .rpg-prompt { bottom: 330px; }
+  body:has(.rpg-hud) .action-btn { bottom: 104px; }
+}

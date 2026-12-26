@@ -18,7 +18,7 @@ const H = 5
 const FRONT = WALL_Z - 0.6
 const X1 = OUT.x1 + 4
 /** Tháp tròn hai bên cổng */
-const TOWER = { x: GATE_HALF + 1.8, r: 1.9, h: 8.2 }
+export const TOWER = { x: GATE_HALF + 1.8, r: 1.9, h: 8.2 }
 /** Tháp canh vuông dọc tường (đối xứng hai bên) */
 const WATCH = { xs: [19, 36, 53], half: 1.8, front: FRONT - 1, h: 6.8 }
 const ARCH = { r: 2, spring: 2.2 }
@@ -29,17 +29,28 @@ export const DOOR = { r: ARCH.r, z: WALL_Z + 0.1 }
 const STONE = '#bdb3a2'
 const TRIM = '#d8cebb'
 const BASE = '#938a7c'
-const LEAF = new THREE.IcosahedronGeometry(1, 0)
+const LEAF = new THREE.TetrahedronGeometry(1.25, 0)
+const IVY = new THREE.Color()
 
-type Palette = { roof: THREE.Color; awning: string }
+export type Palette = { roof: THREE.Color; awning: string }
 
 /** Trụ đá có UV tính theo mét để gạch không bị kéo giãn */
-function drum(k: Kit, color: string, x: number, y: number, r: number, h: number, r2 = r) {
+function drum(k: Kit, color: string, x: number, y: number, r: number, h: number, r2 = r, mat: GuildMat = 'stone') {
   const g = new THREE.CylinderGeometry(r2, r, h, 18)
   const uv = g.getAttribute('uv')
   // chỉ mặt bên; hai nắp giữ nguyên
   for (let i = 0; i < 19 * 2; i++) uv.setXY(i, uv.getX(i) * Math.round(Math.PI * r), (uv.getY(i) * h) / 2)
-  k.add('stone', g, color, at(x, y + h / 2, WALL_Z))
+  k.add(mat, g, color, at(x, y + h / 2, WALL_Z))
+}
+
+/** Hàng con sơn đá đỡ lan can nhô ra */
+function corbels(k: Kit, x0: number, x1: number, y: number, z: number, step = 0.95) {
+  const n = Math.max(2, Math.round((x1 - x0) / step))
+  for (let i = 0; i < n; i++) {
+    const x = x0 + ((i + 0.5) * (x1 - x0)) / n
+    box(k, 'plaster', TRIM, x - 0.13, x + 0.13, y - 0.34, y, z - 0.2, z)
+    box(k, 'plaster', '#a59b8b', x - 0.13, x + 0.13, y - 0.6, y - 0.34, z - 0.1, z)
+  }
 }
 
 /** Hàng răng cưa dọc trục x, có phiến đá đậy trên đầu */
@@ -50,13 +61,13 @@ function merlons(k: Kit, x0: number, x1: number, y: number, z0: number, z1: numb
     const a = x0 + i * step + step * 0.2
     const b = a + step * 0.6
     box(k, 'stone', STONE, a, b, y, y + 0.75, z0, z1)
-    box(k, 'stone', TRIM, a - 0.06, b + 0.06, y + 0.75, y + 0.88, z0 - 0.06, z1 + 0.06)
+    box(k, 'plaster', TRIM, a - 0.06, b + 0.06, y + 0.75, y + 0.88, z0 - 0.06, z1 + 0.06)
   }
 }
 
 /** Khe bắn tên có viền đá sáng */
 function slit(k: Kit, x: number, y: number, z: number) {
-  box(k, 'stone', TRIM, x - 0.26, x + 0.26, y - 0.65, y + 0.65, z - 0.06, z)
+  box(k, 'plaster', TRIM, x - 0.26, x + 0.26, y - 0.65, y + 0.65, z - 0.06, z)
   box(k, 'paint', '#1c1a1d', x - 0.1, x + 0.1, y - 0.5, y + 0.5, z - 0.08, z)
 }
 
@@ -77,15 +88,25 @@ function torch(k: Kit, x: number, y: number, z: number) {
   ball(k, 'fire', C.fire, x, y + 0.18, z - 0.35, 0.16, 1.7)
 }
 
-function curtain(k: Kit, x0: number, x1: number) {
+/** Đoạn tường: chân loe, trụ ốp có mái dốc, khe bắn tên, hàng con sơn, lan can răng cưa */
+export function curtain(k: Kit, x0: number, x1: number) {
   const back = WALL_Z + 0.6
   box(k, 'stone', STONE, x0, x1, 0, H, FRONT, back)
-  // chân tường loe, gờ đá dưới lan can
-  box(k, 'stone', BASE, x0, x1, 0, 0.55, FRONT - 0.3, FRONT)
-  box(k, 'stone', BASE, x0, x1, 0.55, 0.95, FRONT - 0.15, FRONT)
-  box(k, 'stone', TRIM, x0, x1, H - 0.55, H - 0.3, FRONT - 0.16, FRONT)
-  box(k, 'stone', STONE, x0, x1, H - 0.3, H + 0.25, FRONT - 0.12, FRONT + 0.3)
-  merlons(k, x0, x1, H + 0.25, FRONT - 0.12, FRONT + 0.3)
+  box(k, 'stone', BASE, x0, x1, 0, 0.7, FRONT - 0.3, FRONT)
+  // mặt trên chân tường vát xuống cho nước chảy
+  k.add('plaster', new THREE.BoxGeometry(x1 - x0, 0.09, 0.42), '#9c9282', at((x0 + x1) / 2, 0.76, FRONT - 0.13, -0.5))
+  const n = Math.max(1, Math.round((x1 - x0) / 6.2))
+  const step = (x1 - x0) / n
+  for (let i = 0; i < n; i++) {
+    const x = x0 + (i + 0.5) * step
+    box(k, 'stone', STONE, x - 0.55, x + 0.55, 0, H - 1.5, FRONT - 0.42, FRONT)
+    k.add('plaster', new THREE.BoxGeometry(1.2, 0.1, 0.66), TRIM, at(x, H - 1.32, FRONT - 0.2, -0.75))
+    if (i < n - 1) slit(k, x + step / 2, 2.7, FRONT)
+  }
+  corbels(k, x0, x1, H - 0.25, FRONT)
+  box(k, 'plaster', TRIM, x0, x1, H - 0.25, H - 0.1, FRONT - 0.26, FRONT + 0.2)
+  box(k, 'stone', STONE, x0, x1, H - 0.1, H + 0.35, FRONT - 0.22, FRONT + 0.25)
+  merlons(k, x0, x1, H + 0.35, FRONT - 0.22, FRONT + 0.25)
 }
 
 function watchTower(k: Kit, x: number, p: Palette, flag: boolean) {
@@ -97,15 +118,16 @@ function watchTower(k: Kit, x: number, p: Palette, flag: boolean) {
   for (let i = 0; i < 9; i++) {
     const y = 0.8 + i * 0.62
     const s = i % 2 ? 0.55 : 0.34
-    for (const e of [-1, 1]) box(k, 'stone', TRIM, x + e * (w + 0.05), x + e * (w - s), y, y + 0.55, z - 0.05, z + 0.3)
+    for (const e of [-1, 1]) box(k, 'plaster', i % 2 ? TRIM : '#b9ae9c', x + e * (w + 0.05), x + e * (w - s), y, y + 0.55, z - 0.05, z + 0.3)
   }
-  box(k, 'stone', TRIM, x - w - 0.2, x + w + 0.2, h, h + 0.3, z - 0.2, back + 0.2)
+  corbels(k, x - w, x + w, h, z, 0.7)
+  box(k, 'plaster', TRIM, x - w - 0.2, x + w + 0.2, h, h + 0.3, z - 0.2, back + 0.2)
   merlons(k, x - w - 0.2, x + w + 0.2, h + 0.3, z - 0.2, z + 0.2)
   if (flag) banner(k, x, h - 0.5, z, p.awning, 1.2, 3.2)
   else for (const y of [2.6, 5]) slit(k, x, y, z)
 }
 
-function gate(k: Kit, p: Palette, doors = true) {
+export function gate(k: Kit, p: Palette, doors = true) {
   const { r, spring } = ARCH
   const top = 6.6
   const z0 = FRONT - 0.2
@@ -127,9 +149,9 @@ function gate(k: Kit, p: Palette, doors = true) {
   for (let i = 0; i < n; i++) {
     const a = ((i + 0.5) / n) * Math.PI
     const key = i === (n - 1) / 2
-    k.add('stone', new THREE.BoxGeometry(key ? 0.75 : 0.5, 0.44, 0.3), i % 2 ? TRIM : '#9d9485', at(Math.cos(a) * (r + 0.2), spring + Math.sin(a) * (r + 0.2), z0 - 0.06, 0, 0, a))
+    k.add('plaster', new THREE.BoxGeometry(key ? 0.78 : 0.56, 0.48, 0.34), i % 2 ? TRIM : '#9d9485', at(Math.cos(a) * (r + 0.2), spring + Math.sin(a) * (r + 0.2), z0 - 0.06, 0, 0, a))
   }
-  box(k, 'stone', TRIM, -GATE_HALF, GATE_HALF, top, top + 0.25, z0 - 0.15, z1)
+  box(k, 'plaster', TRIM, -GATE_HALF, GATE_HALF, top, top + 0.25, z0 - 0.15, z1)
   merlons(k, -GATE_HALF, GATE_HALF, top + 0.25, z0 - 0.15, z0 + 0.25)
 
   // hai cánh cổng gỗ lùi vào trong vòm (phần vòm trên bị khối đá che mép)
@@ -139,9 +161,9 @@ function gate(k: Kit, p: Palette, doors = true) {
     const x = s * TOWER.x
     drum(k, BASE, x, 0, TOWER.r + 0.25, 0.8, TOWER.r + 0.05)
     drum(k, STONE, x, 0.8, TOWER.r, TOWER.h - 0.8)
-    drum(k, TRIM, x, 4.6, TOWER.r + 0.08, 0.25)
+    drum(k, TRIM, x, 4.6, TOWER.r + 0.08, 0.25, TOWER.r + 0.08, 'plaster')
     // tầng trên loe ra, đỡ mái
-    drum(k, TRIM, x, TOWER.h - 0.4, TOWER.r, 0.4, TOWER.r + 0.3)
+    drum(k, TRIM, x, TOWER.h - 0.4, TOWER.r, 0.4, TOWER.r + 0.3, 'plaster')
     drum(k, STONE, x, TOWER.h, TOWER.r + 0.3, 1.1)
     for (const a of [-0.7, 0, 0.7]) box(k, 'paint', '#1c1a1d', x + Math.sin(a) * 2.2 - 0.17, x + Math.sin(a) * 2.2 + 0.17, TOWER.h + 0.25, TOWER.h + 0.85, WALL_Z - Math.cos(a) * 2.2 - 0.06, WALL_Z - Math.cos(a) * 2.2 + 0.1)
     k.add('roof', new THREE.ConeGeometry(TOWER.r + 0.75, 3.8, 18), p.roof, at(x, TOWER.h + 3, WALL_Z))
@@ -163,7 +185,7 @@ function doorLeaf(k: Kit, s: -1 | 1) {
   for (let i = 0; i < 4; i++) {
     const a = i * (r / 4)
     const x0 = e > 0 ? a : -a - r / 4
-    box(k, 'paint', (i + (s > 0 ? 1 : 0)) % 2 ? '#a06a3c' : '#87572f', x0 + 0.015, x0 + r / 4 - 0.015, 0, spring + r, dz, dz + 0.16)
+    box(k, 'wood', (i + (s > 0 ? 1 : 0)) % 2 ? '#a87f58' : '#96704c', x0 + 0.015, x0 + r / 4 - 0.015, 0, spring + r, dz, dz + 0.16)
   }
   const [b0, b1] = e > 0 ? [0, r] : [-r, 0]
   for (const y of [0.7, 2, 3.2]) box(k, 'brass', C.iron, b0, b1, y, y + 0.16, dz - 0.05, dz)
@@ -216,14 +238,23 @@ function greenery(k: Kit) {
     const x = (i % 2 ? 1 : -1) * (7.5 + rand() * (X1 - 9))
     if (WATCH.xs.some((w) => Math.abs(Math.abs(x) - w) < WATCH.half + 0.6)) continue
     const r = 0.35 + rand() * 0.4
-    ball(k, 'paint', green[i % 3], x, r * 0.5, FRONT - 0.45, r, 0.85)
-    if (i % 3 === 0) ball(k, 'paint', ['#d94f5c', '#f2c14e', '#f6f1e9'][i % 9 === 0 ? 0 : i % 2 ? 1 : 2], x + 0.15, r * 1.25, FRONT - 0.6, 0.1)
-    // dây leo bò lên tường
+    for (let j = 0; j < 26; j++) {
+      const a = rand() * 6.28
+      const d = Math.sqrt(rand()) * r * 1.3
+      const w = 0.1 + rand() * 0.12
+      IVY.set(green[(i + j) % 3]).multiplyScalar(0.65 + rand() * 0.8)
+      k.add('paint', LEAF, '#' + IVY.getHexString(), at(x + Math.cos(a) * d, 0.08 + rand() * r * 1.3 * (1 - d / (r * 1.6)), FRONT - 0.75 + Math.sin(a) * d * 0.55, rand() * 3, rand() * 3, 0, w, w * 0.35, w * 1.3))
+    }
+    if (i % 3 === 0) ball(k, 'paint', ['#d94f5c', '#f2c14e', '#f6f1e9'][i % 9 === 0 ? 0 : i % 2 ? 1 : 2], x + 0.15, r * 1.3, FRONT - 0.85, 0.07)
+    // dây leo: lá nhỏ áp sát tường, thưa dần lên cao, sắc xanh thay đổi từng lá
     if (i % 4 === 0)
-      for (let j = 0; j < 60; j++) {
-        const u = (j / 60) ** 1.4
-        const w = 0.13 + rand() * 0.13
-        k.add('paint', LEAF, green[(i + j) % 3], at(x + (rand() - 0.5) * 2.2 * (1 - u * 0.75) + Math.sin(u * 5 + i) * 0.35, 0.2 + u * 4.2, FRONT - 0.03, 0, 0, rand() * 3, w, w * 1.3, 0.09))
+      for (let j = 0; j < 150; j++) {
+        const u = (j / 150) ** 1.3
+        const w = 0.07 + rand() * 0.07
+        const spread = 2.6 * (1 - u * 0.7)
+        const px = x + (rand() - 0.5) * spread + Math.sin(u * 5 + i) * 0.4
+        IVY.set(green[(i + j) % 3]).multiplyScalar(0.7 + rand() * 0.75)
+        k.add('paint', LEAF, '#' + IVY.getHexString(), at(px, 0.9 + u * 3.6, FRONT - 0.03, rand() * 0.8, rand() * 0.8, rand() * 3, w, w * 1.25, 0.03))
       }
   }
 }
@@ -304,7 +335,7 @@ function gatehouse(k: Kit) {
   box(k, 'stone', TRIM, -r, r, top - 0.35, top, dz - 0.1, z1)
   for (let i = 0; i < 8; i++) {
     const a = -r + i * (r / 4)
-    box(k, 'paint', i % 2 ? '#7a4d2a' : '#6a4224', a + 0.015, a + r / 4 - 0.015, 0, top - 0.35, dz, dz + 0.16)
+    box(k, 'wood', i % 2 ? '#8f6b49' : '#80603f', a + 0.015, a + r / 4 - 0.015, 0, top - 0.35, dz, dz + 0.16)
   }
   for (const y of [0.8, 2.1, 3.3]) box(k, 'brass', C.iron, -r, r, y, y + 0.16, dz - 0.05, dz)
   box(k, 'brass', C.iron, -0.03, 0.03, 0, top - 0.35, dz - 0.06, dz)

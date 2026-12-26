@@ -21,6 +21,8 @@ export type MapPlace = {
   side?: -1 | 1
   /** toạ độ x của mép mà nhãn bên cạnh phải nằm ngoài */
   edgeX?: number
+  /** nơi quan trọng (thành phố): tên chữ hoa lớn hơn */
+  major?: boolean
   /** biểu tượng nhỏ, không có nền tròn (quặng, thảo dược) */
   small?: boolean
   /** chỉ vẽ khi tỉ lệ (px / m) ≥ minScale / < maxScale (bản đồ lớn: zoom gần mới hiện chi tiết) */
@@ -39,6 +41,8 @@ export type MapLayer = {
   trees: MapTree[]
   /** rừng sinh theo vùng đang xem (bản đồ thế giới): cây trong khung (x0..x1, z0..z1), mỗi cây đại diện ô `step` m */
   forest?: (x0: number, x1: number, z0: number, z1: number, step: number) => MapTree[]
+  /** nền địa hình vẽ sẵn, phủ kín khung cx ± w/2, cz ± h/2; `ms` = thời gian cho phép tính thêm chi tiết */
+  terrain?: (ms: number) => HTMLCanvasElement
   /** tường bao, chừa cổng ở cạnh nam */
   wall?: { rect: Rect; gateX: number; gateHalf: number }
   water?: { x: number; z: number; r: number }
@@ -62,11 +66,11 @@ const HALL: Rect = { x0: Math.min(g0.x, g1.x), x1: Math.max(g0.x, g1.x), z0: Mat
 const HALL_AT = { x: (HALL.x0 + HALL.x1) / 2, z: (HALL.z0 + HALL.z1) / 2 }
 
 const TOWN_RECTS: MapRect[] = [
-  { ...WALLS_RECT, color: '#a9bd7c', kind: 'ground' },
-  { ...MARKET_RECT, color: '#d9c8a2', kind: 'ground' },
-  { ...STREET_RECT, color: '#c6b28a', kind: 'ground' },
-  { x0: STREET.cx - 13, x1: STREET.cx + 13, z0: GATE_Z, z1: GATE_Z + 4, color: '#c6b28a', kind: 'ground' },
-  { ...PLAZA_RECT, color: '#e0d0ab', kind: 'ground' },
+  { ...WALLS_RECT, color: '#a3a873', kind: 'ground' },
+  { ...MARKET_RECT, color: '#cdbb93', kind: 'ground' },
+  { ...STREET_RECT, color: '#b39f78', kind: 'ground' },
+  { x0: STREET.cx - 13, x1: STREET.cx + 13, z0: GATE_Z, z1: GATE_Z + 4, color: '#b39f78', kind: 'ground' },
+  { ...PLAZA_RECT, color: '#d6c49c', kind: 'ground' },
   { ...HALL, color: '#4d6c84', kind: 'building' },
   ...LOTS.map((l) => {
     const p = lotPlacement(l)

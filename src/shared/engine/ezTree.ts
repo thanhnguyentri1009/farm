@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { Tree } from '@dgreenheck/ez-tree'
 import { IS_MOBILE } from './config'
+import { seeThrough } from './seeThrough'
 
 /*
  * Cây thật sinh bằng ez-tree (cành có vỏ, lá PBR) dùng chung cho nông trại và thị trấn RPG.
@@ -18,6 +19,9 @@ export function tickWind(elapsed: number) {
   windTime.value = elapsed
 }
 
+/** Nắng xuyên lá (0 = tắt). RPG bật trong world/sky/film.ts; nông trại giữ nguyên màu lá đã cân sẵn */
+export const leafSun = { value: 0 }
+
 /** Vật liệu lá có gió, hỗ trợ instancing (bản gốc của ez-tree bỏ qua instanceMatrix) */
 export function leafMaterial(src: THREE.MeshPhongMaterial, roughness = 0.75) {
   const mat = new THREE.MeshStandardMaterial({
@@ -29,6 +33,15 @@ export function leafMaterial(src: THREE.MeshPhongMaterial, roughness = 0.75) {
   })
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = windTime
+    shader.uniforms.uLeafSun = leafSun
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLeafSun;').replace(
+      '#include <lights_fragment_end>',
+      /* glsl */ `#include <lights_fragment_end>
+      #if NUM_DIR_LIGHTS > 0
+        float thru = pow(max(0.0, dot(-normalize(vViewPosition), directionalLights[0].direction)), 2.0);
+        reflectedLight.indirectDiffuse += directionalLights[0].color * diffuseColor.rgb * vec3(1.0, 1.05, 0.6) * (0.055 + 0.16 * thru) * uLeafSun;
+      #endif`,
+    )
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uTime;')
       .replace(
@@ -81,8 +94,8 @@ export function buildTreeTemplate(preset: string, seed: number, leafRoughness?: 
   const box = new THREE.Box3().setFromObject(tree)
   return {
     height: box.max.y - box.min.y,
-    branches: { geometry: tree.branchesMesh.geometry, material: tree.branchesMesh.material as THREE.Material },
-    leaves: { geometry: tree.leavesMesh.geometry, material: leafMaterial(tree.leavesMesh.material as THREE.MeshPhongMaterial, leafRoughness) },
+    branches: { geometry: tree.branchesMesh.geometry, material: seeThrough(tree.branchesMesh.material as THREE.Material) },
+    leaves: { geometry: tree.leavesMesh.geometry, material: seeThrough(leafMaterial(tree.leavesMesh.material as THREE.MeshPhongMaterial, leafRoughness)) },
   }
 }
 

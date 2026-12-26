@@ -36,7 +36,7 @@ export type Look = {
   beard?: boolean
 }
 
-export type LookId = 'warrior' | 'ranger' | 'mage' | 'assassin' | 'guardian' | 'summoner' | 'healer' | 'guard' | 'smith' | 'merchant' | 'scholar' | 'traveler' | 'villager' | 'villager2'
+export type LookId = 'warrior' | 'ranger' | 'mage' | 'assassin' | 'guardian' | 'summoner' | 'healer' | 'guard' | 'armorer' | 'smith' | 'merchant' | 'scholar' | 'elder' | 'matron' | 'traveler' | 'villager' | 'villager2'
 
 const STEEL = '#c9ced6'
 
@@ -121,6 +121,14 @@ export const LOOKS: Record<LookId, Look> = {
     pal: { main: '#2f4f7a', second: '#24406a', trim: '#e0c070', leather: '#4e3420', pants: '#2e2c30', boots: '#2e2218', metal: STEEL },
     head: 'helmet',
   },
+  armorer: {
+    build: 'f',
+    skin: '#d9a07c',
+    hair: { style: 'bob', color: '#a8703a', tip: '#c89058' },
+    eyes: '#5a4030',
+    outfit: 'guard',
+    pal: { main: '#2f4f7a', second: '#24406a', trim: '#e0c070', leather: '#4e3420', pants: '#2e2c30', boots: '#2e2218', metal: STEEL },
+  },
   smith: {
     build: 'm',
     skin: '#c98d68',
@@ -147,6 +155,22 @@ export const LOOKS: Record<LookId, Look> = {
     outfit: 'scholar',
     pal: { main: '#5a2e5e', second: '#3e1e44', trim: '#d6b25e', leather: '#4a3426', pants: '#2e2632', boots: '#2a2028', metal: '#d6b25e' },
     beard: true,
+  },
+  elder: {
+    build: 'f',
+    skin: '#f0caa8',
+    hair: { style: 'bob', color: '#b8b4ae', tip: '#e0dcd6' },
+    eyes: '#4a6a8a',
+    outfit: 'scholar',
+    pal: { main: '#50623e', second: '#3c4a30', trim: '#d6b25e', leather: '#4a3426', pants: '#2e2632', boots: '#2a2028', metal: '#d6b25e' },
+  },
+  matron: {
+    build: 'f',
+    skin: '#eab995',
+    hair: { style: 'bob', color: '#5a3420', tip: '#8a5634' },
+    eyes: '#7a4a2a',
+    outfit: 'merchant',
+    pal: { main: '#e8dcc0', second: '#2f6a68', trim: '#d8b060', leather: '#6a4628', pants: '#5a4a6a', boots: '#4a3020', metal: '#c0a060' },
   },
   traveler: {
     build: 'm',

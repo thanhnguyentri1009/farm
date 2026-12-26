@@ -1,3 +1,4 @@
+import { Glyph } from './Glyph'
 import { ItemIcon } from './ItemIcon'
 import { returnHome, applyItem } from './itemActions'
 import { useState } from 'react'
@@ -25,6 +26,8 @@ import { CaveChest, CaveConquest } from './dungeons/CaveChest'
 import { CaveDefeat, CaveFloorDone, CaveSummary } from './dungeons/CavePanels'
 import { Codex } from './dungeons/Codex'
 import { DUNGEONS } from '../data/dungeons'
+import { mouthOf } from '../data/dungeons/forest'
+import { devGoToMouth } from '../dev/teleport'
 import './dungeons/cave.css'
 import { enterCave } from '../world/dungeons/caveRun'
 
@@ -32,7 +35,7 @@ import { enterCave } from '../world/dungeons/caveRun'
  * Cửa sổ của người chơi: túi đồ, nhân vật, nhiệm vụ, menu, bảng dev.
  */
 
-const SLOTS: [EquipSlot, string][] = [['weapon', '🗡️ Weapon'], ['head', '⛑️ Head'], ['body', '🥋 Body'], ['feet', '🥾 Feet'], ['ring', '💍 Ring'], ['relic', '🏺 Relic']]
+const SLOTS: [EquipSlot, string][] = [['weapon', 'Weapon'], ['head', 'Head'], ['body', 'Body'], ['feet', 'Feet'], ['ring', 'Ring'], ['relic', 'Relic']]
 
 /** 5 ô tiện ích (phím 1–5): bấm ô khi đang chọn một món trong túi = đặt món đó vào; bấm ô có món = chọn để xem / bỏ ra */
 function HandRow({ selId, onPick }: { selId: string | null; onPick: (i: number) => void }) {
@@ -177,7 +180,7 @@ function QuestPanel() {
           <div key={p.id} className="rpg-card">
             <b>{d.title}</b> <span className="rpg-tag">{RANKS[d.rank]}</span>
             <p>{d.goal}</p>
-            <p className="rpg-muted">📍 {d.where}</p>
+            <p className="rpg-muted"><Glyph icon="📍" /> {d.where}</p>
             <p>{p.status === 'ready' ? 'Ready — turn in at any guild reception ✔' : `Progress ${p.count}/${d.qty}`}</p>
             <button className="rpg-btn small" onClick={() => act((g) => abandon(g, p.id), { save: true })}>Abandon</button>
           </div>
@@ -254,10 +257,13 @@ function DevPanel() {
         </select>
         <button className="rpg-btn" onClick={() => run((s) => void addAll(s.bag, [freshItem(s, id, itemDef(id).stack > 1 ? 10 : 1)]), `Added ${itemDef(id).name}`)}>Add</button>
       </div>
-      {DUNGEONS.filter((d) => d.open).map((d) => (
+      <h3>Dungeons</h3>
+      <p className="rpg-muted">Teleport puts you outside the entrance. A number starts that floor directly.</p>
+      {DUNGEONS.filter((d) => d.open || mouthOf(d.id)).map((d) => (
         <div key={d.id} className="rpg-row wrap">
-          <b>{d.name}:</b>
-          {Array.from({ length: 10 }, (_, i) => <button key={i} className="rpg-btn small" onClick={() => enterCave(d.id, i + 1)}>{i + 1}</button>)}
+          <b>{d.name}{d.open ? '' : ' (sealed)'}:</b>
+          {mouthOf(d.id) && <button className="rpg-btn small primary" onClick={() => devGoToMouth(d.id)}>Teleport</button>}
+          {d.open && Array.from({ length: 10 }, (_, i) => <button key={i} className="rpg-btn small" onClick={() => enterCave(d.id, i + 1)}>{i + 1}</button>)}
         </div>
       ))}
       <p className="rpg-muted">{clockText(game.clock)} · level {game.level} · {game.gold} gold</p>
@@ -296,7 +302,7 @@ export function RunSummary() {
     <div className="rpg-window-back" onClick={close}>
       <div className="rpg-panel" onClick={(e) => e.stopPropagation()}>
         <header className="rpg-shop-head">
-          <h2>{s.victory ? '🏆 ' : ''}{s.title}</h2>
+          <h2>{s.victory && <Glyph icon="🏆" />} {s.title}</h2>
         </header>
         <div className="rpg-panel-body">
           <ul className="rpg-stats">

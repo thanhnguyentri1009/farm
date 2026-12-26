@@ -1,3 +1,4 @@
+import { Glyph } from '../Glyph'
 import { useMemo, useState, type KeyboardEvent } from 'react'
 import { itemDef, type ArmorKind } from '../../data/items'
 import { type PriceKind, buy, buyBack, buyPrice, cannotSell, junkIndexes, needsConfirm, sell, sellMany, sellPrice } from '../../systems/economy'
@@ -41,7 +42,7 @@ function Toolbar({ q, setQ, sort, setSort, extra }: { q: string; setQ: (s: strin
   )
 }
 
-const SLOT_LABEL: Record<ArmorKind, string> = { head: '⛑️ Helm', body: '🥋 Armor', feet: '🥾 Boots' }
+const SLOT_LABEL: Record<ArmorKind, string> = { head: 'Helm', body: 'Armor', feet: 'Boots' }
 
 export function BuyTab({ stock, trader = false, armorDoll = false, quick }: { stock: string[]; trader?: PriceKind; armorDoll?: boolean; quick?: number[] }) {
   const game = useRpg((s) => s.game)
@@ -107,7 +108,7 @@ export function BuyTab({ stock, trader = false, armorDoll = false, quick }: { st
         />
         {armorDoll && (
           <div className="rpg-doll">
-            <span className="rpg-doll-figure">🧍</span>
+            <span className="rpg-doll-figure"><Glyph icon="🧍" /></span>
             {(['head', 'body', 'feet'] as ArmorKind[]).map((k) => (
               <button key={k} className={`rpg-btn small${slot === k ? ' on' : ''}`} onClick={() => setSlot(slot === k ? null : k)}>
                 {SLOT_LABEL[k]}

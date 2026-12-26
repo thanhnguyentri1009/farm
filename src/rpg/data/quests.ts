@@ -11,7 +11,7 @@ import { MONSTERS, zoneMonsters } from './monsters'
 export const RANKS = ['F', 'E', 'D', 'C', 'B', 'A', 'S'] as const
 export const RANK_INFO = [
   { points: 0, level: 1, trial: '', trialText: '', xp: 40, gold: 50, gp: 10 },
-  { points: 50, level: 3, trial: 'grotto-1', trialText: 'Clear floor 3 of the Slime Grotto', xp: 150, gold: 120, gp: 20 },
+  { points: 50, level: 3, trial: 'grotto-1', trialText: 'Clear floor 3 of the Deepwood Dungeon', xp: 150, gold: 120, gp: 20 },
   { points: 150, level: 6, trial: 'boss-slime-king', trialText: 'Defeat the Slime King', xp: 400, gold: 250, gp: 35 },
   { points: 350, level: 12, trial: 'boss-goblin-chief', trialText: 'Defeat the Goblin Chieftain', xp: 800, gold: 500, gp: 55 },
   { points: 700, level: 17, trial: 'boss-golem', trialText: 'Defeat the Ancient Stone Golem', xp: 1500, gold: 900, gp: 80 },
@@ -59,12 +59,12 @@ export const QUESTS: QuestDef[] = [
   q({ id: 'e-horns', rank: 1, city: 'deerbrook', kind: 'gather', title: 'Horn Collector', goal: 'Bring 5 Rabbit Horns', where: 'Deerbrook outskirts', level: 3, item: 'mat-rabbit-horn', qty: 5 }),
   q({ id: 'e-escort', rank: 1, city: 'deerbrook', kind: 'talk', title: 'A Quiet Escort', goal: 'Walk old Tobin’s letter to the coach station and hand it to Rolf', where: 'Deerbrook coach station', level: 2, qty: 1, npcs: ['coach'] }),
   q({ id: 'e-lostpack', rank: 1, city: 'deerbrook', kind: 'explore', title: 'The Lost Pack', goal: 'Find the merchant’s lost pack in the outskirts', where: 'Deerbrook outskirts, near the old windmill', level: 2, spot: 'lost-pack', item: 'quest-lost-pack', qty: 1 }),
-  q({ id: 'e-grotto2', rank: 1, city: 'deerbrook', kind: 'dungeon', title: 'Deeper into the Grotto', goal: 'Clear floor 2 of the Slime Grotto', where: 'Slime Grotto', level: 4, dungeon: 'deerbrook', floor: 2, qty: 1 }),
+  q({ id: 'e-grotto2', rank: 1, city: 'deerbrook', kind: 'dungeon', title: 'Deeper into the Deepwood', goal: 'Clear floor 2 of the Deepwood Dungeon', where: 'Deepwood Dungeon', level: 4, dungeon: 'deerbrook', floor: 2, qty: 1 }),
   // ── D: Timberhold ──
   q({ id: 'd-goblins', rank: 2, city: 'timberhold', kind: 'kill', title: 'Goblin Trouble', goal: 'Defeat 10 goblins', where: 'Timberhold outskirts', level: 6, monsters: ['goblin-scout', 'goblin-warrior'], qty: 10 }),
   q({ id: 'd-silk', rank: 2, city: 'timberhold', kind: 'gather', title: 'Stingers for the Fletcher', goal: 'Bring 6 Hornet Stingers', where: 'Timberhold outskirts', level: 7, item: 'mat-spider-silk', qty: 6 }),
   q({ id: 'd-scout', rank: 2, city: 'timberhold', kind: 'explore', title: 'The Missing Scout', goal: 'Find the missing guild scout in the forest', where: 'Timberhold outskirts', level: 7, spot: 'scout', item: 'quest-scout-badge', qty: 1 }),
-  q({ id: 'd-warren3', rank: 2, city: 'timberhold', kind: 'dungeon', title: 'Into the Warren', goal: 'Clear floor 3 of the Goblin Warren', where: 'Goblin Warren', level: 9, dungeon: 'timberhold', floor: 3, qty: 1 }),
+  q({ id: 'd-warren3', rank: 2, city: 'timberhold', kind: 'dungeon', title: 'Into the Shadowpine', goal: 'Clear floor 3 of the Shadowpine Depths', where: 'Shadowpine Depths', level: 9, dungeon: 'timberhold', floor: 3, qty: 1 }),
   // ── C: Ironpeak ──
   q({ id: 'c-silver', rank: 3, city: 'ironpeak', kind: 'gather', title: 'Silver Vein', goal: 'Bring 12 Silver Ore', where: 'Ironpeak outskirts', level: 12, item: 'ore-silver', qty: 12 }),
   q({ id: 'c-miners', rank: 3, city: 'ironpeak', kind: 'kill', title: 'Restless Miners', goal: 'Defeat 8 Bone Miners', where: 'Ironpeak outskirts', level: 13, monsters: ['bone-miner'], qty: 8 }),

@@ -1,5 +1,6 @@
 import { rng } from '../../core/rng'
 import { floorOf, type DungeonId } from '../../data/dungeons'
+import { rollLineup } from './encounter'
 import { bakeField, type Field } from './floorShape'
 import type { Objective } from '../../data/dungeons/types'
 import type { FloorLayout, Relief, Room, RoomKind } from './layout'
@@ -200,7 +201,7 @@ export function fixedFloor(dungeon: DungeonId, floor: number, seed: number, goal
   const main = plan.rooms.filter((q) => q.from === undefined).length
   const rooms: Room[] = plan.rooms.map((q, i) => ({ i, kind: q.kind, x: q.x, z: q.z, shape: q.shape ?? 0, hw: q.r ?? 10, hd: q.hd ?? q.r ?? 10, main: i < main, waves: [] }))
   const layout: FloorLayout = {
-    dungeon, floor, level: def.level, seed, rooms, pillars: [], pois: [], pools: [], shrooms: [], clouds: [], lash: [], posts: [], spikes: [], walls: [], relief: plan.relief ?? { kind: 'flat' },
+    dungeon, floor, level: def.level, seed, lineup: rollLineup(seed, dungeon, floor, focus), rooms, pillars: [], pois: [], pools: [], shrooms: [], clouds: [], lash: [], posts: [], spikes: [], walls: [], relief: plan.relief ?? { kind: 'flat' },
     links: rooms.slice(1).map((b) => makeLink(r, rooms[plan.rooms[b.i].from ?? b.i - 1], b)),
     entry: { x: 0, z: 0, facing: 0 }, final: main - 1, goal,
   }

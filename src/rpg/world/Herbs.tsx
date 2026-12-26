@@ -123,6 +123,8 @@ function cardMaterial(map: THREE.Texture) {
   const m = new THREE.MeshStandardMaterial({ map, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.8, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: 0.12 })
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = windTime
+    // tấm lá hai mặt: giữ nguyên pháp tuyến đã đặt, nếu không mặt sau quay xuống đất và đen kịt
+    shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);')
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uTime;')
       .replace(

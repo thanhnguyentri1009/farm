@@ -41,7 +41,7 @@ export function stepHold(r: Room, st: RoomLive, dt: number, alive: number) {
   if (live.waveAt <= 0 && alive < 5 && left > 4) {
     live.waveAt = WAVE_EVERY
     const rand = rng(seedOf(l.seed, 'hold', Math.floor(live.held)))
-    const picks = encounter(rand, cave.dungeon, cave.floor, false)[0].filter((p) => !defend || !IDLE_ROLES.includes(p.id)).slice(0, 3)
+    const picks = encounter(rand, l.lineup, cave.floor, false)[0].filter((p) => !defend || !IDLE_ROLES.includes(p.id)).slice(0, 3)
     if (defend && !picks.length) picks.push({ id: 'shroom-runner', elite: false }, { id: 'shroom-runner', elite: false })
     picks.forEach((p, i) => {
       // giữ mầm: hai phía trái / phải thay phiên; trụ: toả quanh phòng

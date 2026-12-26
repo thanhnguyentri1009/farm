@@ -2,7 +2,7 @@ import { cityOf } from '../data/cities'
 import { itemDef } from '../data/items'
 import { NPCS } from '../data/town'
 import { sfx } from '../core/audio'
-import { consumeItem, equip, holdHand } from '../systems/character'
+import { consumeItem, drawFromHand, equip, holdHand } from '../systems/character'
 import { readReturnScroll } from '../systems/dungeon'
 import { countOf } from '../systems/inventory'
 import { useRpg } from '../systems/rpgStore'
@@ -67,9 +67,11 @@ export function applyItem(id: string) {
   st.notify(`${d.name} cannot be used`, true)
 }
 
-/** Ô tiện ích: chọn ô `i`; bấm lại đúng ô đang cầm (hoặc F) thì dùng món đó */
+/** Ô tiện ích: vũ khí thì trang bị và rút ra luôn; món khác thì chọn ô `i`, bấm lại đúng ô đang cầm (hoặc F) thì dùng món đó */
 export function pressHand(i: number, applyIfHeld = true) {
   const st = useRpg.getState()
+  const id = st.game.hand[i]
+  if (id && itemDef(id).weapon && countOf(st.game.bag, id) > 0) return void st.act((g) => drawFromHand(g, i), { save: true })
   if (st.game.held !== i) {
     st.act((g) => holdHand(g, i), { quiet: true })
     return

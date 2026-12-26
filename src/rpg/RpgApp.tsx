@@ -1,13 +1,13 @@
+import { FILM } from './world/sky/film'
 import { Suspense, useCallback, useEffect, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { useProgress } from '@react-three/drei'
-import * as THREE from 'three'
 import { IS_MOBILE } from '../shared/engine/config'
 import { TouchControls } from '../shared/engine/TouchControls'
 import { preloadCharacter } from '../shared/character/characterLoader'
 import type { LookId } from '../shared/character/rig/looks'
 import { CLASSES } from './data/classes'
-import { NPCS } from './data/town'
+import { CITIZEN_MODELS, NPCS } from './data/town'
 import { useRpg } from './systems/rpgStore'
 import { useWorld } from './world/travel'
 import { RpgScene } from './RpgScene'
@@ -70,7 +70,7 @@ function Lobby() {
   if (!load.ready) return <LoadingBar label="Opening the guild hall…" done={load.done} total={load.total} error={load.error} retry={load.retry} />
   return (
     <>
-      <Canvas shadows dpr={IS_MOBILE ? [1, 1.25] : [1, 1.5]} camera={{ fov: 40, near: 0.1, far: 40 }} gl={{ toneMapping: THREE.ACESFilmicToneMapping }}>
+      <Canvas shadows dpr={IS_MOBILE ? [1, 1.25] : [1, 1.5]} camera={{ fov: 40, near: 0.1, far: 40 }} gl={FILM}>
         <Suspense fallback={null}>
           <LobbyScene />
         </Suspense>
@@ -90,7 +90,7 @@ function Lobby() {
 function Loading() {
   const go = useFlow((f) => f.go)
   const classId = useRpg((s) => s.game.classId)
-  const models = [...new Set<LookId>([CLASSES[classId].modelId, ...NPCS.map((n) => n.model), 'villager', 'villager2', 'merchant', 'traveler', 'smith', 'scholar'])]
+  const models = [...new Set<LookId>([CLASSES[classId].modelId, ...NPCS.map((n) => n.model), ...CITIZEN_MODELS])]
   const load = usePreload(models, true)
   useEffect(() => {
     if (load.ready) go('game')
@@ -105,7 +105,7 @@ function Game() {
         shadows
         dpr={IS_MOBILE ? [1, 1.25] : [1, 1.5]}
         camera={{ fov: 65, near: 0.1, far: 800 }}
-        gl={{ toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 0.95 }}
+        gl={FILM}
       >
         <Suspense fallback={null}>
           <RpgScene />

@@ -1,3 +1,4 @@
+import { Glyph } from '../Glyph'
 import { useEffect } from 'react'
 import { FLOORS, floorOf } from '../../data/dungeons'
 import { itemDef } from '../../data/items'
@@ -39,12 +40,12 @@ export function CaveObjective() {
         </span>
       )}
       {phase !== 'done' && goal.ward != null && (
-        <span className={goal.ward <= 35 ? 'lock' : undefined}>🌱 Sprout {goal.ward}%</span>
+        <span className={goal.ward <= 35 ? 'lock' : undefined}><Glyph icon="🌱" /> Sprout {goal.ward}%</span>
       )}
-      {torch !== null && <span className="waiting">🔥 Torch {torch}s</span>}
-      {bombs > 0 && phase !== 'done' && <button type="button" className="cave-bomb" onClick={tossBomb}>💣 Bomb ×{bombs} <kbd>B</kbd></button>}
-      <span className={claimed ? 'taken' : 'waiting'}>{claimed ? '✔ Chest taken' : '🎁 Chest waiting'}</span>
-      {locked && <span className="lock">🔒 Gates shut</span>}
+      {torch !== null && <span className="waiting"><Glyph icon="🔥" /> Torch {torch}s</span>}
+      {bombs > 0 && phase !== 'done' && <button type="button" className="cave-bomb" onClick={tossBomb}><Glyph icon="💣" /> Bomb ×{bombs} <kbd>B</kbd></button>}
+      <span className={claimed ? 'taken' : 'waiting'}>{claimed ? '✔ Chest taken' : 'Chest waiting'}</span>
+      {locked && <span className="lock"><Glyph icon="🔒" /> Gates shut</span>}
     </div>
   )
 }

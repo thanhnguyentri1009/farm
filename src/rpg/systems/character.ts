@@ -127,6 +127,23 @@ export function holdHand(state: GameState, i: number): Result {
   return { ok: true, state: { ...state, held: i } }
 }
 
+/** Cầm vũ khí ở ô tiện ích `i` là dùng được ngay: trang bị nó, vũ khí cũ vào đúng ô đó (bấm lần nữa là đổi lại) */
+export function drawFromHand(state: GameState, i: number): Result {
+  const id = state.hand[i]
+  const at = id ? state.bag.findIndex((x) => x?.id === id) : -1
+  if (at < 0) return fail('That weapon is not in your bag')
+  const old = state.equip.weapon?.id ?? null
+  const r = equip(state, at)
+  if (!r.ok) return r
+  const s = r.state
+  if (old !== id) {
+    s.hand = s.hand.map((x) => (x === old ? null : x))
+    s.hand[i] = old
+  }
+  s.held = WEAPON_HAND
+  return r
+}
+
 export function setHotkey(state: GameState, key: 'q' | 'r', id: string | null): Result {
   if (id && !itemDef(id).heal) return fail('Only potions and food can go on a hotkey')
   const s = clone(state)

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { BONE_INDEX, RIG_JOINT as JOINT, chibi, makeBones, type BoneName } from './skeleton'
+import { BONE_INDEX, JOINT, RIG_JOINT, chibi, makeBones, type BoneName } from './skeleton'
 
 /*
  * Animation tự viết: mỗi clip là một hàm thời gian → tư thế (góc Euler độ cho từng xương + độ dời hông),
@@ -12,6 +12,19 @@ import { BONE_INDEX, RIG_JOINT as JOINT, chibi, makeBones, type BoneName } from 
 
 export type Euler3 = [number, number, number]
 export type Pose = Partial<Record<BoneName, Euler3>> & { hipsPos?: Euler3 }
+
+/** Vóc người mà clip được viết cho: mỗi vóc có bộ clip riêng vì vị trí hông và điểm IK của tay khác nhau */
+export type RigShape = { hips: readonly number[]; shoulderY: number; make: () => THREE.Bone[] }
+const CHIBI_SHAPE: RigShape = { hips: RIG_JOINT.hips, shoulderY: RIG_JOINT.upperArm[1], make: makeBones }
+/** Vóc đang dựng (chỉ đổi bên trong `rigClips`, chạy đồng bộ) */
+let shape = CHIBI_SHAPE
+let ikBones = makeBones()
+/** Điểm IK viết theo tỉ lệ gốc → vóc đang dựng (`head` = mức gắn với đầu, chỉ vóc chibi cần) */
+const place = (p: Euler3, head = 0): Euler3 => {
+  if (shape === CHIBI_SHAPE) return chibi(p, head)
+  const k = shape.shoulderY / JOINT.upperArm[1]
+  return [p[0] * k, p[1] * k, p[2] * k]
+}
 
 const FPS = 30
 const D = Math.PI / 180
@@ -108,7 +121,7 @@ export function makeClip(name: string, duration: number, f: (t: number) => Pose)
     const v: number[] = []
     for (const p of frames) {
       const o = p.hipsPos ?? [0, 0, 0]
-      v.push(JOINT.hips[0] + o[0], JOINT.hips[1] + o[1], JOINT.hips[2] + o[2])
+      v.push(shape.hips[0] + o[0], shape.hips[1] + o[1], shape.hips[2] + o[2])
     }
     tracks.push(new THREE.VectorKeyframeTrack('hips.position', times, v))
   }
@@ -117,7 +130,6 @@ export function makeClip(name: string, duration: number, f: (t: number) => Pose)
 
 // ─── IK hai đốt cho tay: tư thế cần tay chạm đúng chỗ (kéo cung, cầm gậy) thì giải thay vì đoán góc ───
 
-const ikBones = makeBones()
 const vS = new THREE.Vector3()
 const vE = new THREE.Vector3()
 const vW = new THREE.Vector3()
@@ -129,7 +141,7 @@ const eOut = new THREE.Euler()
 /** Đặt thân theo tư thế (chỉ hông / sống / ngực / vai) rồi cập nhật ma trận */
 function poseTorso(p: Pose) {
   for (const b of ikBones) b.quaternion.identity()
-  ikBones[BONE_INDEX.hips].position.set(...(JOINT.hips as unknown as [number, number, number]))
+  ikBones[BONE_INDEX.hips].position.set(shape.hips[0], shape.hips[1], shape.hips[2])
   if (p.hipsPos) ikBones[BONE_INDEX.hips].position.add(new THREE.Vector3(...p.hipsPos))
   for (const k of ['hips', 'spine', 'chest', 'shoulderL', 'shoulderR'] as const) {
     const e = p[k]
@@ -212,13 +224,14 @@ const STYLE: Record<string, Pose> = {
   // cung cầm tay phải (tay trái kéo dây)
   bow: { foreArmR: [-14, 0, 0] },
   pick: { foreArmR: [-30, 0, 0] },
-  // giơ khiên đỡ đòn (Hộ vệ): tay phải giữ chùy thủ thế như kiếm, tay trái đưa khiên chắn trước ngực (IK)
-  guard: { upperArmR: [-8, 0, -6], foreArmR: [-24, 0, 0], handR: [42, 0, 0], ...shieldArm() },
 }
+
+/** Giơ khiên đỡ đòn (Hộ vệ): tay phải giữ chùy thủ thế như kiếm, tay trái đưa khiên chắn trước ngực (IK, giải lại theo từng vóc) */
+const guardPose = (): Pose => ({ upperArmR: [-8, 0, -6], foreArmR: [-24, 0, 0], handR: [42, 0, 0], ...shieldArm() })
 
 /** Tay trái cầm khiên chắn trước ngực: giải IK, trả về độ lệch so với REST (STYLE cộng vào REST) */
 function shieldArm(): Pose {
-  const arm = reach({}, 'L', chibi([GUARD_IK.at[0], GUARD_IK.at[1], GUARD_IK.at[2]]), GUARD_IK.pole, GUARD_IK.up)
+  const arm = reach({}, 'L', place([GUARD_IK.at[0], GUARD_IK.at[1], GUARD_IK.at[2]]), GUARD_IK.pole, GUARD_IK.up)
   const out: Pose = {}
   for (const [k, e] of Object.entries(arm) as [BoneName, Euler3][]) {
     const r = REST[k] ?? [0, 0, 0]
@@ -229,8 +242,7 @@ function shieldArm(): Pose {
   return out
 }
 
-/** Kiểu không có clip riêng thì dùng clip của kiểu này (giơ khiên vẫn chém như kiếm) */
-export const STYLE_FALLBACK: Record<string, string> = { guard: 'sword' }
+export const STYLE_FALLBACK: Record<string, string> = { guard: 'sword', dagger: 'sword' }
 
 // ─── vòng lặp di chuyển ───
 
@@ -368,15 +380,15 @@ export const BOW_DRAW = { from: 0.1, release: 0.42, hold: 0.32 }
 function attackBow() {
   const base = add(REST, STYLE.bow)
   const torso: Pose = { hips: [0, -18, 0], spine: [0, -12, 0], chest: [-4, -22, 0] }
-  // các điểm IK viết theo tỉ lệ gốc rồi nắn chibi như xương
-  const bowHand: Euler3 = chibi([0.13, 1.4, 0.6])
+  // các điểm IK viết theo tỉ lệ gốc rồi nắn theo vóc người như xương
+  const bowHand: Euler3 = place([0.13, 1.4, 0.6])
   // cung dựng đứng, hơi nghiêng đầu cung về phía ngoài như cung thủ thật
   const left = reach(torso, 'L', bowHand, [0.4, -1, 0], [0.12, 1, 0])
   const head: Pose = { neck: [0, 22, 0], head: [-2, 26, -4] }
   const legs: Pose = { thighL: [-6, 0, 4], thighR: [6, 0, -6], footL: [6, 0, 0] }
-  const nock = add(REST, torso, head, legs, left, reach(torso, 'R', chibi([0.1, 1.38, 0.38]), [-0.6, -0.6, -0.3]))
-  const anchor = add(REST, torso, head, legs, left, reach(torso, 'R', chibi([-0.035, 1.47, 0.04], 1), [-1, 0.15, -0.5]), { handR: [0, 0, 10] })
-  const loose = add(REST, torso, head, legs, left, reach(torso, 'R', chibi([-0.2, 1.5, -0.1], 1), [-1, 0.3, -0.3]), { handR: [0, 0, -15] })
+  const nock = add(REST, torso, head, legs, left, reach(torso, 'R', place([0.1, 1.38, 0.38]), [-0.6, -0.6, -0.3]))
+  const anchor = add(REST, torso, head, legs, left, reach(torso, 'R', place([-0.035, 1.47, 0.04], 1), [-1, 0.15, -0.5]), { handR: [0, 0, 10] })
+  const loose = add(REST, torso, head, legs, left, reach(torso, 'R', place([-0.2, 1.5, -0.1], 1), [-1, 0.3, -0.3]), { handR: [0, 0, -15] })
   // tư thế viết cho cung tay trái rồi lật gương: cung ở tay phải, tay trái kéo dây
   const M = mirrorPose
   return makeClip('attack_bow', 0.62, keyed([
@@ -428,7 +440,7 @@ function hit() {
 }
 
 function death() {
-  const ground: Pose = { hips: [-88, 0, 0], spine: [-4, 0, 0], chest: [4, 0, 0], head: [-14, 18, 0], thighL: [-12, 0, 10], thighR: [-4, 0, -6], shinL: [14, 0, 0], shinR: [8, 0, 0], footL: [20, 0, 0], footR: [24, 0, 0], upperArmL: [-20, 0, 70], upperArmR: [-10, 0, -55], foreArmL: [-30, 0, 0], foreArmR: [-15, 0, 0], hipsPos: [0, 0.14 - JOINT.hips[1], -0.28] }
+  const ground: Pose = { hips: [-88, 0, 0], spine: [-4, 0, 0], chest: [4, 0, 0], head: [-14, 18, 0], thighL: [-12, 0, 10], thighR: [-4, 0, -6], shinL: [14, 0, 0], shinR: [8, 0, 0], footL: [20, 0, 0], footR: [24, 0, 0], upperArmL: [-20, 0, 70], upperArmR: [-10, 0, -55], foreArmL: [-30, 0, 0], foreArmR: [-15, 0, 0], hipsPos: [0, 0.14 - shape.hips[1], -0.28] }
   return makeClip('death', 1.3, keyed([
     [0, REST],
     [0.22, add(REST, { chest: [-18, 10, 0], head: [-24, 0, 0], thighL: [-10, 0, 0], shinL: [24, 0, 0], shinR: [18, 0, 0], upperArmL: [-30, 0, 30], upperArmR: [-20, 0, -30], hipsPos: [0, -0.06, -0.04] })],
@@ -460,11 +472,15 @@ function cheer() {
   ]))
 }
 
-let all: Map<string, THREE.AnimationClip> | null = null
+const sets = new Map<RigShape, Map<string, THREE.AnimationClip>>()
 
-/** Mọi clip (tạo một lần, dùng chung mọi nhân vật) */
-export function rigClips(): Map<string, THREE.AnimationClip> {
+/** Mọi clip của một vóc người (tạo một lần, dùng chung mọi nhân vật cùng vóc) */
+export function rigClips(of: RigShape = CHIBI_SHAPE): Map<string, THREE.AnimationClip> {
+  let all = sets.get(of)
   if (all) return all
+  shape = of
+  ikBones = of.make()
+  STYLE.guard = guardPose()
   const list = [
     idle(), idle('sword'), idle('staff'), idle('bow'), idle('pick'), idle('guard'),
     walk(), run(), roll(),
@@ -473,5 +489,9 @@ export function rigClips(): Map<string, THREE.AnimationClip> {
     hit(), death(), interact(), cheer(),
   ]
   all = new Map(list.map((c) => [c.name, c]))
+  // nhân vật tự dựng chỉ có đi và chạy
+  all.set('jog', all.get('run')!)
+  sets.set(of, all)
+  shape = CHIBI_SHAPE
   return all
 }

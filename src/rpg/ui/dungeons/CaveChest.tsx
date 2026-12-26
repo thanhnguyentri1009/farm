@@ -1,3 +1,4 @@
+import { Glyph } from '../Glyph'
 import { useState } from 'react'
 import { FLOORS, dungeonOf, relicOf, titleName } from '../../data/dungeons'
 import { RARITY, itemDef } from '../../data/items'
@@ -38,9 +39,9 @@ export function CaveChest() {
     else setError(r.reason)
   }
   return (
-    <Window title={`🎁 Floor ${cave.floor} reward`} className="cave-chest">
+    <Window title={`Floor ${cave.floor} reward`} className="cave-chest">
       <p className="rpg-muted">You can take this chest only once.</p>
-      <p className="cave-big">🪙 +{view.gold} gold · ✨ +{view.xp} XP</p>
+      <p className="cave-big"><Glyph icon="🪙" /> +{view.gold} gold · <Glyph icon="🌟" /> +{view.xp} XP</p>
       <div className="cave-loot">{view.items.map((x, i) => <LootRow key={i} item={fake(x)} />)}</div>
       {view.choices.map((c) => (
         <section key={c.id}>
@@ -74,7 +75,7 @@ function LootRow({ item }: { item: Item }) {
   return (
     <span className="cave-lootrow">
       <span className="cave-icon" style={r ? { borderColor: r.color } : undefined}><ItemIcon id={item.id} /></span>
-      <span style={r && item.rarity !== 'common' ? { color: `color-mix(in srgb, ${r.color} 70%, #2a2018)` } : undefined}>{itemLabel(item)}{item.qty > 1 ? ` ×${item.qty}` : ''}</span>
+      <span style={r && item.rarity !== 'common' ? { color: `color-mix(in srgb, ${r.color} 70%, #ffffff)` } : undefined}>{itemLabel(item)}{item.qty > 1 ? ` ×${item.qty}` : ''}</span>
     </span>
   )
 }
@@ -91,8 +92,8 @@ function Received({ got }: { got: ClaimOutcome }) {
     return sum(c.after) > sum(c.before)
   }
   return (
-    <Window title="🎉 Chest opened" className="cave-chest" onClose={() => open(got.conquered ? 'cave-conquest' : null)}>
-      <p className="cave-big">🪙 +{got.gold} gold · ✨ +{got.xp} XP{got.levels ? ` · Level up ×${got.levels}!` : ''}</p>
+    <Window title="Chest opened" className="cave-chest" onClose={() => open(got.conquered ? 'cave-conquest' : null)}>
+      <p className="cave-big"><Glyph icon="🪙" /> +{got.gold} gold · <Glyph icon="🌟" /> +{got.xp} XP{got.levels ? ` · Level up ×${got.levels}!` : ''}</p>
       <div className="cave-loot fly">
         {got.placed.map(({ item, where }, i) => {
           const at = game.bag.findIndex((x) => x?.uid === item.uid)
@@ -105,7 +106,7 @@ function Received({ got }: { got: ClaimOutcome }) {
           )
         })}
       </div>
-      {got.titleId && <p>🏅 New title: <b>{titleName(got.titleId)}</b></p>}
+      {got.titleId && <p><Glyph icon="🎖️" /> New title: <b>{titleName(got.titleId)}</b></p>}
       <div className="rpg-row cave-actions">
         <button className="rpg-btn primary" autoFocus onClick={() => open(got.conquered ? 'cave-conquest' : null)}>Continue</button>
       </div>
@@ -124,8 +125,8 @@ export function CaveConquest() {
   const [run] = useState(() => (performance.now() - cave.stats.startedAt) / 1000)
   const min = Math.round((p.seconds + run) / 60)
   return (
-    <Window title={`👑 ${d.name} conquered!`} className="cave-conquest">
-      <div className="cave-badge" style={{ ['--glow' as string]: d.theme.light, ['--main' as string]: d.theme.main }}>{relic ? itemDef(d.relicId).icon : '👑'}</div>
+    <Window title={`${d.name} conquered!`} className="cave-conquest">
+      <div className="cave-badge" style={{ ['--glow' as string]: d.theme.light, ['--main' as string]: d.theme.main }}>{relic ? <ItemIcon id={d.relicId} /> : <Glyph icon="👑" />}</div>
       <p className="cave-big">Title earned: {d.title}</p>
       {relic && <p>Relic: <b>{itemDef(d.relicId).name}</b> — {itemDef(d.relicId).desc}</p>}
       <p>Total time {min} min · Defeats {p.deaths} · Chests {p.claimed.length}/{FLOORS}</p>

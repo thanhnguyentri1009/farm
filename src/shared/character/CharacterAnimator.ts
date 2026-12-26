@@ -1,16 +1,19 @@
 import * as THREE from 'three'
-import { CHARACTER_ANIMATIONS, CLIP_SPEED, PRIORITY, type CharState } from './characterAnimations'
+import { CHARACTER_ANIMATIONS, CLIP_SPEED, GAIT_FROM, PRIORITY, type CharState, type Gait } from './characterAnimations'
 import { STYLE_FALLBACK } from './rig/clips'
 
 /*
  * Điều khiển animation của một nhân vật: một AnimationMixer, chuyển clip bằng crossfade.
- * Ưu tiên: death > hit > roll > attack > interact / mine / cheer > run / walk > idle.
+ * Ưu tiên: death > hit > roll > attack > interact / mine / cheer > run / jog / walk > idle.
+ * Đi, chạy bộ, chạy nhanh đều bắt đầu lúc chân trái chạm đất: đổi dáng thì giữ nguyên pha bước nên chân không nhảy khung.
  * Clip không lặp chạy xong thì quay về di chuyển / đứng yên (trừ death, giữ khung cuối).
  * Kiểu cầm đồ (`setStyle`) chọn biến thể clip `${clip}_${style}` nếu có (đứng thủ kiếm, chém, kéo cung…).
  * Vừa đánh vừa di chuyển: tách hai lớp — thân trên phát đòn, thân dưới (hông, chân) vẫn chạy clip đi / chạy.
  */
 
-type Locomotion = 'idle' | 'walk' | 'run'
+type Locomotion = 'idle' | Gait
+const isGait = (s: CharState | null): s is Gait => s === 'walk' || s === 'jog' || s === 'run'
+const phaseOf = (a: THREE.AnimationAction) => (a.time / a.getClip().duration) % 1
 const ONE_SHOT: CharState[] = ['roll', 'attack', 'hit', 'death', 'interact', 'cheer']
 /** Động tác chỉ của thân trên: đang di chuyển thì chân vẫn bước */
 const UPPER: CharState[] = ['attack', 'hit', 'interact']
@@ -48,6 +51,10 @@ export class CharacterAnimator {
   private legAction: THREE.AnimationAction | null = null
   private style: string | null = null
   private jitter = 1
+  /** tốc độ (m/s) mà clip đi / chạy của vóc người này bước đúng đất */
+  private stride: Partial<Record<Gait, number>>
+  /** dáng cũ đang mờ dần: đi cùng pha với dáng mới */
+  private leaving: THREE.AnimationAction | null = null
   /** cập nhật thưa (NPC xa camera): giây giữa hai lần cập nhật, 0 = mỗi khung */
   interval = 0
   private acc = 0
@@ -57,7 +64,8 @@ export class CharacterAnimator {
   hold: { name: string; t: number } | null = null
   private held: THREE.AnimationAction | null = null
 
-  constructor(root: THREE.Object3D, clips: Map<string, THREE.AnimationClip>, opts: { randomStart?: boolean; timeJitter?: number } = {}) {
+  constructor(root: THREE.Object3D, clips: Map<string, THREE.AnimationClip>, opts: { randomStart?: boolean; timeJitter?: number; stride?: Partial<Record<Gait, number>> } = {}) {
+    this.stride = opts.stride ?? CLIP_SPEED
     this.mixer = new THREE.AnimationMixer(root)
     this.clips = clips
     if (opts.timeJitter) this.jitter = 1 - opts.timeJitter + Math.random() * opts.timeJitter * 2
@@ -102,13 +110,21 @@ export class CharacterAnimator {
   }
 
   /** Tốc độ di chuyển thật (m/s): chọn đi / chạy và chỉnh tốc độ phát để chân không trượt */
-  setMotion(speed: number, running = speed > (CLIP_SPEED.walk + CLIP_SPEED.run) / 2) {
+  setMotion(speed: number) {
     this.speed = speed
-    const base: Locomotion = speed < 0.15 ? 'idle' : running ? 'run' : 'walk'
+    const base: Locomotion = speed < 0.15 ? 'idle' : this.gaitAt(speed)
     if (base !== this.base) {
       this.base = base
       this.resolve()
     }
+  }
+
+  /** Chọn dáng theo tốc độ; đang ở dáng nào thì nới ngưỡng một chút để không đổi qua đổi lại */
+  private gaitAt(speed: number): Gait {
+    if (!this.stride.jog) return speed > (CLIP_SPEED.walk + CLIP_SPEED.run) / 2 ? 'run' : 'walk'
+    const now = this.base
+    if (speed > GAIT_FROM.run - (now === 'run' ? 0.4 : 0)) return 'run'
+    return speed > GAIT_FROM.jog - (now === 'jog' || now === 'run' ? 0.3 : 0) ? 'jog' : 'walk'
   }
 
   /** Kiểu cầm đồ: 'sword' | 'bow' | 'staff' | 'pick' | null */
@@ -187,11 +203,11 @@ export class CharacterAnimator {
     const legs = layered ? this.actionOf(this.base, 'lower') : null
     const fade = CHARACTER_ANIMATIONS[next].fade
     // pha bước chân nối tiếp giữa clip đầy đủ và lớp chân (không giật chân khi bắt đầu / kết thúc đòn)
-    const stride = this.legAction ?? (this.current === 'walk' || this.current === 'run' ? this.currentAction : null)
+    const stride = this.legAction ?? (isGait(this.current) ? this.currentAction : null)
     if (legs !== this.legAction) {
       if (legs) {
         legs.reset()
-        if (stride && stride.getClip().name === legs.getClip().name) legs.time = stride.time
+        if (stride) legs.time = phaseOf(stride) * legs.getClip().duration
         legs.enabled = true
         legs.setEffectiveWeight(1)
         legs.play()
@@ -207,7 +223,9 @@ export class CharacterAnimator {
     }
     const from = this.currentAction
     to.reset()
-    if (!layered && stride && (next === 'walk' || next === 'run') && stride.getClip().name === to.getClip().name) to.time = stride.time
+    const flow = !layered && !!stride && isGait(next)
+    if (flow) to.time = phaseOf(stride) * to.getClip().duration
+    this.leaving = flow && from === stride ? from : null
     to.enabled = true
     to.setEffectiveWeight(1)
     to.play()
@@ -219,8 +237,7 @@ export class CharacterAnimator {
 
   /** Tốc độ phát của clip đi / chạy theo tốc độ thật (chân không trượt) */
   private strideScale(s: CharState) {
-    if (s === 'walk') return THREE.MathUtils.clamp(this.speed / CLIP_SPEED.walk, 0.7, 1.4)
-    if (s === 'run') return THREE.MathUtils.clamp(this.speed / CLIP_SPEED.run, 0.7, 1.4)
+    if (isGait(s)) return THREE.MathUtils.clamp(this.speed / (this.stride[s] ?? CLIP_SPEED.walk), 0.6, s === 'walk' ? 1.75 : 1.4)
     return CHARACTER_ANIMATIONS[s].speed ?? 1
   }
 
@@ -239,7 +256,12 @@ export class CharacterAnimator {
       dt = this.acc
       this.acc = 0
     }
-    if (this.current === 'walk' || this.current === 'run' || this.legAction) this.applySpeed()
+    if (isGait(this.current) || this.legAction) this.applySpeed()
+    const old = this.leaving
+    if (old && this.currentAction) {
+      if (old.getEffectiveWeight() > 0) old.time = phaseOf(this.currentAction) * old.getClip().duration
+      else this.leaving = null
+    }
     this.mixer.update(dt)
     const a = this.currentAction
     const h = this.hold
@@ -261,6 +283,7 @@ export class CharacterAnimator {
     this.current = null
     this.currentAction = null
     this.legAction = null
+    this.leaving = null
   }
 
   /** Bật lại sau dispose (React StrictMode gỡ rồi gắn lại effect) */

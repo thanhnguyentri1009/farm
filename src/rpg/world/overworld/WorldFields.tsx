@@ -11,18 +11,19 @@ import { heightAt } from '../../data/world'
 import { nodeReady } from '../../systems/gathering'
 import { useRpg } from '../../systems/rpgStore'
 import type { CityId } from '../../systems/state'
-import { rockGeometry } from '../forestParts'
+import { oreRock } from '../crag'
 import { Herbs } from '../Herbs'
 import { Windmill } from '../Windmill'
+import { spotPile } from './spotPile'
 
 /*
  * Cánh đồng quanh mỗi thành trên thế giới lớn: mỏ quặng, thảo dược, điểm nhiệm vụ, cối xay gió.
  * Chỉ cánh đồng trong bán kính NEAR quanh người chơi mới gắn vào scene (kiểm tra 2 lần / giây).
  */
 
-const ORE_GEO = rockGeometry(8, 0.85).scale(1.15, 1.15, 1.15)
-const SPOT_GEO = new THREE.BoxGeometry(0.7, 0.5, 0.5).translate(0, 0.25, 0)
-const SPOT_MAT = new THREE.MeshStandardMaterial({ color: '#9a6a3a', emissive: '#5a3a10', emissiveIntensity: 0.4 })
+const ORE_GEO = oreRock()
+const SPOT_GEO = spotPile()
+const SPOT_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, emissive: '#5a3a10', emissiveIntensity: 0.25 })
 
 const M = new THREE.Matrix4()
 const Q = new THREE.Quaternion()
@@ -73,9 +74,9 @@ function Field({ f, oreMat }: { f: CityField; oreMat: THREE.Material }) {
 }
 
 export function WorldFields() {
-  const stone = usePbr('rocky_terrain_02', 1)
+  const stone = usePbr('cliff_rock', 1)
   // quặng: texture đá, nhuộm màu khoáng theo từng mỏ (instanceColor)
-  const oreMat = useMemo(() => new THREE.MeshStandardMaterial({ map: stone.diff, normalMap: stone.nor, roughness: 0.6, metalness: 0.25 }), [stone])
+  const oreMat = useMemo(() => new THREE.MeshStandardMaterial({ map: stone.diff, normalMap: stone.nor, vertexColors: true, roughness: 0.5, metalness: 0.3 }), [stone])
   useEffect(() => () => oreMat.dispose(), [oreMat])
   const [near, setNear] = useState<CityId[]>([])
   const acc = useRef(1)

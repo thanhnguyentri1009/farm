@@ -115,7 +115,7 @@ describe('custom characters', () => {
   it('keeps walking with the legs while attacking on the move', () => {
     const ch = createCharacter('ranger', { weapon: 'bow' })
     ch.setStyle(null)
-    ch.animator.setMotion(3, false)
+    ch.animator.setMotion(3)
     ch.animator.update(0.3)
     ch.animator.play('attack')
     const feet: number[] = []

@@ -4,6 +4,7 @@ import { BIOMES, CITY_SITES, ROAD_LINES, WORLD_WALK, biomeWeights, noise2 } from
 import { WORLD_CAMPS } from '../../data/worldSpawns'
 import type { MapLayer, MapPlace, MapTree, TreeIcon } from '../mapData'
 import { treeDensity } from './cells'
+import { mapTerrain } from './mapTerrain'
 import { WOODS_PATHS, WOODS_PLACES } from './woodsQuery'
 
 /*
@@ -84,21 +85,23 @@ export function worldMapLayer(): MapLayer {
     title: 'The Five Realms',
     subtitle: 'Starting cities on the coasts, high-tier cities in the mountains',
     theme: 'land',
-    rects: [{ x0: -WORLD_WALK, x1: WORLD_WALK, z0: -WORLD_WALK, z1: WORLD_WALK, color: '#b3c486', kind: 'ground' }],
+    rects: [],
+    terrain: mapTerrain,
     paths: [
-      ...ROAD_LINES.map((pts) => ({ pts, width: 7, color: '#a98d5c' })),
-      ...ROAD_LINES.map((pts) => ({ pts, width: 5, color: '#d2b985' })),
+      ...ROAD_LINES.map((pts) => ({ pts, width: 7, color: '#7d6440' })),
+      ...ROAD_LINES.map((pts) => ({ pts, width: 5, color: '#d9c496' })),
       ...WOODS_PATHS,
     ],
     trees: [],
     forest: worldForest,
     places: [
-      ...CAMP_PLACES,
-      ...WOODS_PLACES,
+      // thứ tự = quyền ưu tiên giữ nhãn khi hai tên đè nhau: thành phố, hầm ngục, rồi mới tới trại quái
       ...CITY_SITES.map((c) => {
         const city = cityOf(c.id)
-        return { x: c.x, z: c.z, icon: c.start ? '🏰' : '⛰️', label: `${city.name}${c.start ? '' : ` (Lv ${city.levels[0]}+)`}`, color: city.palette.awning }
+        return { x: c.x, z: c.z, icon: c.start ? '🏰' : '⛰️', label: `${city.name}${c.start ? '' : ` (Lv ${city.levels[0]}+)`}`, color: city.palette.awning, major: true }
       }),
+      ...WOODS_PLACES,
+      ...CAMP_PLACES,
     ],
     marks: [],
     legend: [
