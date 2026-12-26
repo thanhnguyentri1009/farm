@@ -96,7 +96,7 @@ export const MONSTER_MATS: { id: string; name: string; icon: string; value: numb
   { id: 'mat-goblin-ear', name: 'Goblin Ear', icon: '👂', value: 22, zone: 2 },
   { id: 'mat-spider-silk', name: 'Hornet Stinger', icon: '🐝', value: 30, zone: 2 },
   { id: 'mat-war-badge', name: 'Goblin War Badge', icon: '🎖️', value: 45, zone: 2 },
-  { id: 'mat-chief-totem', name: 'Chieftain Totem', icon: '🗿', value: 600, zone: 2, boss: true },
+  { id: 'mat-chief-totem', name: 'Chief’s Broken Axe', icon: '🪓', value: 600, zone: 2, boss: true },
   { id: 'mat-bat-wing', name: 'Bat Wing', icon: '🦇', value: 40, zone: 3 },
   { id: 'mat-bone-shard', name: 'Bone Shard', icon: '🦴', value: 55, zone: 3 },
   { id: 'mat-stone-heart', name: 'Stone Heart', icon: '🪨', value: 70, zone: 3 },

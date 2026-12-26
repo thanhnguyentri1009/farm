@@ -26,7 +26,7 @@ export type Link = {
   /** goal = mở khi xong mục tiêu, cluster = cụm nấm chặn đường (phá để đi) */
   lock?: 'goal' | 'cluster'
 }
-export type PoiKind = 'exit' | 'spring' | 'chest' | 'portal' | 'key' | 'lever' | 'lamp' | 'cocoon' | 'cluster' | 'ore' | 'seed' | 'valve' | 'torch' | 'spore-nest' | 'rings' | 'ring' | 'hint'
+export type PoiKind = 'exit' | 'spring' | 'chest' | 'portal' | 'key' | 'lever' | 'lamp' | 'cocoon' | 'cluster' | 'ore' | 'seed' | 'valve' | 'torch' | 'spore-nest' | 'rings' | 'ring' | 'hint' | 'crate' | 'cage' | 'forge' | 'hex'
 export type Poi = Pt & { id: string; kind: PoiKind; room: number }
 export type Pool = Pt & { r: number; room: number; acid?: boolean }
 export type Shroom = Pt & { room: number; regrow?: number }
@@ -49,6 +49,11 @@ export type FloorLayout = {
   clouds: (Pt & { r: number; room: number })[]
   lash: number[]
   posts: (Pt & { r: number })[]
+  /** tổ goblin: bẫy chông, rào gỗ chặn tên, nồi sôi và đĩa thịt trong bếp */
+  spikes: (Pt & { room: number })[]
+  walls: (Pt & { rotY: number })[]
+  cauldron?: Pt
+  plates?: Pt[]
   relief: Relief
   entry: Pt & { facing: number }
   final: number

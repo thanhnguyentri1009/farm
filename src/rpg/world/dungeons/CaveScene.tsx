@@ -9,6 +9,7 @@ import { cityOf } from '../../data/cities'
 import { BattleDriver } from '../../entities/BattleDriver'
 import { BattleFx, WorldLabels } from '../../entities/BattleFx'
 import { CaveMobs } from '../../entities/dungeons/CaveMobs'
+import { DenMobs } from '../../entities/dungeons/DenMobs'
 import { RootMobs } from '../../entities/dungeons/RootMobs'
 import { roots } from '../../entities/dungeons/rootHazards'
 import { battle } from '../../entities/battle'
@@ -21,6 +22,8 @@ import { setMapProvider, townLayer } from '../mapData'
 import { runtime } from '../runtime'
 import { WALL_TOP, buildCave, buildProps, type Chunk, type Prop } from './caveGeometry'
 import { BAR_GEO, GLOW_SHROOM, LAMP_SHROOM, SPIKE_GEO, boulderGeometry } from './caveModels'
+import { DenFittings } from './DenFittings'
+import { GROUND_TORCH, HIDE_TENT, SCRAP, SHORING, STAKE_BAR } from './denProps'
 import { RootFittings } from './RootFittings'
 import { ROOTLET, ROOT_BAR, WALL_ROOT } from './rootProps'
 import { cave, useCave } from './caveRun'
@@ -42,6 +45,13 @@ const LAMPS = 3
 const LOOKS = {
   grotto: { wallTex: 'rocky_terrain_02', floorTex: 'rocky_terrain_02', floor: '#d2d2ca', wall: '#c2cbcb', ceil: '#8f9a9c', prop: '#b7c2ae', fog: '#050a0a', sky: '#a8cfe0', ground: '#2c3a2a', hemi: 2.5, sun: '#cfe8dc', carry: 38, sight: 34 },
   roots: { wallTex: 'weathered_planks', floorTex: 'forest_ground_04', floor: '#b8977a', wall: '#c08c5c', ceil: '#8a6a4a', prop: '#b89c80', fog: '#120b06', sky: '#f0d4a4', ground: '#6a4a2c', hemi: 3.6, sun: '#ffe2b0', carry: 50, sight: 46 },
+  den: { wallTex: 'rocky_terrain_02', floorTex: 'forest_ground_04', floor: '#b39a80', wall: '#c4a484', ceil: '#7e6a58', prop: '#b8a48e', fog: '#0f0905', sky: '#f2cfa0', ground: '#74543a', hemi: 3.9, sun: '#ffd9a4', carry: 48, sight: 48 },
+}
+/** Hình lặp theo kiểu hầm: vật sát vách, vật trên trần, cửa chặn, bụi lơ lửng */
+const KITS = {
+  grotto: { side: SPIKE_GEO, top: SPIKE_GEO, bar: BAR_GEO, dust: '#99ffb8' },
+  roots: { side: WALL_ROOT, top: ROOTLET, bar: ROOT_BAR, dust: '#ffd76a' },
+  den: { side: SHORING, top: SPIKE_GEO, bar: STAKE_BAR, dust: '#ff9a4a' },
 }
 type Look = (typeof LOOKS)['grotto']
 const REACH = 2.2
@@ -90,11 +100,14 @@ export function CaveScene() {
   const l = built.layout
   const def = dungeonOf(cave.dungeon)
   const scene = useThree((s) => s.scene)
-  const rooty = def.look === 'roots'
-  const look = LOOKS[def.look ?? 'grotto']
+  const kind = def.look ?? 'grotto'
+  const rooty = kind === 'roots'
+  const look = LOOKS[kind]
+  const kit = KITS[kind]
   const rock = usePbr('rocky_terrain_02', 1)
   const side = usePbr(look.wallTex, 1)
   const under = usePbr(look.floorTex, 1)
+  const plank = usePbr('weathered_planks', 1)
   // luật chơi phải sẵn sàng trước lần vẽ đầu; reset trong BattleDriver xoá danh sách quái nên sinh quái sau nó (effect bên dưới)
   const geo = useMemo(() => buildCave(l, built.field), [l, built])
   const props = useMemo(() => buildProps(l, built.field), [l, built])
@@ -107,11 +120,12 @@ export function CaveScene() {
       wall: stone(look.wall, 0.85),
       ceil: stone(look.ceil, 1, rooty ? under : side),
       prop: new THREE.MeshStandardMaterial({ map: rock.diff, normalMap: rock.nor, roughness: 0.75, color: look.prop }),
-      wood: new THREE.MeshStandardMaterial({ map: side.diff, normalMap: side.nor, roughness: 0.85, color: look.wall }),
+      wood: new THREE.MeshStandardMaterial({ map: plank.diff, normalMap: plank.nor, roughness: 0.85, color: kind === 'den' ? '#d0a878' : look.wall }),
+      painted: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }),
       // nấm: màu đỉnh × phát sáng cùng màu
       glow: glowMaterial(1.35),
     }
-  }, [rock, side, under, look, rooty])
+  }, [rock, side, under, plank, look, rooty, kind])
   useEffect(() => () => Object.values(mats).forEach((m) => m.dispose()), [mats])
 
   const floorAt = useMemo(() => (x: number, z: number) => groundAt(l.relief, x, z), [l])
@@ -168,13 +182,16 @@ export function CaveScene() {
       <Chunks list={geo.wall} mat={mats.wall} />
       <Chunks list={geo.ceil} mat={mats.ceil} />
       <RoomInstances geo={ROCK} mat={mats.prop} items={props.rocks} shadow />
-      <RoomInstances geo={rooty ? WALL_ROOT : SPIKE_GEO} mat={rooty ? mats.wood : mats.prop} items={props.spikes} shadow />
-      <RoomInstances geo={rooty ? ROOTLET : SPIKE_GEO} mat={rooty ? mats.wood : mats.prop} items={props.icicles} />
-      <RoomInstances geo={rooty ? LAMP_SHROOM : GLOW_SHROOM} mat={mats.glow} items={props.caps} />
+      <RoomInstances geo={kit.side} mat={kind === 'grotto' ? mats.prop : mats.wood} items={props.spikes} shadow />
+      <RoomInstances geo={kit.top} mat={rooty ? mats.wood : mats.prop} items={props.icicles} />
+      <RoomInstances geo={rooty ? LAMP_SHROOM : kind === 'den' ? GROUND_TORCH : GLOW_SHROOM} mat={kind === 'den' ? mats.painted : mats.glow} items={props.caps} />
+      {props.tents.length > 0 && <RoomInstances geo={HIDE_TENT} mat={mats.painted} items={props.tents} shadow />}
+      {props.scrap.length > 0 && <RoomInstances geo={SCRAP} mat={mats.painted} items={props.scrap} shadow />}
       <Blockers />
-      <CaveFittings l={l} ores={ores} stone={mats.prop} glow={mats.glow} floorAt={floorAt} bar={rooty ? ROOT_BAR : BAR_GEO} barMat={rooty ? mats.wood : mats.prop} dust={rooty ? '#ffd76a' : '#99ffb8'} />
+      <CaveFittings l={l} ores={ores} stone={mats.prop} glow={mats.glow} floorAt={floorAt} bar={kit.bar} barMat={kind === 'grotto' ? mats.prop : mats.wood} dust={kit.dust} kegs={kind === 'den'} />
       {rooty && <RootFittings l={l} field={built.field} wood={mats.wood} floorAt={floorAt} />}
-      {rooty ? <RootMobs floorAt={floorAt} /> : <CaveMobs floorAt={floorAt} />}
+      {kind === 'den' && <DenFittings l={l} torches={props.caps} floorAt={floorAt} />}
+      {rooty ? <RootMobs floorAt={floorAt} /> : kind === 'den' ? <DenMobs floorAt={floorAt} /> : <CaveMobs floorAt={floorAt} />}
       <BattleFx floorAt={floorAt} />
       <WorldLabels floorAt={floorAt} />
     </>

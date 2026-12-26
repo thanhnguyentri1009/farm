@@ -5,6 +5,7 @@ import type { FloorLayout } from '../../systems/dungeons/layout'
 import { roomSdf } from '../../systems/dungeons/floorShape'
 import { addMark, addNum, battle, hurtPlayer } from '../battle'
 import { player } from '../playerState'
+import { fireBurst } from '../skillFx'
 import { hurtPct } from './hazards'
 
 /*
@@ -22,12 +23,12 @@ const POST_BACK = 25
 /** bám đuốc vào mây ở ổ: tản một lúc rồi ổ lại nhả ra */
 const NEST_CLEAR = 9
 
-export type Strike = { live: boolean; hit: boolean; x: number; z: number; r: number; t: number; warn: number; fruit: boolean; atk: number; mult: number }
+export type Strike = { live: boolean; hit: boolean; x: number; z: number; r: number; t: number; warn: number; fruit: boolean; /** nổ khi rơi xuống (thùng thuốc) */ boom: boolean; atk: number; mult: number }
 export type Cloud = { x: number; z: number; r: number; room: number; goneUntil: number; /** mây tạm: tan lúc này */ until: number; nest: boolean }
 export type Post = { x: number; z: number; r: number; goneUntil: number; free: (() => void) | null }
 
 export const roots = {
-  strikes: Array.from({ length: 16 }, (): Strike => ({ live: false, hit: false, x: 0, z: 0, r: 1, t: 0, warn: 1, fruit: false, atk: 0, mult: 1 })),
+  strikes: Array.from({ length: 16 }, (): Strike => ({ live: false, hit: false, x: 0, z: 0, r: 1, t: 0, warn: 1, fruit: false, boom: false, atk: 0, mult: 1 })),
   clouds: [] as Cloud[],
   posts: [] as Post[],
   lashT: 2,
@@ -60,10 +61,10 @@ export function resetRoots(l: FloorLayout) {
 const raise = (p: Post) => void (p.free = addColliders([{ kind: 'circle', x: p.x, z: p.z, r: p.r }]))
 
 /** Đất nứt `warn` giây rồi rễ trồi lên (hoặc quả rơi xuống). atk = 0: đánh 12% HP tối đa như bẫy môi trường */
-export function strike(x: number, z: number, r: number, warn: number, o: { atk?: number; mult?: number; fruit?: boolean } = {}) {
+export function strike(x: number, z: number, r: number, warn: number, o: { atk?: number; mult?: number; fruit?: boolean; boom?: boolean } = {}) {
   const s = roots.strikes.find((q) => !q.live)
   if (!s) return
-  Object.assign(s, { live: true, hit: false, x, z, r, t: 0, warn, fruit: !!o.fruit, atk: o.atk ?? 0, mult: o.mult ?? 1 })
+  Object.assign(s, { live: true, hit: false, x, z, r, t: 0, warn, fruit: !!o.fruit, boom: !!o.boom, atk: o.atk ?? 0, mult: o.mult ?? 1 })
   addMark(x, z, r, warn, 0, 0, 0, true)
 }
 /** Mây bào tử tạm (nấm nổ, thân Mộc Tinh) */
@@ -116,6 +117,7 @@ export function stepRoots(l: FloorLayout, dt: number) {
     s.t += dt
     if (!s.hit && s.t >= s.warn) {
       s.hit = true
+      if (s.boom) fireBurst(s.x, s.z, s.r)
       if (inside(s.x, s.z, s.r + 0.2)) {
         if (s.atk) hurtPlayer(s.atk, s.mult, s.x, s.z, { unblockable: true })
         else hurtPct(0.12)

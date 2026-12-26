@@ -52,6 +52,20 @@ export type Brain = {
   heal: number
   /** còn vỏ cây: giảm 60% sát thương (Lợn Rừng Vỏ Cây) */
   bark: boolean
+  /** ngủ gật: chưa thấy người chơi, đòn đầu trúng gấp đôi */
+  asleep: boolean
+  /** goblin: giây đứng sát người chơi (húc khiên) hoặc chờ thổi còi */
+  close: number
+  /** cầm còi báo động */
+  horn: boolean
+  /** được thầy bùa tăng 20% sát thương tới lúc này */
+  buffUntil: number
+  /** màu của thầy bùa trong câu đố vòng bùa (-1 = không) */
+  hue: number
+  /** vệ sĩ kia: đứng gần nhau thì che cho nhau */
+  pair: Mob | null
+  /** mâm thịt Đồ Tể đang nhắm */
+  meal: Mob | null
   /** thân kia của Slime Song Sinh (chung thanh máu) */
   twin: Mob | null
 }
@@ -63,7 +77,7 @@ const PHASE_IMMUNE = 1.2
 
 const makeBrain = (o: Pick<Brain, 'role' | 'kind' | 'room' | 'xp' | 'mat' | 'title'> & Partial<Brain>): Brain => ({
   affixes: [], act: '', t: 0, dx: 0, dz: 1, hit: false, cd: 0.6 + battle.rand() * 1.2, alert: -1, stuck: 0, detour: 0, detourT: 0, shield: 0, shieldAt: 0,
-  split: false, thunderT: 4, trailT: 0, openUntil: 0, immuneUntil: 0, phase: 1, t2: 0, last: '', repeat: 0, heal: 0, bark: false, twin: null, ...o,
+  split: false, thunderT: 4, trailT: 0, openUntil: 0, immuneUntil: 0, phase: 1, t2: 0, last: '', repeat: 0, heal: 0, bark: false, asleep: false, close: 0, horn: false, buffUntil: 0, hue: -1, pair: null, meal: null, twin: null, ...o,
 })
 
 export type SpawnOpts = { level: number; room: number; difficulty: Difficulty; elite?: number; rand?: Rng; minion?: boolean }
@@ -113,12 +127,25 @@ export function spawnBud(boss: Mob, x: number, z: number): Mob {
   return spawnMob('heal-bud', x, z, { level: boss.level, minion: true, stats: { hp, atk: 0, def: 0 }, brain: makeBrain({ role: 'support', kind: 'normal', room: boss.brain!.room, xp: 0, mat: '', title: 'Healing Bud' }) })
 }
 
+/** Lò rèn phế liệu và mâm thịt: đứng yên, phá được */
+const FIXTURE = { 'goblin-forge': { hp: 2, title: 'Scrap Forge' }, 'meat-plate': { hp: 0.35, title: 'Meat Platter' } }
+export function spawnFixture(id: keyof typeof FIXTURE, x: number, z: number, room: number, level: number, difficulty: Difficulty): Mob {
+  const f = FIXTURE[id]
+  const hp = Math.round(statsAt(level).hp * f.hp * (difficulty === 'hard' ? HARD.hp : 1))
+  return spawnMob(id, x, z, { level, minion: id === 'meat-plate', stats: { hp, atk: 0, def: 0 }, brain: makeBrain({ role: 'support', kind: 'normal', room, xp: 0, mat: '', title: f.title, t2: 2 + battle.rand() * 2 }) })
+}
+
+const PROPS = new Set(['cocoon', 'heal-bud', 'goblin-forge', 'meat-plate'])
 /** Vật đứng yên phá được, không phải quái */
-export const isProp = (m: Mob) => m.id === 'cocoon' || m.id === 'heal-bud'
+export const isProp = (m: Mob) => PROPS.has(m.id)
 export const armed = (m: Mob) => m.state !== 'dead' && !isProp(m)
 const SHELL = 0.4
-/** Bọ gỗ giơ mai: người chơi đứng phía trước và nó không đang cắn */
-const shelled = (m: Mob, b: Brain) => m.id === 'bark-beetle' && !b.act && m.state !== 'recover' && (player.x - m.x) * Math.sin(m.facing) + (player.z - m.z) * Math.cos(m.facing) > 0.35 * Math.hypot(player.x - m.x, player.z - m.z)
+/** Hai vệ sĩ đứng trong khoảng này thì che cho nhau */
+export const PAIR_R = 6
+const paired = (m: Mob, b: Brain) => !!b.pair && b.pair.state !== 'dead' && Math.hypot(b.pair.x - m.x, b.pair.z - m.z) < PAIR_R
+const SHELLED = new Set(['bark-beetle', 'goblin-shield'])
+/** Bọ gỗ giơ mai, goblin giơ khiên: người chơi đứng phía trước và nó không đang cắn */
+const shelled = (m: Mob, b: Brain) => SHELLED.has(m.id) && !b.act && m.stunUntil <= battle.time && m.state !== 'recover' && (player.x - m.x) * Math.sin(m.facing) + (player.z - m.z) * Math.cos(m.facing) > 0.35 * Math.hypot(player.x - m.x, player.z - m.z)
 /** Gọi khi quái bị đánh trúng điểm yếu (ghi sổ quái) */
 export const codexHook = { weak: null as ((id: string) => void) | null }
 
@@ -139,11 +166,20 @@ battle.onHit = (m, amount, type) => {
   if (b.openUntil > t) k *= OPEN_BONUS
   if (b.bark || shelled(m, b)) {
     k *= SHELL
-    addNum(m.x, 2.5, m.z, b.bark ? 'Bark' : 'Shell', '#c9a06a')
+    addNum(m.x, 2.5, m.z, b.bark ? 'Bark' : m.id === 'goblin-shield' ? 'Blocked' : 'Shell', '#c9a06a')
+  } else if (paired(m, b)) {
+    k *= SHELL
+    addNum(m.x, 2.5, m.z, 'Covered', '#c9a06a')
   }
-  if (b.act === 'cast') {
-    // trúng đòn khi đang niệm: hỏng phép hồi máu
+  if (b.asleep) {
+    b.asleep = false
+    k *= 2
+    addNum(m.x, 2.4, m.z, 'Sneak attack!', '#ffe27a', true)
+  }
+  if (b.act === 'cast' || b.act === 'horn') {
+    // trúng đòn khi đang niệm / thổi còi: hỏng
     b.act = ''
+    b.horn = false
     b.cd = 6
     m.state = 'chase'
     addNum(m.x, 2.4, m.z, 'Interrupted!', '#ffe27a')

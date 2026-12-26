@@ -13,7 +13,9 @@ export function oreSpots(l: FloorLayout, kinds: readonly OreId[]): OreSpot[] {
 }
 
 const ROOM: Partial<Record<RoomKind, [string, string]>> = { elite: ['💀', 'Elite'], rest: ['💧', 'Spring'], mining: ['⛏️', 'Ore'], final: ['🏆', 'Last chamber'] }
-const POI: Partial<Record<PoiKind, [string, string]>> = { exit: ['🚪', 'Way out'], key: ['🔑', 'Key'], lever: ['🕹️', 'Lever'], lamp: ['🍄', 'Lamp mushroom'], cocoon: ['🥚', 'Cocoon'], cluster: ['💥', 'Mushroom cluster'], seed: ['🌰', 'Glowing seed'], valve: ['🚰', 'Sap valve'], torch: ['🔥', 'Torch'], 'spore-nest': ['🍄', 'Spore nest'], rings: ['🧩', 'Ring puzzle'] }
+const POI: Partial<Record<PoiKind, [string, string]>> = { exit: ['🚪', 'Way out'], key: ['🔑', 'Key'], lever: ['🕹️', 'Lever'], lamp: ['🍄', 'Lamp mushroom'], cocoon: ['🥚', 'Cocoon'], cluster: ['💥', 'Mushroom cluster'], seed: ['🌰', 'Glowing seed'], valve: ['🚰', 'Sap valve'], torch: ['🔥', 'Torch'], 'spore-nest': ['🍄', 'Spore nest'], rings: ['🧩', 'Ring puzzle'], crate: ['📦', 'Supply crate'], cage: ['⛓️', 'Cage'], forge: ['🔥', 'Forge'], hex: ['📜', 'Painted board'] }
+/** điểm này còn thì vật phá được tương ứng phải còn sống */
+const BODY: Partial<Record<PoiKind, string>> = { cocoon: 'cocoon', forge: 'goblin-forge' }
 
 /** Bản đồ tầng: phòng đã vào rõ, phòng kề mờ, phòng chưa thấy thì không vẽ */
 export function caveMap(l: FloorLayout, title: string, ores: OreSpot[]): MapLayer {
@@ -26,7 +28,7 @@ export function caveMap(l: FloorLayout, title: string, ores: OreSpot[]): MapLaye
   }
   for (const p of l.pois) {
     const icon = POI[p.kind]
-    if (icon && seen(p.room) && !live.used.has(p.id) && (p.kind !== 'cocoon' || battle.mobs.some((m) => m.id === 'cocoon' && m.state !== 'dead' && Math.hypot(m.x - p.x, m.z - p.z) < 1)))
+    if (icon && seen(p.room) && !live.used.has(p.id) && (!BODY[p.kind] || battle.mobs.some((m) => m.id === BODY[p.kind] && m.state !== 'dead' && Math.hypot(m.x - p.x, m.z - p.z) < 1)))
       places.push({ x: p.x, z: p.z, icon: icon[0], label: icon[1], color: '#8a6a2a', small: true })
   }
   const g = useRpg.getState().game

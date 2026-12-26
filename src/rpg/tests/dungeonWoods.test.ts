@@ -6,8 +6,8 @@ import { useRpg } from '../systems/rpgStore'
 import { newGame } from '../systems/state'
 import { CELL, cellData } from '../world/overworld/cells'
 
-describe('Deerwood', () => {
-  const f = FORESTS.deerbrook!
+describe.each([['deerbrook', 'slime_cave'], ['timberhold', 'goblin_den']] as const)('the woods of %s', (city, first) => {
+  const f = FORESTS[city]!
   const spots = [f.camp, ...f.mouths]
   it('keeps trails, the camp and the dungeon mouths clear of trees and rocks', () => {
     for (const t of f.trails) for (const p of t.pts) spots.push(p)
@@ -28,8 +28,8 @@ describe('Deerwood', () => {
     expect(trees).toBeGreaterThan(50)
   })
   it('leaves the cave outside the entrance, inside the safe zone', () => {
-    const m = f.mouths.find((x) => x.dungeon === 'slime_cave')!
-    const out = caveMouth('slime_cave')!
+    const m = f.mouths.find((x) => x.dungeon === first)!
+    const out = caveMouth(first)!
     expect(Math.hypot(out.x - m.x, out.z - m.z)).toBeGreaterThan(3)
     expect(inSafeZone(out.x, out.z)).toBe(true)
   })

@@ -67,13 +67,14 @@ export function tryFloor(dungeon: DungeonId, floor: number, level: number, seed:
   const final = mainLen - 1
   const branches = cells.map((_, i) => i).slice(mainLen)
   const kinds: RoomKind[] = cells.map((_, i) => (i === 0 ? 'entry' : i === final ? 'final' : 'combat'))
-  assignKinds(r, goal.target === 'key' || goal.target === 'rings', floor, kinds, branches, final)
+  const puzzle = goal.target === 'rings' || goal.target === 'hex'
+  assignKinds(r, goal.target === 'key' || puzzle, floor, kinds, branches, final)
 
   const rooms: Room[] = cells.map(([cx, cz], i) => {
     const s = 9 + r() * 3
     const small = kinds[i] === 'entry' || kinds[i] === 'rest' || kinds[i] === 'mining'
     const k = small ? 9 : s
-    return { i, kind: kinds[i], x: cx * PITCH + (r() - 0.5) * 2, z: cz * PITCH + (r() - 0.5) * 2, shape: small || (kinds[i] === 'objective' && goal.target === 'rings') ? 0 : Math.floor(r() * ROOM_SHAPES.length), hw: k, hd: k, main: i < mainLen, waves: [] }
+    return { i, kind: kinds[i], x: cx * PITCH + (r() - 0.5) * 2, z: cz * PITCH + (r() - 0.5) * 2, shape: small || (kinds[i] === 'objective' && puzzle) ? 0 : Math.floor(r() * ROOM_SHAPES.length), hw: k, hd: k, main: i < mainLen, waves: [] }
   })
   const links: Link[] = []
   for (let i = 1; i < rooms.length; i++) links.push(makeLink(r, rooms[parent[i]], rooms[i]))
@@ -83,7 +84,7 @@ export function tryFloor(dungeon: DungeonId, floor: number, level: number, seed:
   if (goal.target) last.lock = 'goal'
 
   const layout: FloorLayout = {
-    dungeon, floor, level, seed, rooms, links, pillars: [], pois: [], pools: [], shrooms: [], clouds: [], lash: [], posts: [], relief: { kind: 'flat' },
+    dungeon, floor, level, seed, rooms, links, pillars: [], pois: [], pools: [], shrooms: [], clouds: [], lash: [], posts: [], spikes: [], walls: [], relief: { kind: 'flat' },
     entry: { x: rooms[0].x, z: rooms[0].z, facing: Math.atan2(rooms[1].x - rooms[0].x, rooms[1].z - rooms[0].z) }, final, goal,
   }
   // cột đá trong vài phòng chiến đấu: chỗ nấp, phá dáng phòng trống

@@ -90,3 +90,11 @@ export function creatureMaterial() {
   m.customProgramCacheKey = () => 'root-creature'
   return m
 }
+
+/** Bản riêng của một hình dùng chung, thêm thuộc tính iAnim cho `n` con */
+export function rigged(g: THREE.BufferGeometry, n: number) {
+  const c = new THREE.BufferGeometry()
+  for (const k of Object.keys(g.attributes)) c.setAttribute(k, g.getAttribute(k))
+  c.setAttribute('iAnim', new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4))
+  return c
+}

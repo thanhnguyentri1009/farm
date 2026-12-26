@@ -30,6 +30,14 @@ export function woodsNear(): Interactable | null {
   return null
 }
 
+/** Cửa chưa mở trông thế nào */
+const SEALED: Record<Mouth['kind'], string> = {
+  cave: 'Fallen rocks fill the mouth of the cave.',
+  tree: 'Living roots knot across the way in. Something shifts in the dark behind them.',
+  camp: 'The stake gate is barred from the inside. Yellow eyes blink behind it, then vanish.',
+  silk: 'White silk seals the cleft from wall to wall. It hums when you touch it.',
+}
+
 /** Bấm E ở rừng; false = không phải điểm của rừng */
 export function activateWoods(id: string) {
   const st = useRpg.getState()
@@ -42,7 +50,7 @@ export function activateWoods(id: string) {
   const m = LIST.flatMap((f) => f.mouths).find((x) => `dungeon:${x.dungeon}` === id)!
   const lock = dungeonLock(st.game, m.dungeon)
   if (lock) {
-    st.openDialogue(dungeonOf(m.dungeon).name, ['Living roots knot across the way in. Something shifts in the dark behind them.', lock])
+    st.openDialogue(dungeonOf(m.dungeon).name, [SEALED[m.kind], lock])
     return true
   }
   sfx('open')
@@ -63,8 +71,9 @@ export function discoverCamp() {
   sfx('success')
 }
 
+const ICON: Record<Mouth['kind'], string> = { cave: '🕳️', tree: '🌳', camp: '⛺', silk: '🕸️' }
 export const WOODS_PLACES: MapPlace[] = LIST.flatMap((f) => [
   { x: f.camp.x, z: f.camp.z, icon: '🏕️', label: `${f.name} camp`, color: '#7a5a2a', minScale: 0.6 },
-  ...f.mouths.map((m) => ({ x: m.x, z: m.z, icon: m.kind === 'cave' ? '🕳️' : '🌳', label: dungeonOf(m.dungeon).name, color: m.kind === 'cave' ? '#2f6fd0' : '#b8402a', minScale: 0.6 })),
+  ...f.mouths.map((m) => ({ x: m.x, z: m.z, icon: ICON[m.kind], label: dungeonOf(m.dungeon).name, color: m === f.mouths[0] ? '#2f6fd0' : '#b8402a', minScale: 0.6 })),
 ])
 export const WOODS_PATHS = LIST.flatMap((f) => f.trails.map((t) => ({ pts: t.pts, width: 3, color: '#cbb07c' })))

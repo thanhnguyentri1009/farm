@@ -10,6 +10,8 @@ import { ELITE } from '../../data/monsters'
 import { stepBoss } from './bossAI'
 import { healMob, isProp, spawnRoster, type Brain } from './brain'
 import { castHeal, gnaw, stepBurst, vineLash } from './rootMoves'
+import { chipWalls, throwStone } from './denHazards'
+import { HEX_BONUS, castHex, doze, stepForge, stepHorn, stepShove } from './denMoves'
 
 /*
  * AI theo vai trò trong hầm (dungeons.md 6.3): giật mình → áp sát theo kiểu của vai trò → báo đòn → đánh → hở.
@@ -24,7 +26,7 @@ const MAX_MELEE = 2
 const RANGED_GAP = 0.6
 
 /** Đòn riêng của từng quái. reach = đứng trong khoảng này thì ra đòn */
-type Move = { windup: number; time: number; recover: number; reach: number; dist: number; radius: number; line?: boolean; mult: number; cd: number; /** bắn vào chỗ người chơi đứng */ shoot?: boolean; hop?: number }
+type Move = { windup: number; time: number; recover: number; reach: number; dist: number; radius: number; line?: boolean; mult: number; cd: number; /** bắn vào chỗ người chơi đứng */ shoot?: boolean; hop?: number; /** nhát thứ hai sau bấy nhiêu giây, ngắm và báo lại */ beat?: number }
 const MOVES: Record<string, Move> = {
   slime: { windup: 0.6, time: 0.38, recover: 0.9, reach: 3, dist: 3, radius: 1.1, mult: 1, cd: 0.9, hop: 1.1 },
   slimeling: { windup: 0.5, time: 0.18, recover: 0.7, reach: 1.5, dist: 1.1, radius: 0.8, mult: 1, cd: 0.8 },
@@ -36,6 +38,11 @@ const MOVES: Record<string, Move> = {
   'fang-squirrel': { windup: 0.55, time: 0.42, recover: 1.1, reach: 5.5, dist: 5, radius: 1, mult: 1, cd: 1.5, hop: 2.2 },
   'hunter-vine': { windup: 0.8, time: 0.12, recover: 1, reach: 9, dist: 9, radius: 0.55, line: true, mult: 1, cd: 1.8 },
   'rot-spirit': { windup: 0.8, time: 0.1, recover: 0.9, reach: 11, dist: 0, radius: 1.1, mult: 0.8, cd: 2, shoot: true },
+  'den-scout': { windup: 0.5, time: 0.14, recover: 0.7, reach: 2, dist: 1.5, radius: 0.85, mult: 0.6, cd: 1.7, beat: 0.35 },
+  'goblin-slinger': { windup: 0.75, time: 0.1, recover: 0.7, reach: 11, dist: 0, radius: 0.9, mult: 1, cd: 1.8, shoot: true },
+  'den-warrior': { windup: 0.7, time: 0.18, recover: 1, reach: 2.3, dist: 1.7, radius: 1.15, mult: 0.75, cd: 1.3, beat: 0.5 },
+  'goblin-shield': { windup: 0.75, time: 0.2, recover: 1.3, reach: 2.2, dist: 1.5, radius: 1.1, mult: 1, cd: 1.6 },
+  'goblin-shaman': { windup: 0.8, time: 0.1, recover: 0.9, reach: 11, dist: 0, radius: 1.1, mult: 0.9, cd: 2, shoot: true },
 }
 const FALLBACK = MOVES.slime
 
@@ -52,7 +59,7 @@ const attacking = () => {
 }
 /** Đòn trúng người chơi, kèm hiệu ứng đặc tính tinh anh */
 export function land(m: Mob, b: Brain, mult: number, unblockable = false) {
-  const dealt = hurtPlayer(m.atk, mult, m.x, m.z, unblockable ? { unblockable } : { melee: m })
+  const dealt = hurtPlayer(m.atk, mult * (b.buffUntil > battle.time ? HEX_BONUS : 1), m.x, m.z, unblockable ? { unblockable } : { melee: m })
   if (dealt <= 0) return
   if (b.affixes.includes('leech')) healMob(m, dealt * 0.3)
   if (b.affixes.includes('frost')) env.frostUntil = battle.time + 2
@@ -97,6 +104,7 @@ function walk(m: Mob, b: Brain, x: number, z: number, speed: number, dt: number,
 
 export function stepBrain(m: Mob, b: Brain, dt: number, unseen: boolean) {
   if (m.id === 'cocoon') return stepCocoon(m, b, dt)
+  if (m.id === 'goblin-forge') return stepForge(m, b, dt)
   if (isProp(m)) return
   if (m.boss) return stepBoss(m, b, dt)
   const t = battle.time
@@ -108,7 +116,9 @@ export function stepBrain(m: Mob, b: Brain, dt: number, unseen: boolean) {
 
   // nấm chạy yếu máu: phồng lên rồi nổ thay cho đòn thường
   if (m.id === 'shroom-runner' && stepBurst(m, b, dt)) return
-  if (b.act === 'cast') return castHeal(m, b, dt)
+  if (b.act === 'cast') return m.id === 'goblin-shaman' ? castHex(m, b, dt) : castHeal(m, b, dt)
+  if (b.act === 'horn') return stepHorn(m, b, dt)
+  if (m.id === 'goblin-shield' && stepShove(m, b, dt, dist)) return
   if (b.act) return stepAct(m, b, dt)
   if (m.state === 'recover') {
     m.timer -= dt
@@ -122,6 +132,7 @@ export function stepBrain(m: Mob, b: Brain, dt: number, unseen: boolean) {
   switch (m.state) {
     case 'idle':
     case 'patrol': {
+      if (b.asleep) return doze(m, b, dt, dist)
       // nhìn 12 m trong góc 120°, nghe 6 m
       const facing = dist > 0.01 ? ((player.x - m.x) * Math.sin(m.facing) + (player.z - m.z) * Math.cos(m.facing)) / dist : 1
       if (!unseen && (dist < HEAR || (dist < SIGHT && facing > SIGHT_COS))) return wake(m, b)
@@ -156,9 +167,10 @@ export function stepBrain(m: Mob, b: Brain, dt: number, unseen: boolean) {
     m.state = 'search'
     return
   }
+  if (b.horn && stepHorn(m, b, dt)) return
   const mv = MOVES[m.id] ?? FALLBACK
   // hỗ trợ: đứng sau đồng đội và hồi máu; còn một mình mới tự bắn
-  if (b.role === 'support' && castHeal(m, b, 0)) {
+  if (b.role === 'support' && (m.id === 'goblin-shaman' ? castHex(m, b, 0) : castHeal(m, b, 0))) {
     if (b.act) return
     if (dist < 8) walk(m, b, m.x * 2 - player.x, m.z * 2 - player.z, speed, dt)
     turn(m, dt)
@@ -186,7 +198,12 @@ export function stepBrain(m: Mob, b: Brain, dt: number, unseen: boolean) {
       return begin(m, b, mv)
     }
     b.t2 += dt
-    const a = Math.atan2(m.x - player.x, m.z - player.z) + 0.7 * (m.uid % 2 ? 1 : -1)
+    // tầm ngắn hơn vòng lượn: rình đủ lâu thì xông thẳng vào
+    if (b.cd <= 0 && free && b.t2 > 1.6 && mv.reach < 4) return walk(m, b, player.x, player.z, speed, dt, mv.reach * 0.7)
+    const now = Math.atan2(m.x - player.x, m.z - player.z)
+    // trinh sát goblin tìm đường ra sau lưng; con khác cứ lượn một chiều
+    const back = Math.atan2(Math.sin(player.facing + Math.PI - now), Math.cos(player.facing + Math.PI - now))
+    const a = now + (m.id === 'den-scout' ? Math.max(-0.7, Math.min(0.7, back)) : 0.7 * (m.uid % 2 ? 1 : -1))
     walk(m, b, player.x + Math.sin(a) * 4.2, player.z + Math.cos(a) * 4.2, speed, dt)
     turn(m, dt)
     return
@@ -208,7 +225,9 @@ export function wake(m: Mob, b: Brain) {
     if (!o.brain || o.state === 'dead' || o.brain.room !== b.room || Math.hypot(o.x - m.x, o.z - m.z) > PACK) continue
     if (o.state !== 'idle' && o.state !== 'patrol') continue
     o.state = 'chase'
-    o.brain.alert = 0.5
+    // đang ngủ thì lồm cồm dậy, chậm hơn
+    o.brain.alert = o.brain.asleep ? 1.6 : 0.5
+    o.brain.asleep = false
   }
 }
 
@@ -217,6 +236,7 @@ function begin(m: Mob, b: Brain, mv: Move) {
   b.act = 'move'
   b.t = 0
   b.hit = false
+  b.repeat = 0
   const d = Math.hypot(player.x - m.x, player.z - m.z) || 1
   b.dx = (player.x - m.x) / d
   b.dz = (player.z - m.z) / d
@@ -254,6 +274,11 @@ function stepAct(m: Mob, b: Brain, dt: number) {
     const dx = m.attackX - m.x
     const dz = m.attackZ - m.z
     const d = Math.hypot(dx, dz) || 1
+    if (m.id === 'goblin-slinger') {
+      throwStone(m.x, m.z, m.attackX, m.attackZ, Math.round(m.atk * mv.mult * (b.buffUntil > battle.time ? HEX_BONUS : 1)))
+      sfx('pew')
+      return end(m, b, mv)
+    }
     // vũng axit nhẹ: hại vì đứng lâu, không phải vì chạm một lần
     const acid = m.id === 'acid-slime'
     addShot(m.x, m.z, dx, dz, d / 0.45, d, false, { atk: Math.round(m.atk * mv.mult), kind: acid ? 8 : 3, puddle: acid ? Math.max(1, Math.round(m.atk * 0.18)) : 0 })
@@ -285,6 +310,8 @@ function stepAct(m: Mob, b: Brain, dt: number) {
     if (u >= 1 && !b.hit) {
       b.hit = true
       if (near < mv.radius + 0.35) land(m, b, mv.mult)
+      chipWalls(m.attackX, m.attackZ, 0.7)
+      if (mv.beat && !b.repeat) return second(m, b, mv, mv.beat)
     }
   }
   // Slime đá đâm vách: choáng 2 giây
@@ -295,6 +322,16 @@ function stepAct(m: Mob, b: Brain, dt: number) {
     return end(m, b, mv)
   }
   if (u >= 1) end(m, b, mv)
+}
+
+/** Nhịp hai: xoay theo người chơi và báo lại trước khi chém tiếp */
+function second(m: Mob, b: Brain, mv: Move, beat: number) {
+  begin(m, b, mv)
+  // dấu của `begin` dài đúng một lần báo; nhịp hai ngắn hơn nên rút phần thời gian thừa
+  for (const k of battle.marks) if (k.alive && k.t === 0 && k.x === m.attackX && k.z === m.attackZ) k.dur = beat
+  b.repeat = 1
+  b.t = mv.windup - beat
+  m.y = 0
 }
 
 function end(m: Mob, b: Brain, mv: Move) {

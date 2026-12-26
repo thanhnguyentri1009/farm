@@ -8,7 +8,7 @@ import type { DungeonId } from './types'
 
 export type V = { x: number; z: number }
 /** facing = hướng cửa quay ra (người chơi bước ra nhìn về phía đó) */
-export type Mouth = V & { dungeon: DungeonId; facing: number; kind: 'cave' | 'tree' }
+export type Mouth = V & { dungeon: DungeonId; facing: number; kind: 'cave' | 'tree' | 'camp' | 'silk' }
 export type DungeonForest = {
   city: CityId
   name: string
@@ -25,6 +25,10 @@ const FORK = { x: -499, z: 536 }
 const A = { x: -533, z: 560 }
 const CAMP = { x: -489, z: 575 }
 const B = { x: -474, z: 652 }
+const T_FORK = { x: -586, z: -441 }
+const T_A = { x: -612, z: -478 }
+const T_CAMP = { x: -624, z: -426 }
+const T_B = { x: -682, z: -418 }
 
 export const FORESTS: Partial<Record<CityId, DungeonForest>> = {
   deerbrook: {
@@ -40,6 +44,21 @@ export const FORESTS: Partial<Record<CityId, DungeonForest>> = {
       { to: 'B', pts: [FORK, { x: -494, z: 556 }, { x: -487, z: 566 }, { x: -480, z: 588 }, { x: -489, z: 612 }, { x: -481, z: 630 }, { x: -475, z: 645 }] },
     ],
     wood: { x: -500, z: 588, r: 84 },
+  },
+  // cửa tây của Timberhold, chân dãy núi viền
+  timberhold: {
+    city: 'timberhold',
+    name: 'Old Wood',
+    camp: T_CAMP,
+    mouths: [
+      { ...T_A, dungeon: 'goblin_den', kind: 'camp', facing: face(T_A, { x: -598, z: -458 }) },
+      { ...T_B, dungeon: 'silk_maze', kind: 'silk', facing: face(T_B, { x: -660, z: -424 }) },
+    ],
+    trails: [
+      { to: 'A', pts: [{ x: -537, z: -440 }, { x: -562, z: -443 }, T_FORK, { x: -598, z: -458 }, { x: -608, z: -472 }] },
+      { to: 'B', pts: [T_FORK, { x: -602, z: -434 }, { x: -616, z: -431 }, { x: -638, z: -418 }, { x: -658, z: -426 }, { x: -674, z: -420 }] },
+    ],
+    wood: { x: -622, z: -442, r: 84 },
   },
 }
 const LIST = Object.values(FORESTS)

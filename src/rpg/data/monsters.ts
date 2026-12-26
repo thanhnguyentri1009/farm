@@ -63,6 +63,15 @@ export const MONSTER_LIST: MonsterDef[] = [
   M({ id: 'bark-boar', name: 'Barkhide Boar', zone: 0, level: 5, hp: 671, atk: 23, def: 6, xp: 182, boss: true, mat: 'mat-shroom-cap', shape: 'beast', color: '#5a3f28', size: 2.1, speed: 2.6, range: 3, windup: 0.9, lair: true }),
   M({ id: 'rotten-treant', name: 'The Rotting Treant', zone: 0, level: 8, hp: 900, atk: 30, def: 12, xp: 240, boss: true, mat: 'mat-rot-heart', shape: 'golem', color: '#5b4127', size: 2.3, speed: 1.1, range: 5, windup: 0.8, lair: true }),
   M({ id: 'heal-bud', name: 'Healing Bud', zone: 0, level: 8, hp: 72, atk: 0, def: 0, xp: 0, mat: 'mat-dark-sap', shape: 'golem', color: '#d9c45a', size: 1.1, speed: 0, range: 0, windup: 1, lair: true }),
+  // Tổ Goblin
+  M({ id: 'den-scout', name: 'Goblin Scout', zone: 0, level: 5, hp: 78, atk: 23, def: 3, xp: 35, mat: 'mat-goblin-ear', shape: 'humanoid', color: '#7da043', size: 1.1, speed: 4.2, range: 1.8, windup: 0.5, lair: true }),
+  M({ id: 'goblin-slinger', name: 'Goblin Slinger', zone: 0, level: 5, hp: 84, atk: 19, def: 4, xp: 32, mat: 'mat-hide-sling', shape: 'humanoid', color: '#8aa650', size: 1.05, speed: 2.9, range: 10, windup: 0.75, lair: true }),
+  M({ id: 'den-warrior', name: 'Goblin Warrior', zone: 0, level: 7, hp: 161, atk: 24, def: 8, xp: 42, mat: 'mat-war-badge', shape: 'humanoid', color: '#5f8a34', size: 1.3, speed: 3.1, range: 2.2, windup: 0.7, lair: true }),
+  M({ id: 'goblin-shield', name: 'Ironshield Goblin', zone: 0, level: 7, hp: 258, atk: 22, def: 13, xp: 59, mat: 'mat-shield-scrap', shape: 'humanoid', color: '#56803a', size: 1.35, speed: 2.1, range: 2.1, windup: 0.75, lair: true }),
+  M({ id: 'goblin-shaman', name: 'Goblin Shaman', zone: 0, level: 9, hp: 176, atk: 23, def: 8, xp: 73, mat: 'mat-bone-charm', shape: 'humanoid', color: '#7f9a6a', size: 1.15, speed: 2.4, range: 10, windup: 0.8, lair: true }),
+  M({ id: 'hook-butcher', name: 'Hooknose the Butcher', zone: 0, level: 8, hp: 1138, atk: 35, def: 11, xp: 293, boss: true, mat: 'mat-goblin-ear', shape: 'humanoid', color: '#7a9a48', size: 2.1, speed: 2.6, range: 3, windup: 0.9, lair: true }),
+  M({ id: 'meat-plate', name: 'Meat Platter', zone: 0, level: 8, hp: 60, atk: 0, def: 0, xp: 0, mat: 'mat-goblin-ear', shape: 'humanoid', color: '#a84a3a', size: 1.2, speed: 0, range: 0, windup: 1, lair: true }),
+  M({ id: 'goblin-forge', name: 'Scrap Forge', zone: 0, level: 9, hp: 200, atk: 0, def: 0, xp: 0, mat: 'mat-goblin-ear', shape: 'humanoid', color: '#6a5a50', size: 1.6, speed: 0, range: 0, windup: 1, lair: true }),
 ]
 export const MONSTERS: Record<string, MonsterDef> = Object.fromEntries(MONSTER_LIST.map((m) => [m.id, m]))
 export const zoneMonsters = (zone: number) => MONSTER_LIST.filter((m) => m.zone === zone && !m.boss).map((m) => m.id)

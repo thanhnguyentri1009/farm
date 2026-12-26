@@ -19,6 +19,7 @@ import { useRpg } from '../../systems/rpgStore'
 import { clone } from '../../systems/state'
 import { CLASSES } from '../../data/classes'
 import { useWorld } from '../travel'
+import { denKill, dressWave, placeFixtures } from './denGoals'
 import { startHold, stepHold } from './caveHold'
 import { goalLabel, resetGoals, stepGoals, useGoal as runGoal } from './rootGoals'
 import { cave, killerNote, leaveCave, lootSeedOf, notePick, useCave } from './caveRun'
@@ -61,7 +62,7 @@ export function resetRooms(built: BuiltFloor) {
   live.built = built
   const l = layout()
   resetHazards(l)
-  resetGoals(l.seed, l.goal.target !== 'rings')
+  resetGoals(l)
   resetRoles()
   live.rooms = l.rooms.map((r) => ({ visited: r.i === 0, hinted: false, spawned: false, locked: false, cleared: !r.waves.length && r.i !== l.final, wave: 0, waveT: 0, sprung: false, lit: false, mobs: [], since: 0 }))
   Object.assign(live, { room: 0, visible: [0], used: new Set(), opened: new Set(), fuses: [], held: 0, waveAt: 0, lid: false, safeX: l.entry.x, safeZ: l.entry.z })
@@ -103,6 +104,7 @@ function populate(r: Room) {
   const l = layout()
   const o = { level: l.level, room: r.i, difficulty: cave.difficulty }
   for (const p of l.pois) if (p.kind === 'cocoon' && p.room === r.i) spawnCocoon(p.x, p.z, r.i, l.level, cave.difficulty)
+  placeFixtures(l, r)
   if (r.i === l.final && l.goal.type === 'boss') {
     st.mobs = spawnBoss(dungeonOf(cave.dungeon), cave.floor === FLOORS ? 'final' : 'mid', r.x, r.z + 4, r.i, cave.difficulty)
     return
@@ -114,7 +116,9 @@ function spawnWave(r: Room, st: RoomLive, i: number, o: { level: number; room: n
   const wave = r.waves[i]
   if (!wave) return
   const rand = rng(seedOf(layout().seed, r.i, i))
-  for (const s of wave) st.mobs.push(spawnRoster(s.id, s.x, s.z, { ...o, elite: s.elite ? eliteAffixCount(cave.floor) : 0, rand }))
+  const fresh = wave.map((s) => spawnRoster(s.id, s.x, s.z, { ...o, elite: s.elite ? eliteAffixCount(cave.floor) : 0, rand }))
+  st.mobs.push(...fresh)
+  dressWave(layout(), r, i, fresh)
   st.wave = i + 1
   st.waveT = 0
 }
@@ -157,7 +161,7 @@ export function stepRooms(dt: number) {
     }
   }
 
-  const hold = here.i === l.final && (l.goal.type === 'survive' || l.goal.type === 'defend')
+  const hold = here.i === l.final && l.goal.seconds !== undefined
   const bossRoom = here.i === l.final && l.goal.type === 'boss'
   if (!st.cleared && !st.locked && ui.phase === 'playing' && (st.mobs.length || hold) && deepIn(here, bossRoom ? 5 : 3)) {
     lockRoom(st, bossRoom)
@@ -178,7 +182,7 @@ function lockRoom(st: RoomLive, boss: boolean) {
     if (m.boss) {
       m.state = 'recover'
       m.timer = progressOf(useRpg.getState().game, cave.dungeon).clears || cave.retried ? 1 : 2.2
-    } else if (m.brain && m.state === 'idle') wake(m, m.brain)
+    } else if (m.brain && m.state === 'idle' && !m.brain.asleep) wake(m, m.brain)
   }
   if (boss) {
     const d = dungeonOf(cave.dungeon)
@@ -366,14 +370,19 @@ function stepCast(dt: number) {
 
 // ─── hạ quái, gục ngã ───
 
+/** Vật phá được tính vào mục tiêu */
+const BROKEN: Record<string, string> = { cocoon: 'Cocoons destroyed', 'goblin-forge': 'Forges destroyed' }
+
 export function hookBattle() {
   battle.step = stepRooms
   battle.reward = (m) => {
     const b = m.brain
     if (!b) return false
     const st = useRpg.getState()
-    if (m.id === 'cocoon') {
-      progress('Cocoons destroyed')
+    denKill(m)
+    const prop = BROKEN[m.id]
+    if (prop) {
+      progress(prop)
       sfx('boom')
       return true
     }

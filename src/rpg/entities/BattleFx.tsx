@@ -44,7 +44,7 @@ const KNIFE_GEO = (() => {
 })()
 const ARROW_MAT = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
 // 0 · 1 tên · 2 cầu phép · 3 đạn phép của quái · 4 cầu lửa (to) · 5 tia sáng thánh · 6 cầu linh hồn (sách phép) · 7 dao ném · 8 axit
-const SHOT_COLORS = ['#ffffff', '#e8d8a8', '#8fd0ff', '#b86bff', '#ff8a2e', '#ffe27a', '#d9c2ff', '#a9e07a', '#c6e03a'].map((c) => new THREE.Color(c))
+const SHOT_COLORS = ['#ffffff', '#e8d8a8', '#8fd0ff', '#b86bff', '#ff8a2e', '#ffe27a', '#d9c2ff', '#a9e07a', '#c6e03a', '#a59c90'].map((c) => new THREE.Color(c))
 const DISC_GEO = new THREE.CircleGeometry(1, 32).rotateX(-Math.PI / 2)
 /** Quạt CONE_ARC mở về +Z */
 const CONE_GEO = new THREE.CircleGeometry(1, 28, -Math.PI / 2 - CONE_ARC / 2, CONE_ARC).rotateX(-Math.PI / 2)

@@ -53,6 +53,8 @@ type CaveUi = {
   locked: boolean
   /** giây còn lại của cây đuốc đang cầm */
   torch: number | null
+  /** bom choáng đang mang (tổ goblin) */
+  bombs: number
   claimed: boolean
   defeat: Defeat | null
   summary: Summary | null
@@ -63,7 +65,7 @@ type CaveUi = {
   gate: DungeonId
 }
 export const useCave = create<CaveUi>()(() => ({
-  goal: { text: '', count: 0, need: 0, seconds: null, done: false }, phase: 'playing', floor: 1, roomsSeen: 1, rooms: 1, locked: false, torch: null, claimed: false, defeat: null, summary: null, picks: [], cast: null, gate: 'slime_cave',
+  goal: { text: '', count: 0, need: 0, seconds: null, done: false }, phase: 'playing', floor: 1, roomsSeen: 1, rooms: 1, locked: false, torch: null, bombs: 0, claimed: false, defeat: null, summary: null, picks: [], cast: null, gate: 'slime_cave',
 }))
 
 export type EnterOpts = { difficulty?: Difficulty; skip?: boolean; focus?: string | null }

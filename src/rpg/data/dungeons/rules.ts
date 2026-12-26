@@ -12,7 +12,7 @@ export const ROLE: Record<Role, { hp: number; atk: number; def: number; xp: numb
 }
 export const MID_BOSS = { hp: 6, atk: 1.25, def: 1.2, xp: 6 }
 /** Mốc HP đổi pha của trùm cuối (mặc định một mốc 50%) */
-export const BOSS_PHASES: Record<string, number[]> = { 'rotten-treant': [0.6, 0.3] }
+export const BOSS_PHASES: Record<string, number[]> = { 'rotten-treant': [0.6, 0.3], 'goblin-chief': [0.7, 0.4] }
 export const phasesOf = (id: string) => BOSS_PHASES[id] ?? [0.5]
 export const HARD = { hp: 1.5, atk: 1.25, reward: 1.35 }
 

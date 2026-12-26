@@ -1,4 +1,4 @@
-import { battle, hitMob, hurtPlayer, addMark, addNum } from '../battle'
+import { battle, hitMob, hurtPlayer, addMark, addNum, type Mob } from '../battle'
 import { pc } from '../playerCombat'
 import { player } from '../playerState'
 import { fireBurst } from '../skillFx'
@@ -7,6 +7,7 @@ import { useRpg } from '../../systems/rpgStore'
 import { sfx } from '../../core/audio'
 import { groundAt, type FloorLayout } from '../../systems/dungeons/layout'
 import { env } from './roleAI'
+import { chipWalls, resetDen, stepDen } from './denHazards'
 import { resetRoots, stepRoots } from './rootHazards'
 
 /*
@@ -45,6 +46,8 @@ export function resetHazards(l: FloorLayout) {
   Object.assign(hazards, { boulderT: 2, lane: 0, drained: false, tide: -1, tideHurt: 0 })
   env.frostUntil = 0
   resetRoots(l)
+  resetDen(l)
+  battle.onBlock = l.walls.length ? (x, z) => chipWalls(x, z, 0.35) : null
 }
 
 /** Phần trăm HP tối đa của người chơi, có tính né (không đỡ được, không gục khi `gentle`) */
@@ -60,17 +63,20 @@ export function hurtPct(pct: number, gentle = false) {
   battle.onHurt?.(n, false)
 }
 
+/** Bẫy trúng quái: mất đúng `pct` HP tối đa, quy về "tấn công" để vẫn qua giáp, khiên và mốc đổi pha */
+export function wound(m: Mob, pct: number) {
+  m.hp = Math.max(1, m.hp - m.max * pct + 1)
+  if (m.brain?.twin) m.brain.twin.hp = m.hp
+  hitMob(m, 1, 1, 0, { type: 'fire' })
+}
+
 /** Nổ nấm: 10% HP người chơi, 25% HP quái thường (trùm 5%) */
 export function blast(x: number, z: number, r = BLAST) {
   fireBurst(x, z, r)
   if (Math.hypot(player.x - x, player.z - z) < r) hurtPct(0.1)
   for (const m of battle.mobs) {
-    if (m.state === 'dead' || Math.hypot(m.x - x, m.z - z) > r + 0.4) continue
-    // quy về "tấn công" sao cho sau giáp vẫn đúng phần trăm
-    const want = m.max * (m.boss ? 0.05 : m.elite ? 0.12 : 0.25)
-    m.hp = Math.max(1, m.hp - want + 1)
-    if (m.brain?.twin) m.brain.twin.hp = m.hp
-    hitMob(m, 1, 1, 0, { type: 'fire' })
+    if (m.state === 'dead' || Math.hypot(m.x - x, m.z - z) > r + (m.boss ? 1.4 : 0.4)) continue
+    wound(m, m.boss ? 0.05 : m.elite ? 0.12 : 0.25)
   }
 }
 
@@ -83,6 +89,7 @@ export function stepHazards(dt: number) {
   let pace = env.frostUntil > t ? FROST_SLOW : 1
 
   stepRoots(l, dt)
+  stepDen(l, dt)
   if (!hazards.drained)
     for (const p of l.pools) {
       if (!near(p.x, p.z, p.r * 0.92)) continue
@@ -96,7 +103,7 @@ export function stepHazards(dt: number) {
     if (s.fuse < 0) {
       let hit = near(s.x, s.z, 1.3)
       // quái đi ngang cũng làm nấm rung: dụ quái đứng gần nấm
-      if (!hit) for (const m of battle.mobs) if (m.state === 'chase' && !m.boss && (m.x - s.x) ** 2 + (m.z - s.z) ** 2 < 0.8) hit = true
+      if (!hit) for (const m of battle.mobs) if ((m.state === 'chase' ? !m.boss || m.id === 'goblin-chief' : m.id === 'goblin-chief' && m.state === 'recover') && (m.x - s.x) ** 2 + (m.z - s.z) ** 2 < (m.boss ? 3 : 0.8)) hit = true
       if (hit) {
         s.fuse = 0
         addMark(s.x, s.z, BLAST, FUSE, 0, 0, 0, true)

@@ -6,6 +6,7 @@ import { moveToward } from '../mobMove'
 import { player } from '../playerState'
 import { healMob, spawnRoster, type Brain } from './brain'
 import { SLAM, charge, radius, spit, type Attack } from './bossKit'
+import { BUTCHER, CHIEF, stepButcher, stepChief } from './denBosses'
 import { BOAR, TREANT, stepBoar, stepTreant } from './rootBosses'
 
 /*
@@ -18,9 +19,13 @@ const TABLES: Record<string, Attack[]> = {
   'slime-king': KING,
   'bark-boar': BOAR,
   'rotten-treant': TREANT,
+  'hook-butcher': BUTCHER,
+  'goblin-chief': CHIEF,
   'twin-red': [charge('charge', 1, 0.7, 8, 1.1, 1, 2.4)],
   'twin-blue': [spit('spit', 1, 0.75, 1, 0.8, 1.8, 8)],
 }
+/** Trùm nhanh hơn từ pha nào, bao nhiêu lần */
+const FAST: Record<string, [phase: number, k: number]> = { 'slime-king': [2, 1.2], 'rotten-treant': [3, 1.15], 'goblin-chief': [3, 1.25] }
 const TWIN_TETHER = 12
 
 /** Slime con còn sống quanh trùm */
@@ -34,12 +39,12 @@ export function stepBoss(m: Mob, b: Brain, dt: number) {
     if (m.state !== 'idle') m.state = 'idle'
     return
   }
-  const fast = m.id === 'slime-king' && b.phase === 2 ? 1.2 : m.id === 'rotten-treant' && b.phase === 3 ? 1.15 : 1
+  const fast = b.phase === FAST[m.id]?.[0] ? FAST[m.id][1] : 1
   const dist = Math.hypot(player.x - m.x, player.z - m.z)
   if (m.id === 'slime-king') stepKing(m, b, dt)
   else if (m.id === 'bark-boar') stepBoar(m, b)
   // cắm rễ thì đứng yên một chỗ, vẫn ra đòn
-  const rooted = m.id === 'rotten-treant' && stepTreant(m, b, dt)
+  const rooted = (m.id === 'rotten-treant' && stepTreant(m, b, dt)) || (m.id === 'goblin-chief' && b.immuneUntil <= t && stepChief(m, b, dt))
   if (b.twin && m.id === 'twin-red') {
     // sát thương độc trừ thẳng vào một thân: kéo hai thanh máu về bằng nhau
     if (b.twin.hp !== m.hp) m.hp = b.twin.hp = Math.min(m.hp, b.twin.hp)
@@ -57,18 +62,19 @@ export function stepBoss(m: Mob, b: Brain, dt: number) {
   }
   if (b.immuneUntil > t) return
   b.cd = Math.max(0, b.cd - dt * fast)
+  if (m.id === 'hook-butcher' && stepButcher(m, b, dt)) return
 
   if (b.act) {
     const a = table.find((x) => x.id === b.act)!
     b.t += dt * fast
     if (b.t < a.windup) {
       m.timer = a.windup - b.t
-      if (a.id === 'slam') {
+      if (a.fly) {
         // nhảy lên và bay tới chỗ đã đánh dấu
         const u = b.t / a.windup
         m.x = m.homeX + (m.attackX - m.homeX) * u
         m.z = m.homeZ + (m.attackZ - m.homeZ) * u
-        m.y = Math.sin(u * Math.PI) * 4
+        m.y = Math.sin(u * Math.PI) * a.fly
       }
       return
     }
@@ -77,7 +83,8 @@ export function stepBoss(m: Mob, b: Brain, dt: number) {
     b.act = ''
     b.cd = a.cd * (0.7 + battle.rand() * 0.4)
     m.state = 'recover'
-    m.timer = a.recover
+    // sơ hở thì đứng im cho tới hết
+    m.timer = Math.max(a.recover, b.openUntil - t)
     return
   }
   if (m.state === 'recover') {

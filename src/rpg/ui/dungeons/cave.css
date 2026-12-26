@@ -49,6 +49,9 @@
 .cave-goal { display: flex; flex-direction: column; gap: 2px; width: 250px; box-sizing: border-box; padding: 8px 12px; border-left: 4px solid #8fe3a1; border-radius: 6px; background: rgba(14, 26, 20, 0.8); }
 .cave-goal b { color: #c8f5d2; font-size: 16px; }
 .cave-goal span { font: 14px system-ui, sans-serif; color: #d8e6da; }
+.cave-bomb { margin: 3px 0; padding: 6px 10px; white-space: nowrap; min-height: 36px; border: 1px solid #ffb347; border-radius: 6px; background: rgba(120, 62, 14, 0.85); color: #ffe9c4; font: 600 14px system-ui, sans-serif; text-align: left; cursor: pointer; }
+.cave-bomb kbd { float: right; opacity: 0.8; }
+@media (pointer: coarse) { .cave-bomb kbd { display: none; } }
 .cave-goal .waiting { color: #ffd979; }
 .cave-goal .taken { color: #a7b5aa; }
 .cave-goal .lock { color: #ffb09a; }
@@ -96,6 +99,8 @@
   /* lọt giữa khung nhân vật và bản đồ */
   .rpg-hud .rpg-tip { max-width: 330px; box-sizing: border-box; font-size: 13px; padding: 5px 9px; }
   .rpg-right:has(.cave-goal) .rpg-tracker { display: none; }
+  /* thẻ thấp: có bom thì nhường chỗ của hai dòng trạng thái */
+  .cave-bomb ~ span { display: none; }
   .cave-goal { width: 146px; }
   /* đang có dòng nhặt đồ thì nhường chỗ các dòng phụ */
   .cave-side:has(.cave-picks) .cave-goal span { display: none; }

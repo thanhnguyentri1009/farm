@@ -61,12 +61,12 @@ function chunks(m: Mesh, l: FloorLayout): Chunk[] {
 }
 
 /** Nền và trần: lưới ô vuông phủ phần trong hang */
-/** Lòng cây rễ: không có rêu và vệt nhầy xanh */
-const rooty = (l: FloorLayout) => dungeonOf(l.dungeon).look === 'roots'
+/** Kiểu hầm: chỉ hang slime mới có rêu và vệt nhầy xanh đậm */
+const lookOf = (l: FloorLayout) => dungeonOf(l.dungeon).look ?? 'grotto'
 
 function sheet(l: FloorLayout, f: Field, kind: 'floor' | 'ceil'): Mesh {
   const m = mesh(l.rooms.length)
-  const green = rooty(l) ? 0.25 : 1
+  const green = lookOf(l) === 'grotto' ? 1 : 0.25
   const w = (f.nx - 1) * f.cell
   const d = (f.nz - 1) * f.cell
   const nx = Math.floor(w / GRID)
@@ -183,7 +183,7 @@ const RINGS = [
 ]
 function walls(l: FloorLayout, f: Field): Mesh {
   const m = mesh(l.rooms.length)
-  const wood = rooty(l)
+  const dry = lookOf(l) !== 'grotto'
   for (const line of contours(f, GRID)) {
     const first = m.pos.length / 3
     let arc = 0
@@ -212,7 +212,7 @@ function walls(l: FloorLayout, f: Field): Mesh {
         // sát đất tối và rêu, phần trên khô hơn; nhầy chảy vệt xanh
         const ao = 0.6 + 0.4 * smooth(0, 2.4, r.y) - 0.25 * smooth(4.6, 6.4, r.y)
         const drip = smooth(0.25, 0.6, noise(p.x * 0.8, p.z * 0.8 + 70)) * smooth(6, 2, r.y)
-        const moss = (wood ? 0.3 : 1) * Math.max(drip * 0.8, smooth(2.2, 0.2, r.y) * smooth(-0.1, 0.7, n))
+        const moss = (dry ? 0.3 : 1) * Math.max(drip * 0.8, smooth(2.2, 0.2, r.y) * smooth(-0.1, 0.7, n))
         m.col.push(ao * (1 - moss * 0.5), ao * (1 + moss * 0.1), ao * (1 - moss * 0.55))
       })
     }
@@ -246,7 +246,8 @@ export function buildCave(l: FloorLayout, f: Field): CaveGeometry {
 
 /** Một vật trang trí: thuộc phòng nào, ma trận, màu nhân */
 export type Prop = { room: number; m: THREE.Matrix4; c: THREE.Color }
-export type CaveProps = { rocks: Prop[]; spikes: Prop[]; icicles: Prop[]; caps: Prop[]; glow: { room: number; x: number; y: number; z: number }[] }
+/** caps = nấm sáng, với tổ goblin là đuốc cắm đất; tents / scrap chỉ tổ goblin có */
+export type CaveProps = { tents: Prop[]; scrap: Prop[]; rocks: Prop[]; spikes: Prop[]; icicles: Prop[]; caps: Prop[]; glow: { room: number; x: number; y: number; z: number }[] }
 
 const Q = new THREE.Quaternion()
 const E = new THREE.Euler()
@@ -255,13 +256,16 @@ const S = new THREE.Vector3()
 const mat = (x: number, y: number, z: number, rx: number, ry: number, rz: number, sx: number, sy: number, sz: number) =>
   new THREE.Matrix4().compose(P.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), S.set(sx, sy, sz))
 
+const apart = (list: Prop[], p: { x: number; z: number }, d: number) => !list.some((q) => Math.hypot(q.m.elements[12] - p.x, q.m.elements[14] - p.z) < d)
+
 /** Rải đá, măng đá, nhũ đá, cụm nấm phát sáng dọc chân vách (không cản đường đi) */
 export function buildProps(l: FloorLayout, f: Field): CaveProps {
   const r: Rng = rng(l.seed ^ 0x51f15e)
-  const out: CaveProps = { rocks: [], spikes: [], icicles: [], caps: [], glow: [] }
+  const out: CaveProps = { tents: [], scrap: [], rocks: [], spikes: [], icicles: [], caps: [], glow: [] }
   const k = IS_MOBILE ? 0.55 : 1
   const doors = l.links.flatMap((q) => q.gates)
-  const roots = rooty(l)
+  const look = lookOf(l)
+  const den = look === 'den'
   const clear = (x: number, z: number) => l.pois.some((p) => Math.hypot(p.x - x, p.z - z) < 2) || doors.some((g) => Math.hypot(g.x - x, g.z - z) < 2.6)
   for (const rm of l.rooms) {
     const area = (rm.hw * rm.hd) / 100
@@ -291,17 +295,19 @@ export function buildProps(l: FloorLayout, f: Field): CaveProps {
       out.rocks.push({ room: rm.i, m: mat(p.x, p.y + s * 0.3, p.z, r() * 3, r() * 6.28, r() * 3, s * 1.3, s * 0.8, s), c: new THREE.Color(c, c, c * 0.95) })
     }
     // rễ leo vách: gốc sát chân vách, ngọn ngả theo trần vào giữa phòng
-    if (roots)
-      for (let i = 0; i < 20 * Math.sqrt(area) * k; i++) {
+    // (tổ goblin: vách chống cọc gỗ, thưa hơn và không chồng lên nhau)
+    if (look !== 'grotto')
+      for (let i = 0; i < (den ? 9 : 20) * Math.sqrt(area) * k; i++) {
         const p = at(-0.35, 0.35)
         if (!p) continue
         const gx = sampleField(f, p.x + 0.6, p.z) - sampleField(f, p.x - 0.6, p.z)
         const gz = sampleField(f, p.x, p.z + 0.6) - sampleField(f, p.x, p.z - 0.6)
-        const w = 0.75 + r() * 0.55
+        if (den && !apart(out.spikes, p, 3.6)) continue
+        const w = den ? 1 : 0.75 + r() * 0.55
         const c = 0.62 + r() * 0.35
-        out.spikes.push({ room: rm.i, m: mat(p.x, p.y, p.z, 0, Math.atan2(-gx, -gz) + (r() - 0.5) * 0.5, 0, r() < 0.5 ? -w : w, 0.95 + r() * 0.12, w), c: new THREE.Color(c, c * 0.94, c * 0.86) })
+        out.spikes.push({ room: rm.i, m: mat(p.x, p.y, p.z, 0, Math.atan2(-gx, -gz) + (den ? 0 : (r() - 0.5) * 0.5), 0, r() < 0.5 ? -w : w, 0.95 + r() * 0.12, w), c: new THREE.Color(c, c * 0.94, c * 0.86) })
       }
-    for (let i = 0; !roots && i < 7 * area * k; i++) {
+    for (let i = 0; look === 'grotto' && i < 7 * area * k; i++) {
       const p = at(-0.8, 0.2)
       if (!p) continue
       const h = 0.6 + r() * 1.5
@@ -309,7 +315,7 @@ export function buildProps(l: FloorLayout, f: Field): CaveProps {
       const c = 0.6 + r() * 0.3
       out.spikes.push({ room: rm.i, m: mat(p.x, p.y, p.z, (r() - 0.5) * 0.16, r() * 6.28, (r() - 0.5) * 0.16, w, h, w), c: new THREE.Color(c * 0.95, c, c * 0.9) })
     }
-    for (let i = 0; i < 13 * area * k; i++) {
+    for (let i = 0; i < (den ? 6 : 13) * area * k; i++) {
       const p = at(-8, -0.4)
       if (!p) continue
       const h = 0.5 + r() * 1.6
@@ -317,12 +323,26 @@ export function buildProps(l: FloorLayout, f: Field): CaveProps {
       const c = 0.5 + r() * 0.3
       out.icicles.push({ room: rm.i, m: mat(p.x, p.y + CEILING - 0.1 + noise(p.x * 0.23, p.z * 0.23) * 0.9, p.z, Math.PI + (r() - 0.5) * 0.1, r() * 6.28, 0, w, h, w), c: new THREE.Color(c * 0.92, c, c * 0.95) })
     }
+    // lều da và đống phế liệu nép sát vách, quay mặt vào phòng
+    if (den && rm.i !== l.final)
+      for (const [list, n, gap] of [[out.tents, rm.hw > 9 ? 2 : 1, 4.5], [out.scrap, IS_MOBILE ? 1 : 3, 3]] as const)
+        for (let i = 0; i < n; i++) {
+          const p = at(-0.7, -0.1)
+          if (!p || !apart(out.tents, p, 3.4) || !apart(out.scrap, p, gap) || !apart(out.spikes, p, 1.8)) continue
+          const c = 0.8 + r() * 0.2
+          const s = 0.85 + r() * 0.2
+          list.push({ room: rm.i, m: mat(p.x, p.y, p.z, 0, Math.atan2(rm.x - p.x, rm.z - p.z), 0, s, s, s), c: new THREE.Color(c, c, c) })
+        }
     // 2–3 cụm nấm phát sáng mỗi phòng: vừa là nguồn sáng vừa dẫn mắt
     const n = rm.hw > 14 ? 5 : 3
     for (let i = 0; i < n; i++) {
       const p = at(-1, -0.3)
       if (!p) continue
-      out.glow.push({ room: rm.i, x: p.x, y: p.y + 0.9, z: p.z })
+      out.glow.push({ room: rm.i, x: p.x, y: p.y + (den ? 2 : 0.9), z: p.z })
+      if (den) {
+        out.caps.push({ room: rm.i, m: mat(p.x, p.y, p.z, 0, r() * 6.28, 0, 1, 1, 1), c: new THREE.Color(1, 1, 1) })
+        continue
+      }
       const m = 4 + Math.floor(r() * 4)
       for (let j = 0; j < m; j++) {
         const a = r() * 6.28

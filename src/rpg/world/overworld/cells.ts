@@ -43,6 +43,8 @@ const TREE_SIZE: Record<TreeKind, { h: [number, number] }> = {
   aspen: { h: [10, 15] },
 }
 const GRID = 4.4
+/** Mật độ tối đa trong rừng hầm ngục */
+const WOOD_MAX = 0.3
 
 const w5 = [0, 0, 0, 0, 0]
 const dominant = (w: number[]) => {
@@ -79,8 +81,8 @@ const keptClear = (x: number, z: number) => clearGrid.get(`${Math.floor(x / CLEA
 export function treeDensity(x: number, z: number, w = biomeWeights(x, z, w5)) {
   let base = 0
   for (let i = 0; i < 5; i++) base += w[i] * DENSITY[BIOMES[i]]
-  // rừng hầm ngục dày hơn đồng cỏ xung quanh
-  base += woodAt(x, z) * 0.13
+  // rừng hầm ngục: dày hơn đồng cỏ, nhưng thưa hơn rừng rậm vì chỗ này còn vẽ thêm trại, cửa hầm và nhiều quái
+  base += woodAt(x, z) * (base > WOOD_MAX ? WOOD_MAX - base : 0.13)
   const clump = noise2(x / 46, z / 46, 21)
   const d = base * (0.35 + 1.3 * Math.max(0, clump - 0.2))
   const road = Math.min(1, Math.max(0, (roadDist(x, z) - 6) / 8))

@@ -49,7 +49,7 @@ function bestColor() {
   return best > 0 ? RARITY[ORDER[best]].color : '#ffe2a0'
 }
 
-export function CaveFittings({ l, ores, stone, glow, floorAt, bar, barMat, dust }: { bar: THREE.BufferGeometry; barMat: THREE.Material; /** màu bụi / đom đóm lơ lửng */ dust: string;  l: FloorLayout; ores: OreSpot[]; stone: THREE.Material; glow: THREE.Material; floorAt: (x: number, z: number) => number }) {
+export function CaveFittings({ l, ores, stone, glow, floorAt, bar, barMat, dust, kegs }: { /** `shrooms` là thùng thuốc, DenFittings vẽ */ kegs?: boolean; bar: THREE.BufferGeometry; barMat: THREE.Material; /** màu bụi / đom đóm lơ lửng */ dust: string;  l: FloorLayout; ores: OreSpot[]; stone: THREE.Material; glow: THREE.Material; floorAt: (x: number, z: number) => number }) {
   const bars = useRef<THREE.InstancedMesh>(null)
   const cluster = useRef<THREE.InstancedMesh>(null)
   const pools = useRef<THREE.InstancedMesh>(null)
@@ -250,7 +250,7 @@ export function CaveFittings({ l, ores, stone, glow, floorAt, bar, barMat, dust 
       {clusters.length > 0 && <instancedMesh ref={cluster} args={[GLOW_SHROOM, glow, clusters.length * 10]} frustumCulled={false} />}
       {slime.length > 0 && <instancedMesh ref={pools} args={[POOL_GEO, mats.slime, slime.length]} frustumCulled={false} />}
       {acids.length > 0 && <instancedMesh ref={acid} args={[POOL_GEO, mats.acid, acids.length]} frustumCulled={false} />}
-      {l.shrooms.length > 0 && <instancedMesh ref={booms} args={[BOOM_SHROOM, glow, l.shrooms.length]} frustumCulled={false} />}
+      {l.shrooms.length > 0 && !kegs && <instancedMesh ref={booms} args={[BOOM_SHROOM, glow, l.shrooms.length]} frustumCulled={false} />}
       {l.boulders && <instancedMesh ref={balls} args={[BOULDER_GEO, stone, hazards.boulders.length]} frustumCulled={false} castShadow />}
       {lamp.length > 0 && <instancedMesh ref={lamps} args={[LAMP_SHROOM, glow, lamp.length]} frustumCulled={false} />}
       {lever.length > 0 && (
@@ -260,7 +260,7 @@ export function CaveFittings({ l, ores, stone, glow, floorAt, bar, barMat, dust 
         </>
       )}
       {ores.length > 0 && <instancedMesh ref={oreMesh} args={[ORE_GEO, stone, ores.length]} frustumCulled={false} castShadow />}
-      {l.goal.type === 'survive' && <mesh ref={tide} geometry={DISC} material={mats.slime} position={[fin.x, 0, fin.z]} scale={[fin.hw + 3, 1, fin.hd + 3]} visible={false} />}
+      {l.goal.type === 'survive' && l.goal.seconds !== undefined && <mesh ref={tide} geometry={DISC} material={mats.slime} position={[fin.x, 0, fin.z]} scale={[fin.hw + 3, 1, fin.hd + 3]} visible={false} />}
       {chest && (
         <group position={[chest.x, cy, chest.z]} rotation-y={chestYaw}>
           <mesh geometry={PEDESTAL} material={stone} receiveShadow />

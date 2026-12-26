@@ -18,7 +18,17 @@ Spec: `dungeons.md` (user's own file, not in the repo). Work stops after each bl
 - Elder Tree Seed relic: 1% HP a second after 5 calm seconds.
 - For every dungeon: hold 0.4 s to open a chest, names over the entrances, loading screen with tip, progress and retry.
 
+## Done: phase 6 (Goblin Warren, floors 1–10, Timberhold)
+- Old Wood west of Timberhold: camp, stake gate that opens by itself, sealed silk cleft (Silk Maze).
+- Five goblins (sleepers, buglers, shield shove, hex buff, paired bodyguards), Hooknose the Butcher (floor 5), Goblin Chieftain (floor 10, phases at 70% and 40%).
+- New goals: supply crates + stun bombs (B), cages and key, forges, colour hex, three waves, elite pair (`denGoals.ts`).
+- Hazards: spikes, cauldron, barricades, kegs, forge fire (`entities/dungeons/denHazards.ts`).
+- Chief's Fang relic: +8% damage to targets below 30% HP.
+- All rigged dungeon monsters share `RigMobs.tsx`; add a species table and a geometry to add more.
+
 ## Design choices that differ from the spec
+- Clears of the old 4-floor Timberhold dungeon are not carried over: the new warren starts at floor 1 with every chest unclaimed.
+- Trees inside Old Wood are thinned (`WOOD_MAX` in `cells.ts`) to pay for the camp and the entrances.
 - The boar's bark comes off by luring it into a pillar and grows back after 14 s.
 - A withered sprout restarts the defence instead of failing the floor.
 - Floor 8 uses slopes and lashing roots; there is no falling down a tier.
@@ -28,4 +38,4 @@ Spec: `dungeons.md` (user's own file, not in the repo). Work stops after each bl
 - Remaining relic effects: they belong to dungeons that cannot be entered yet. Those dungeons have data only.
 
 ## Next
-Dungeon phases 6–10, after the user's play-test.
+Silk Maze (phase 7) to phase 10, after the user's play-test.

@@ -2,7 +2,7 @@
  * Âm thanh tạo bằng Web Audio (không tải file): tiếng xu, búa, lỗi, trúng đòn… Âm lượng chỉnh trong cài đặt.
  */
 
-export type Sfx = 'coin' | 'error' | 'hammer' | 'success' | 'fail' | 'open' | 'hit' | 'crit' | 'hurt' | 'swing' | 'shoot' | 'magic' | 'pickup' | 'level' | 'mine' | 'door' | 'step' | 'boom' | 'pew' | 'zap' | 'ice'
+export type Sfx = 'click' | 'horn' | 'coin' | 'error' | 'hammer' | 'success' | 'fail' | 'open' | 'hit' | 'crit' | 'hurt' | 'swing' | 'shoot' | 'magic' | 'pickup' | 'level' | 'mine' | 'door' | 'step' | 'boom' | 'pew' | 'zap' | 'ice'
 
 let ctx: AudioContext | null = null
 export const audioSettings = { volume: 0.5 }
@@ -62,6 +62,8 @@ export function sfx(kind: Sfx) {
     case 'level': [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.25, 'triangle', 0.12, 0, i * 0.1)); break
     case 'mine': noise(0.05, 0.2); tone(1200, 0.06, 'square', 0.04); break
     case 'door': tone(140, 0.2, 'triangle', 0.1, 40); break
+    case 'click': tone(2600, 0.04, 'square', 0.09, -900); break
+    case 'horn': tone(196, 0.9, 'sawtooth', 0.1, 12); tone(98, 0.9, 'triangle', 0.14, 6); break
     case 'step': noise(0.03, 0.03); break
     case 'boom': noise(0.45, 0.28); tone(130, 0.5, 'sine', 0.35, -95); tone(70, 0.6, 'triangle', 0.25, -35); break
     case 'pew': tone(1700, 0.22, 'square', 0.05, -1450); tone(2300, 0.16, 'triangle', 0.07, -1800); break

@@ -38,7 +38,7 @@ export const rotwoodHollow = defineDungeon({
 })
 
 export const goblinDen = defineDungeon({
-  id: 'goblin_den', city: 'timberhold', slot: 'A', name: 'Goblin Warren', forest: 'The Old Wood', open: false,
+  id: 'goblin_den', city: 'timberhold', slot: 'A', name: 'Goblin Warren', forest: 'The Old Wood', look: 'den', open: true,
   theme: { main: '#6B5236', light: '#FF9A3D', blurb: 'Caves propped up with stakes, hide tents, torches and heaps of scrap.' },
   hazards: [
     { id: 'spikes', name: 'Spike traps', desc: 'A click, then 0.7 s later the spikes hit for 15% HP.' },
@@ -48,27 +48,27 @@ export const goblinDen = defineDungeon({
     mon('den-scout', 'Goblin Scout', 'assassin', 1, 'slash', mat('goblin-ear', 'Goblin Ear', '👂', 22), 'Stabs twice, backs off and tries to get behind you.'),
     mon('goblin-slinger', 'Goblin Slinger', 'ranged', 1, 'pierce', mat('hide-sling', 'Hide Sling', '🪢', 14), 'Lobs stones and retreats when you get close.'),
     mon('den-warrior', 'Goblin Warrior', 'melee', 3, 'fire', mat('war-badge', 'Goblin War Badge', '🎖️', 45), 'Two-beat slash. The second comes 0.5 s late.'),
-    mon('goblin-shield', 'Ironshield Goblin', 'tank', 4, 'crush', mat('shield-scrap', 'Shield Scrap', '🛡️', 18), 'Blocks from the front and shoves if you linger.'),
-    mon('goblin-shaman', 'Goblin Shaman', 'support', 6, 'light', mat('bone-charm', 'Bone Charm', '🦴', 23), 'Raises allies’ damage by 20% for 6 s.'),
+    mon('goblin-shield', 'Ironshield Goblin', 'tank', 4, 'crush', mat('shield-scrap', 'Shield Scrap', '🛡️', 18), 'Blocks from the front and shoves you away if you stay close for 3 s.'),
+    mon('goblin-shaman', 'Goblin Shaman', 'support', 6, 'light', mat('bone-charm', 'Bone Charm', '🦴', 23), 'Raises allies’ damage by 20% for 6 s. Any hit interrupts it.'),
   ],
   midBoss: { id: 'hook-butcher', name: 'Hooknose the Butcher', title: 'Cook of the Warren', level: 8, hp: 1138, atk: 35, def: 11, xp: 293 },
-  finalBoss: { id: 'goblin-chief', name: 'Goblin Chieftain', title: 'Ruler of the Warren', level: 12, hp: 1700, atk: 48, def: 20, xp: 500 },
+  finalBoss: { id: 'goblin-chief', name: 'Goblin Chieftain', title: 'Ruler of the Warren', level: 12, hp: 1700, atk: 48, def: 20, xp: 500, mat: mat('chief-totem', 'Chief’s Broken Axe', '🪓', 600) },
   relicId: 'relic-chief-fang', titleId: 'title-goblin_den', title: 'Camp Breaker',
   chests: {
     gold: [105, 130, 155, 155, 360, 210, 240, 240, 275, 1230], xp: [91, 108, 127, 127, 293, 167, 189, 189, 212, 942],
     potions: ['s', 's', 'm'], ingots: ['copper', 'copper', 'iron'], gear: ['copper', 'iron', 'iron', 'iron'], gems: ['s', 'm'], ringLevel: 11,
   },
   rows: [
-    [5, 'The Guard Post', goal('clear', 'Clear the last chamber'), 'Some guards are asleep.'],
-    [6, 'Spike Moat', goal('activate', 'Disarm the main traps', { target: 'lever', count: 2 }), 'The levers sit behind the traps.'],
-    [7, 'Stolen Stores', goal('collect', 'Find the supply crates', { target: 'crate', count: 3 }), 'Each crate holds a stun bomb for this floor.'],
-    [7, 'The Prison', goal('collect', 'Free the villagers', { target: 'cage', count: 3 }), 'The guards carry the cage keys.'],
-    [8, 'Butcher’s Kitchen', goal('boss', 'Defeat Hooknose the Butcher'), 'Standing by the cauldron burns 3% HP per second.'],
+    [5, 'The Guard Post', goal('clear', 'Clear the last chamber'), 'Some guards are asleep. The first hit on a sleeper deals double damage.'],
+    [6, 'Spike Moat', goal('activate', 'Disarm the main traps', { target: 'lever', count: 2 }), 'The levers sit behind the traps. Pulling one makes its chamber safe.'],
+    [7, 'Stolen Stores', goal('collect', 'Find the supply crates', { target: 'crate', count: 3 }), 'Each crate holds a stun bomb for this floor. Press B to throw it.'],
+    [7, 'The Prison', goal('collect', 'Free the villagers', { target: 'cage', count: 3 }), 'The last guard in a chamber drops the cage key.'],
+    [8, 'Butcher’s Kitchen', goal('boss', 'Defeat Hooknose the Butcher'), 'The cauldron burns 3% HP per second. Smash the meat before the Butcher eats it.'],
     [9, 'Scrap Workshop', goal('destroy', 'Destroy the forges', { target: 'forge', count: 3 }), 'The forges spit fire every 4 s.'],
-    [10, 'Hex Cavern', goal('puzzle', 'Break the hex circle', { target: 'hex' }), 'Defeat the shamans in the order painted on the wall.'],
+    [10, 'Hex Cavern', goal('puzzle', 'Break the hex circle', { target: 'hex' }), 'Defeat the shamans in the order painted on the board.'],
     [10, 'The Barracks', goal('survive', 'Hold out against 3 waves', { count: 3 }), 'Wooden barricades stop arrows, for a while.'],
-    [11, 'Road to the Throne', goal('elite', 'Defeat the elite guards', { count: 2 }), 'Two bodyguards. Split them up.'],
-    [12, 'Chieftain’s Hall', goal('boss', 'Defeat the Goblin Chieftain'), 'A raised dais, 6 powder kegs and 2 pillars.'],
+    [11, 'Road to the Throne', goal('elite', 'Defeat the elite guards', { count: 2 }), 'Two bodyguards. They shield each other while they stand close: split them up.'],
+    [12, 'Chieftain’s Hall', goal('boss', 'Defeat the Goblin Chieftain'), 'Lure the Chieftain into the powder kegs. His leap sticks the axe when it misses.'],
   ],
 })
 

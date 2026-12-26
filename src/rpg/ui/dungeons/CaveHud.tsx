@@ -3,6 +3,7 @@ import { FLOORS, floorOf } from '../../data/dungeons'
 import { itemDef } from '../../data/items'
 import { useRpg } from '../../systems/rpgStore'
 import { playerStats } from '../../systems/stats'
+import { tossBomb } from '../../world/dungeons/denGoals'
 import { cave, useCave } from '../../world/dungeons/caveRun'
 import { useWorld } from '../../world/travel'
 import { ItemIcon } from '../ItemIcon'
@@ -23,6 +24,7 @@ export function CaveObjective() {
   const locked = useCave((s) => s.locked)
   const phase = useCave((s) => s.phase)
   const torch = useCave((s) => s.torch)
+  const bombs = useCave((s) => s.bombs)
   if (!on) return null
   return (
     <div className="cave-goal" aria-live="polite">
@@ -40,6 +42,7 @@ export function CaveObjective() {
         <span className={goal.ward <= 35 ? 'lock' : undefined}>🌱 Sprout {goal.ward}%</span>
       )}
       {torch !== null && <span className="waiting">🔥 Torch {torch}s</span>}
+      {bombs > 0 && phase !== 'done' && <button type="button" className="cave-bomb" onClick={tossBomb}>💣 Bomb ×{bombs} <kbd>B</kbd></button>}
       <span className={claimed ? 'taken' : 'waiting'}>{claimed ? '✔ Chest taken' : '🎁 Chest waiting'}</span>
       {locked && <span className="lock">🔒 Gates shut</span>}
     </div>

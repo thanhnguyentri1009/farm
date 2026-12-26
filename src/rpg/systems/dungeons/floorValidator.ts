@@ -67,6 +67,8 @@ export function validateFloor(l: FloorLayout, f: Field): string[] {
   closed.clear()
   flood()
   for (const p of l.pois) if (!near(p.x, p.z, p.kind === 'cluster' ? 4 : 2)) errors.push(`${p.id} is unreachable`)
+  // chìa lồng do lính trong phòng giữ
+  for (const p of l.pois) if (p.kind === 'cage' && !l.rooms[p.room].waves.length) errors.push(`${p.id} has no guard with its key`)
   if (!l.pois.some((p) => p.kind === 'chest' && p.room === l.final)) errors.push('no chest pedestal')
   for (const rm of l.rooms) {
     if (!near(rm.x, rm.z, 3)) errors.push(`room ${rm.i} is unreachable`)
@@ -80,7 +82,7 @@ export function validateFloor(l: FloorLayout, f: Field): string[] {
       }
     }
   }
-  for (const s of [...l.shrooms, ...l.pools, ...l.posts]) {
+  for (const s of [...l.shrooms, ...l.pools, ...l.posts, ...l.spikes]) {
     if (l.links.some((k) => k.gates.some((g) => Math.hypot(g.x - s.x, g.z - s.z) < 3))) errors.push('hazard on a door')
     if (l.pois.some((p) => (p.kind === 'chest' || p.kind === 'exit') && Math.hypot(p.x - s.x, p.z - s.z) < 2)) errors.push('hazard on the chest or entrance')
   }

@@ -23,6 +23,7 @@ import { SceneFade } from './LoadScreen'
 import { Prompt } from './Prompt'
 import { Tips } from './Tips'
 import { clockText } from './labels'
+import { tossBomb } from '../world/dungeons/denGoals'
 import { CaveCast, CaveObjective, CavePicks, CaveTitle, LowHp } from './dungeons/CaveHud'
 
 /** Thanh chỉ số có nhãn số */
@@ -261,6 +262,7 @@ export function RpgHud() {
       const hk = HAND_KEY.exec(e.code)?.[1] ?? (/^[1-5]$/.test(e.key) ? e.key : null)
       if (hk) return pressHand(Number(hk) - HAND_FIRST_KEY, false)
       if (e.code === 'KeyF') return applyHeld()
+      if (e.code === 'KeyB') return tossBomb()
       if (e.code === 'KeyT') return pressHand(WEAPON_HAND, false)
       combatKey(e)
     }

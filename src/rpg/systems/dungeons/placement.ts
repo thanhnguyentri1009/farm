@@ -39,7 +39,9 @@ export function makeLink(r: Rng, a: Room, b: Room): Link {
 export function placeContent(r: Rng, l: FloorLayout, f: Field, goal: Objective, focus?: string | null) {
   const { target } = goal
   const count = goal.count ?? 0
-  const roots = dungeonOf(l.dungeon).look === 'roots'
+  const look = dungeonOf(l.dungeon).look
+  const roots = look === 'roots'
+  const den = look === 'den'
   const taken: (Pt & { r: number })[] = []
   const spot = (rm: Room, clear: number, fromGate: number, gap = clear): Pt | null => {
     for (let k = 0; k < 60; k++) {
@@ -86,10 +88,18 @@ export function placeContent(r: Rng, l: FloorLayout, f: Field, goal: Objective, 
     poi('rings', rm, rm)
     for (let i = 0; i < 3; i++) poi('ring', rm, { x: rm.x + Math.sin(i * 2.094 + 0.4) * 4.6, z: rm.z + Math.cos(i * 2.094 + 0.4) * 4.6 }, i)
     poi('hint', rm, { x: rm.x + Math.sin(3.54) * 5.4, z: rm.z + Math.cos(3.54) * 5.4 })
+  } else if (target === 'hex') {
+    // vòng bùa: ba thầy bùa đứng quanh tâm, bảng vẽ thứ tự ở một bên
+    const rm = l.rooms.find((q) => q.kind === 'objective') ?? l.rooms.find((q) => q.i !== 0 && q.i !== l.final)!
+    const g = l.links.flatMap((k) => k.gates).find((q) => q.room === rm.i)!
+    const a = Math.atan2(g.x - rm.x, g.z - rm.z)
+    // ngay cạnh cửa vào nên thấy trước khi đánh
+    poi('hex', rm, { x: rm.x + Math.sin(a + 0.55) * 6, z: rm.z + Math.cos(a + 0.55) * 6 })
+    rm.waves = [[0, 1, 2].map((i) => ({ id: 'goblin-shaman', x: rm.x + Math.sin(a + Math.PI + (i - 1) * 1.25) * 5, z: rm.z + Math.cos(a + Math.PI + (i - 1) * 1.25) * 5 }))]
   } else if (target) {
     const kind = target as Poi['kind']
     // chỉ ở phòng tới được trước cửa khoá cuối; ưu tiên phòng mục tiêu rồi trải đều
-    const open = l.rooms.filter((q) => q.i !== 0 && q.i !== l.final && q.kind !== 'rest' && q.kind !== 'mining')
+    const open = l.rooms.filter((q) => q.i !== 0 && q.i !== l.final && q.kind !== 'rest' && q.kind !== 'mining' && (kind !== 'cage' || q.kind !== 'hazard'))
     const order = [...open.filter((q) => q.kind === 'objective'), ...shuffle(r, open.filter((q) => q.kind !== 'objective'))]
     for (let i = 0; i < count; i++) {
       const rm = order[i % order.length]
@@ -103,7 +113,7 @@ export function placeContent(r: Rng, l: FloorLayout, f: Field, goal: Objective, 
       const at = spot(rm, 1.4, 4)
       if (at) poi('ore', rm, at, i)
     }
-    const fight = rm.kind === 'combat' || rm.kind === 'elite' || (rm.kind === 'objective' && target !== 'rings') || (rm.kind === 'final' && goal.type === 'clear')
+    const fight = rm.kind === 'combat' || rm.kind === 'elite' || (rm.kind === 'objective' && target !== 'rings' && target !== 'hex') || (rm.kind === 'final' && goal.type === 'clear')
     if (fight)
       rm.waves = encounter(r, l.dungeon, l.floor, rm.kind === 'elite', focus).map((w) =>
         w.flatMap((p) => {
@@ -112,6 +122,21 @@ export function placeContent(r: Rng, l: FloorLayout, f: Field, goal: Objective, 
           return [{ ...at, id: p.id, elite: p.elite }]
         }),
       )
+    // doanh trại: ba đợt lính ở phòng cuối
+    if (rm.kind === 'final' && den && goal.type === 'survive')
+      for (let i = 0; i < (goal.count ?? 3); i++) rm.waves.push(encounter(r, l.dungeon, l.floor, false)[0].flatMap((p) => {
+        const at = spot(rm, 1, 7, 0.2)
+        return at ? [{ ...at, id: p.id }] : []
+      }))
+    if (den) {
+      for (let i = rm.kind === 'hazard' ? 7 : fight && l.floor > 1 && r() < 0.5 ? 2 : 0; i > 0; i--) {
+        const at = spot(rm, 1.2, 4.5, 1.2)
+        if (!at) continue
+        l.spikes.push({ ...at, room: rm.i })
+        taken.push({ ...at, r: 1 })
+      }
+      continue
+    }
     if (roots) {
       // hầm rễ: mây bào tử và rễ quật thay cho vũng nhầy, nấm nổ
       if (rm.kind === 'hazard') l.lash.push(rm.i)
@@ -139,6 +164,13 @@ export function placeContent(r: Rng, l: FloorLayout, f: Field, goal: Objective, 
       taken.push({ ...at, r: 1 })
     }
   }
+  // hào chông: mỗi cần gạt nằm giữa một vòng bẫy
+  if (den && target === 'lever')
+    for (const p of l.pois.filter((q) => q.kind === 'lever'))
+      for (let i = 0; i < 8; i++) {
+        const at = { x: p.x + Math.sin(i * 0.785) * 3, z: p.z + Math.cos(i * 0.785) * 3 }
+        if (sampleField(f, at.x, at.z) < -0.6 && !l.links.some((q) => q.gates.some((g) => Math.hypot(g.x - at.x, g.z - at.z) < 3.2))) l.spikes.push({ ...at, room: p.room })
+      }
   if (target !== 'spore-nest') return
   // ổ bào tử: mây phủ quanh ổ; đuốc ở phòng liền trước nên phải cầm lửa đi qua hành lang
   const nests = l.pois.filter((p) => p.kind === 'spore-nest')

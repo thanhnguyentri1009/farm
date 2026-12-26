@@ -119,6 +119,103 @@ function hollowTreeParts(kit: GeoKit<Key>, m: Mouth, solids: Collider[]) {
   solids.push({ kind: 'circle', x: m.x - Math.sin(m.facing) * 2.4, z: m.z - Math.cos(m.facing) * 2.4, r: 3 })
 }
 
+/** Vách đá hai bên cửa + sườn đồi phía sau: dùng cho cổng tổ goblin và khe phủ tơ */
+function cliffs(put: (key: Key, g: THREE.BufferGeometry, c: string | null, local: THREE.Matrix4) => void, half: number, tints: string[], seed: number) {
+  const r = rng(seed)
+  const tint = () => tints[Math.floor(r() * tints.length)]
+  for (const s of [-1, 1])
+    for (let i = 0; i < 9; i++) {
+      const row = Math.floor(i / 3)
+      put('rock', boulder(i + (s > 0 ? 9 : 2)), tint(), at(s * (half + 0.9 + (i % 3) * 1.5 + r() * 0.4), 0.7 + row * 1.75, -0.9 - (i % 3) * 0.9 - row * 0.35, r(), r() * 6, r(), 2 - row * 0.25, 1.75, 1.9))
+    }
+  // mái đá nối hai vách, lùi sau cổng
+  for (let i = 0; i < 6; i++) put('rock', boulder(24 + i), tint(), at((i - 2.5) * (half * 0.55), 5 + Math.sin((i / 5) * Math.PI) * 0.8, -2.1 - r() * 0.6, r(), r() * 6, r(), 1.7, 1.35, 1.9))
+  for (let i = 0; i < 22; i++) {
+    const a = r() * Math.PI * 2
+    const d = Math.sqrt(r()) * 6
+    const x = Math.cos(a) * d * 1.1
+    const z = -6.4 + Math.sin(a) * d * 0.75
+    // chừa lòng cửa
+    if (Math.abs(x) < half + 1.2 && z > -7.4) continue
+    const h = Math.max(0.5, 5.6 * (1 - (d / 6.6) ** 2))
+    const k = 1.8 + r() * 1.2
+    put('rock', boulder(40 + (i % 9)), h > 3.4 ? '#a9bf84' : tint(), at(x, h * 0.7, z, r(), r() * 6, r(), k * 1.2, k, k))
+  }
+  put('dark', new THREE.CylinderGeometry(half * 1.05, half * 0.7, 4.6, 14, 1, true).rotateX(Math.PI / 2).scale(-1, 1, 1), '#ffffff', at(0, 1.9, -3.3, 0, 0, 0, 1, 1.25, 1))
+  put('dark', new THREE.CircleGeometry(half * 0.8, 14), '#ffffff', at(0, 1.8, -5.5, 0, 0, 0, 1, 1.25, 1))
+}
+/** Va chạm chung của hai kiểu cửa trên */
+function cliffSolids(m: Mouth, half: number, solids: Collider[]) {
+  const c = Math.cos(m.facing)
+  const n = Math.sin(m.facing)
+  for (const [x, z, r] of [[-half - 1.4, -0.9, 1.7], [half + 1.4, -0.9, 1.7], [-half - 3.4, -2.6, 2.1], [half + 3.4, -2.6, 2.1], [0, -6.6, 4.8]]) solids.push({ kind: 'circle', x: m.x + x * c + z * n, z: m.z - x * n + z * c, r })
+}
+const STAKE = (h: number) => merge([new THREE.CylinderGeometry(0.17, 0.2, h, 8).translate(0, h / 2, 0), new THREE.ConeGeometry(0.17, 0.5, 8).translate(0, h + 0.25, 0)].map((g) => paint(g, '#ffffff')))
+
+/** Cổng cọc nhọn chẹn giữa hai vách đá, chòi canh bỏ trống bên phải */
+function goblinGateParts(kit: GeoKit<Key>, m: Mouth, solids: Collider[]) {
+  const base = at(m.x, heightAt(m.x, m.z), m.z, 0, m.facing, 0)
+  const put = (key: Key, g: THREE.BufferGeometry, c: string | null, local: THREE.Matrix4) => kit.add(key, g, c, base.clone().multiply(local))
+  cliffs(put, 2.2, ['#dcd6c8', '#cbc3b2', '#e8e2d4', '#c2bfae'], 131)
+  cliffSolids(m, 2.2, solids)
+  const r = rng(17)
+  const wood = () => ['#6e4e30', '#7c5a38', '#5f4429'][Math.floor(r() * 3)]
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 4; i++) put('paint', STAKE(3 + r() * 0.8), wood(), at(s * (1.75 + i * 0.4), -0.2, 0.15 + i * 0.12, (r() - 0.5) * 0.1, r(), -s * 0.03 * i))
+    // sọ thú trên trụ cổng
+    put('paint', boulder(3), '#e4dac0', at(s * 1.75, 3.75, 0.2, 0.3, 0, 0, 0.27, 0.27, 0.32))
+    put('paint', limb([[s * 0.1, 0, 0], [s * 0.42, 0.22, 0], [s * 0.4, 0.6, 0.05]], 0.07, 0.012, 7, 6), '#d8cba4', at(s * 1.75, 3.85, 0.2))
+  }
+  put('paint', box(4.1, 0.26, 0.26), '#5f4429', at(0, 3.25, 0.2, 0, 0, 0.02))
+  put('paint', box(1.3, 0.75, 0.05), '#9a4030', at(0, 2.85, 0.36, 0.05))
+  // chòi canh: bốn chân choãi, sàn, lan can, mái lệch
+  const tx = 4.6
+  const tz = 2.1
+  for (const [x, z] of [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]]) put('paint', tubeBetween({ x: tx + x * 1.3, y: -0.2, z: tz + z * 1.3 }, { x: tx + x, y: 5.4, z: tz + z }, 0.11, 7), wood(), at(0, 0, 0))
+  put('paint', box(2.2, 0.12, 2.2), '#7c5a38', at(tx, 3.5, tz))
+  for (const [x, z, ry] of [[0, 1, 0], [0, -1, 0], [1, 0, Math.PI / 2], [-1, 0, Math.PI / 2]]) for (const y of [3.95, 4.3]) put('paint', box(2.1, 0.09, 0.07), wood(), at(tx + x, y, tz + z, 0, ry, (r() - 0.5) * 0.06))
+  for (const s of [-1, 1]) put('paint', box(1.5, 0.08, 2.7), '#94724a', at(tx + s * 0.62, 5.6, tz, 0, 0, -s * 0.5))
+  put('paint', new THREE.ConeGeometry(0.2, 0.55, 9), '#c9a24a', at(tx + 0.3, 3.85, tz - 0.4, 1.4, 0.6))
+  for (let i = 0; i < 8; i++) put('paint', box(0.6, 0.06, 0.08), wood(), at(tx, 0.4 + i * 0.4, tz + 1.12 - i * 0.03))
+  for (const s of [-1, 1]) put('paint', box(0.07, 3.6, 0.07), WOOD, at(tx + s * 0.28, 1.7, tz + 1.1, -0.06))
+  // phế liệu vứt cạnh đường
+  put('paint', new THREE.TorusGeometry(0.5, 0.07, 7, 18), '#6b4a2c', at(-3.6, 0.45, 1.6, 0.3, 0.5))
+  put('paint', box(0.8, 0.7, 0.8), '#8b6a42', at(-4.6, 0.35, 1.9, 0, 0.4))
+  const c = Math.cos(m.facing)
+  const n = Math.sin(m.facing)
+  for (const [x, z, rr] of [[tx, tz, 1.4], [-4.2, 1.8, 0.9]]) solids.push({ kind: 'circle', x: m.x + x * c + z * n, z: m.z - x * n + z * c, r: rr })
+}
+
+/** Khe đá phủ tơ trắng, còn đóng: màn tơ căng ngang và các búi kén */
+function silkCleftParts(kit: GeoKit<Key>, m: Mouth, solids: Collider[]) {
+  const base = at(m.x, heightAt(m.x, m.z), m.z, 0, m.facing, 0)
+  const put = (key: Key, g: THREE.BufferGeometry, c: string | null, local: THREE.Matrix4) => kit.add(key, g, c, base.clone().multiply(local))
+  cliffs(put, 1.7, ['#c9c6d2', '#b8b5c4', '#d8d6e0', '#a9a8b8'], 207)
+  cliffSolids(m, 1.7, solids)
+  const r = rng(29)
+  const silk = '#eeedf6'
+  // tơ toả từ giữa khe + các vòng nối
+  const hub = { x: 0.1, y: 2.1, z: 0.35 }
+  const ends = Array.from({ length: 13 }, (_, i) => {
+    const a = (i / 13) * Math.PI * 2 + 0.1
+    return { x: Math.cos(a) * 2.5, y: Math.max(0.05, 2.1 + Math.sin(a) * 2.6), z: 0.35 + Math.cos(a * 3) * 0.3 }
+  })
+  const on = (i: number, k: number) => ({ x: hub.x + (ends[i % 13].x - hub.x) * k, y: hub.y + (ends[i % 13].y - hub.y) * k, z: hub.z + (ends[i % 13].z - hub.z) * k })
+  ends.forEach((b, i) => {
+    put('paint', tubeBetween(hub, b, 0.03, 4), silk, at(0, 0, 0))
+    for (const k of [0.22, 0.4, 0.58, 0.78]) put('paint', tubeBetween(on(i, k), on(i + 1, k), 0.018, 4), silk, at(0, 0, 0))
+  })
+  // màng tơ dày bịt khe
+  put('paint', new THREE.CircleGeometry(2.1, 20), '#cfcddc', at(0, 1.9, -0.25, 0, 0, 0, 1, 1.35, 1))
+  for (let i = 0; i < 9; i++) {
+    const s = i % 2 ? 1 : -1
+    put('paint', boulder(i), silk, at(s * (1.7 + r() * 2.4), 0.3 + r() * 3.4, 0.4 + r() * 0.5, 0, r() * 6, 0, 0.35 + r() * 0.3, 0.6 + r() * 0.4, 0.35))
+  }
+  solids.push({ kind: 'circle', x: m.x - Math.sin(m.facing) * 1.4, z: m.z - Math.cos(m.facing) * 1.4, r: 1.6 })
+}
+
+const MOUTHS: Record<Mouth['kind'], typeof caveMouthParts> = { cave: caveMouthParts, tree: hollowTreeParts, camp: goblinGateParts, silk: silkCleftParts }
+
 /** Trại: lều vải, đống lửa đá, khúc gỗ ngồi, rương kho, thùng hàng của người bán */
 function campParts(kit: GeoKit<Key>, f: DungeonForest, solids: Collider[]) {
   const c = f.camp
@@ -197,7 +294,7 @@ function Woods({ f }: { f: DungeonForest }) {
   const { geo, solids } = useMemo(() => {
     const kit = new GeoKit<Key>()
     const solids: Collider[] = []
-    for (const m of f.mouths) (m.kind === 'cave' ? caveMouthParts : hollowTreeParts)(kit, m, solids)
+    for (const m of f.mouths) MOUTHS[m.kind](kit, m, solids)
     campParts(kit, f, solids)
     posts(kit, f)
     const geo = kit.build()
@@ -226,7 +323,7 @@ function Woods({ f }: { f: DungeonForest }) {
       <mesh geometry={geo.paint} material={mats.paint} castShadow receiveShadow />
       <mesh geometry={geo.glow} material={mats.glow} />
       <mesh geometry={geo.dark} material={mats.dark} />
-      {f.mouths.filter((m) => m.kind === 'tree' && dungeonOf(m.dungeon).open).map((m) => <RootDoor key={m.dungeon} m={m} mat={mats.paint} />)}
+      {f.mouths.filter((m) => DOORS[m.kind] && dungeonOf(m.dungeon).open).map((m) => <Door key={m.dungeon} m={m} mat={mats.paint} />)}
       <MouthSigns mouths={f.mouths} />
       <mesh ref={flame} geometry={FLAME} material={FLAME_MAT} position={[f.camp.x, heightAt(f.camp.x, f.camp.z) + 0.1, f.camp.z]} />
       <Suspense fallback={null}>
@@ -245,12 +342,23 @@ const curtain = (s: 1 | -1) =>
       return paint(g, i % 2 ? '#54432f' : '#665038')
     }),
   )
-const CURTAINS = [curtain(1), curtain(-1)]
-/** Rễ ở cửa hầm cây: tự tách sang hai bên khi đủ điều kiện vào */
-function RootDoor({ m, mat }: { m: Mouth; mat: THREE.Material }) {
+/** Cánh cổng cọc của tổ goblin (s = ±1), bản lề ở mép ngoài */
+const stakeLeaf = (s: 1 | -1) =>
+  merge([
+    ...[0.2, 0.55, 0.9, 1.25].map((x, i) => paint(new THREE.CylinderGeometry(0.15, 0.17, 2.6 + (i % 2) * 0.2, 7).translate(s * x, 1.3, 0), i % 2 ? '#6e4e30' : '#7c5a38')),
+    ...[0.7, 1.9].map((y) => paint(new THREE.BoxGeometry(1.45, 0.16, 0.1).translate(s * 0.72, y, 0.17), '#5f4429')),
+  ])
+/** Cửa tự mở theo kiểu miệng hầm; cổng cọc xoay quanh bản lề nên không trượt nhiều */
+const DOORS: Partial<Record<Mouth['kind'], { leaves: THREE.BufferGeometry[]; z: number; slide: number; turn: number }>> = {
+  tree: { leaves: [curtain(1), curtain(-1)], z: 0.72, slide: 0.75, turn: 1.25 },
+  camp: { leaves: [stakeLeaf(1), stakeLeaf(-1)], z: 0.1, slide: 1.35, turn: 1.45 },
+}
+/** Rễ / cổng cọc ở cửa hầm: tự mở sang hai bên khi đủ điều kiện vào */
+function Door({ m, mat }: { m: Mouth; mat: THREE.Material }) {
   const open = useRpg((s) => !dungeonLock(s.game, m.dungeon))
   const halves = useRef<(THREE.Mesh | null)[]>([])
   const u = useRef(open ? 1 : 0)
+  const d = DOORS[m.kind]!
   useFrame((_, dt) => {
     // chỉ chuyển động khi người chơi đã tới gần, để được thấy rễ tách ra
     const near = Math.hypot(player.x - m.x, player.z - m.z) < 16
@@ -258,15 +366,15 @@ function RootDoor({ m, mat }: { m: Mouth; mat: THREE.Material }) {
     halves.current.forEach((h, i) => {
       if (!h) return
       const s = i ? -1 : 1
-      h.position.x = s * u.current * 0.75
-      h.rotation.y = s * u.current * 1.25
+      h.position.x = s * u.current * d.slide
+      h.rotation.y = s * u.current * d.turn
       h.scale.x = 1 - u.current * 0.35
     })
   })
   return (
     <group position={[m.x, heightAt(m.x, m.z), m.z]} rotation-y={m.facing}>
-      <group position-z={0.72}>
-        {CURTAINS.map((g, i) => <mesh key={i} ref={(x) => void (halves.current[i] = x)} geometry={g} material={mat} castShadow />)}
+      <group position-z={d.z}>
+        {d.leaves.map((g, i) => <mesh key={i} ref={(x) => void (halves.current[i] = x)} geometry={g} material={mat} castShadow />)}
       </group>
     </group>
   )

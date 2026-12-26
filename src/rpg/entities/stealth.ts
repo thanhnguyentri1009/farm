@@ -1,6 +1,7 @@
 import { AMBUSH_WINDOW, BACKSTABS } from '../data/skills'
 import { weaponKind } from '../systems/combat'
 import { useRpg } from '../systems/rpgStore'
+import { relicEffect } from '../systems/stats'
 import { battle, type Mob, type StrikeBonus } from './battle'
 import { player } from './playerState'
 
@@ -51,7 +52,11 @@ battle.strike = (m) => {
     bonus.mult = stealth.mult
     bonus.sureCrit = true
   }
-  const kind = weaponKind(useRpg.getState().game)
+  const g = useRpg.getState().game
+  // Nanh Thủ Lĩnh: kết liễu mục tiêu yếu máu
+  const relic = relicEffect(g)
+  if (relic?.type === 'execute' && m.hp < m.max * relic.below) bonus.mult *= 1 + relic.bonus
+  const kind = weaponKind(g)
   const stab = kind ? BACKSTABS[kind] : undefined
   if (stab && isBehind(m, stab.arc)) {
     bonus.mult *= 1 + stab.bonus

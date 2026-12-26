@@ -6,10 +6,11 @@ import { TORCH_SECONDS, roots } from '../../entities/dungeons/rootHazards'
 import { moveToward } from '../../entities/mobMove'
 import { player } from '../../entities/playerState'
 import { sampleField } from '../../systems/dungeons/floorShape'
-import type { Poi } from '../../systems/dungeons/layout'
+import type { FloorLayout, Poi } from '../../systems/dungeons/layout'
 import { useRpg } from '../../systems/rpgStore'
 import { cave, useCave } from './caveRun'
 import { live, progress } from './caveRooms'
+import { denLabel, resetDenGoals, stepDenGoals, activateDen } from './denGoals'
 
 /*
  * Mục tiêu riêng của Hầm Rễ Mục: sóc cướp hạt sáng, đuốc và ổ bào tử, câu đố vòng gỗ.
@@ -42,7 +43,10 @@ type Thief = { poi: Poi; mob: Mob; t: number }
 const thieves: Thief[] = []
 let robbed = new Set<string>()
 
-export function resetGoals(seed: number, skip: boolean) {
+export function resetGoals(l: FloorLayout) {
+  const { seed } = l
+  const skip = l.goal.target !== 'rings'
+  resetDenGoals(l)
   thieves.length = 0
   robbed = new Set()
   const r = rng(seedOf(seed, 'rings'))
@@ -77,7 +81,7 @@ export function goalLabel(p: Poi): string | null {
     case 'hint':
       return puzzle.solved || puzzle.time < HINT_AFTER ? null : puzzle.hints < HINTS ? 'Ask the fireflies for a hint' : 'Let the fireflies solve it'
     default:
-      return null
+      return denLabel(p)
   }
 }
 
@@ -123,7 +127,7 @@ export function useGoal(p: Poi): boolean {
       return true
     }
     default:
-      return false
+      return activateDen(p)
   }
 }
 function solve() {
@@ -136,6 +140,7 @@ const FLEE = 10
 export function stepGoals(dt: number) {
   const l = live.built!.layout
   const target = l.goal.target
+  stepDenGoals()
   if (target === 'spore-nest') {
     const s = roots.torch > 0 ? Math.ceil(roots.torch) : null
     if (useCave.getState().torch !== s) useCave.setState({ torch: s })

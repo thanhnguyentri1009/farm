@@ -52,8 +52,8 @@ export type DungeonDef = {
   forest: string
   levels: [number, number]
   theme: { main: string; light: string; blurb: string }
-  /** bộ hình và bẫy khi dựng tầng: hang nhầy hoặc lòng cây rễ */
-  look?: 'grotto' | 'roots'
+  /** bộ hình và bẫy khi dựng tầng: hang nhầy, lòng cây rễ hoặc hang goblin */
+  look?: 'grotto' | 'roots' | 'den'
   /** đã dựng xong, vào chơi được */
   open: boolean
   hazards: { id: string; name: string; desc: string }[]

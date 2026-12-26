@@ -116,6 +116,8 @@ export const battle = {
   /** hầm ngục tự lo phần thưởng khi hạ quái / khi gục (trả về true = đã xử lý) */
   reward: null as ((m: Mob) => boolean) | null,
   onDown: null as (() => boolean) | null,
+  /** đạn chạm vật cản (rào gỗ của tổ goblin mòn dần) */
+  onBlock: null as ((x: number, z: number) => void) | null,
   /** vừa nhặt món gì (dòng nhặt gần đây trên HUD) */
   onPick: null as ((id: string, n: number) => void) | null,
   /** việc của scene chạy cùng nhịp mô phỏng (bẫy, khoá cửa, mục tiêu) */
@@ -319,6 +321,7 @@ export function stepShots(dt: number, playerAtk: number, crit: number) {
     const block = resolveCollisions(s.x, s.z, 0.05, 0)
     if (Math.abs(block.x - s.x) + Math.abs(block.z - s.z) > 1e-4) {
       if (s.player && s.explode) burstShot(s, playerAtk, crit)
+      if (!s.player) battle.onBlock?.(s.x, s.z)
       splash(s)
       s.alive = false
       continue

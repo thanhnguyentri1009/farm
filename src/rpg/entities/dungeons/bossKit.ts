@@ -7,7 +7,7 @@ import type { Brain } from './brain'
 
 /* Khuôn đòn dùng chung của mọi trùm: ngắm, lao, bắn chùm, dập. Bảng đòn từng trùm ở bossAI và rootBosses. */
 
-export type Attack = { id: string; /** chỉ dùng từ pha / tới pha này */ from?: number; to?: number; weight: number; windup: number; time: number; recover: number; cd: number; mult: number; min?: number; max: number; start: (m: Mob, b: Brain, a: Attack) => void; during?: (m: Mob, b: Brain, a: Attack, u: number, dt: number) => void; finish?: (m: Mob, b: Brain, a: Attack) => void }
+export type Attack = { id: string; /** chỉ dùng từ pha / tới pha này */ from?: number; to?: number; weight: number; windup: number; time: number; recover: number; cd: number; mult: number; min?: number; max: number; /** nhảy cao bấy nhiêu mét, bay tới chỗ đã đánh dấu trong lúc báo */ fly?: number; start: (m: Mob, b: Brain, a: Attack) => void; during?: (m: Mob, b: Brain, a: Attack, u: number, dt: number) => void; finish?: (m: Mob, b: Brain, a: Attack) => void }
 
 export const aim = (m: Mob, b: Brain) => {
   const d = Math.hypot(player.x - m.x, player.z - m.z) || 1
@@ -63,7 +63,7 @@ export const spit = (id: string, weight: number, windup: number, n: number, mult
 })
 
 export const SLAM: Attack = {
-  id: 'slam', weight: 3, windup: 1, time: 0.05, recover: 1.8, cd: 4.5, mult: 1.4, max: 14,
+  id: 'slam', weight: 3, windup: 1, time: 0.05, recover: 1.8, cd: 4.5, mult: 1.4, max: 14, fly: 4,
   start: (m) => {
     m.attackX = player.x
     m.attackZ = player.z
