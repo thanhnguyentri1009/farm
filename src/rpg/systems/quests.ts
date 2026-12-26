@@ -146,7 +146,8 @@ export function recordFloor(s: GameState, dungeon: string, floor: number) {
     const d = questDef(p.id)
     if (d?.kind === 'dungeon' && d.dungeon === dungeon && floor >= d.floor!) p.count = 1
   }
-  if (dungeon === 'deerbrook' && floor >= 1 && !s.guild.trials.includes('grotto-1')) s.guild.trials.push('grotto-1')
+  // id cũ 'grotto-1' giữ nguyên: ai đã đạt bài thi theo luật cũ không bị thu hồi
+  if (dungeon === 'deerbrook' && floor >= 3 && !s.guild.trials.includes('grotto-1')) s.guild.trials.push('grotto-1')
   syncQuests(s)
 }
 

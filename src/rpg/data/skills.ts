@@ -1,3 +1,4 @@
+import type { DamageType } from './dungeons/types'
 import type { WeaponKind } from './items'
 
 /*
@@ -14,6 +15,10 @@ export type SkillEffect =
   | { type: 'zone'; radius: number; mult: number; ahead: number } // vùng phía trước
   | { type: 'taunt'; radius: number; seconds: number; reduce: number } // quái quanh mình đánh mình; giảm sát thương nhận
   | { type: 'shield'; pct: number; seconds: number } // lá chắn theo % HP tối đa, trừ trước HP
+  | { type: 'blink'; range: number; mult: number } // dịch ra sau lưng mục tiêu rồi đâm (bắt buộc có mục tiêu)
+  | { type: 'knives'; count: number; mult: number; spread: number; speed: number; range: number; poison: number } // poison: × ATK mỗi giây
+  | { type: 'stealth'; seconds: number; mult: number } // mult: hệ số đòn đầu tiên (luôn chí mạng)
+  | { type: 'flurry'; hits: number; mult: number; radius: number; seconds: number } // chuỗi nhát quanh mình, miễn sát thương suốt `seconds`
 
 export type Skill = { id: string; name: string; icon: string; level: number; mp: number; cd: number; desc: string; effect: SkillEffect }
 
@@ -48,8 +53,14 @@ export const SKILLS: Record<WeaponKind, Skill[]> = {
     mk(2, 'bulwark', 'Bulwark', '🏰', 'Gain a shield worth 25% of your max HP for 8 seconds.', { type: 'shield', pct: 0.25, seconds: 8 }),
     mk(3, 'quake', 'Earthquake', '🌋', 'Smash the ground for 300% within 6 m and slow enemies by 50% for 4 seconds.', { type: 'aoe', radius: 6, mult: 3.0, slow: 4 }),
   ],
-  // các class còn lại: kỹ năng làm ở giai đoạn sau (new-classes.md mục 6, 8, 9); tên hiện "Coming soon" ở classes.ts
-  dagger: [],
+  // Sát thủ (new-classes.md mục 6)
+  dagger: [
+    mk(0, 'shadowstep', 'Shadow Step', '👤', 'Appear behind a target within 8 m and strike for 150%.', { type: 'blink', range: 8, mult: 1.5 }, { cd: 7 }),
+    mk(1, 'knives', 'Venom Knives', '🔪', 'Throw 3 knives for 50% each that poison for 15% per second over 5 seconds.', { type: 'knives', count: 3, mult: 0.5, spread: 0.12, speed: 20, range: 12, poison: 0.15 }),
+    mk(2, 'vanish', 'Vanish', '👻', 'Turn invisible for 4 seconds. Your first hit is a sure critical for 50% more damage.', { type: 'stealth', seconds: 4, mult: 1.5 }),
+    mk(3, 'blossom', 'Death Blossom', '🌸', '8 rapid strikes around you for 45% each while untouchable for 0.8 seconds.', { type: 'flurry', hits: 8, mult: 0.45, radius: 2.5, seconds: 0.8 }),
+  ],
+  // các class còn lại: kỹ năng làm ở giai đoạn sau (new-classes.md mục 8, 9); tên hiện "Coming soon" ở classes.ts
   tome: [],
   holy: [],
 }
@@ -92,6 +103,18 @@ export const BLOCKS: Partial<Record<WeaponKind, BlockDef>> = {
   sword: { reduction: 0.6, arc: Math.PI, cost: 0, slow: 0.5, breakSeconds: 0 },
   mace: { reduction: 0.8, arc: (140 * Math.PI) / 180, cost: 12, slow: 0.45, parry: { window: 0.25, mult: 1.2, stamina: 15 }, breakSeconds: 1.5, shieldPose: true },
 }
+/** Đâm Lén: thưởng sát thương khi đứng trong góc `arc` (rad) sau lưng mục tiêu */
+export const BACKSTABS: Partial<Record<WeaponKind, { arc: number; bonus: number }>> = {
+  dagger: { arc: (120 * Math.PI) / 180, bonus: 0.3 },
+}
+/** Lướt ngắn bằng chuột phải (thay cho đỡ / ngắm): không miễn sát thương; đi ở tốc độ DODGE.speed */
+export const GLIDES: Partial<Record<WeaponKind, { dist: number; cost: number }>> = {
+  dagger: { dist: 3, cost: 20 },
+}
+/** Sau khi ra đòn từ ẩn thân, cú trúng đầu tiên trong khoảng này (giây) được thưởng: đủ cho dao bay hết tầm */
+export const AMBUSH_WINDOW = 0.7
+/** Tốc độ đi khi đang tung chuỗi nhát chém */
+export const FLURRY_SLOW = 0.5
 export const GUARD_REDUCTION = 0.3
 export const WIND_SPEED = 0.4
 export const STAMINA_REGEN = 20
@@ -99,3 +122,7 @@ export const POISON = { seconds: 5, perSecond: 0.06 } // % ATK mỗi giây
 
 /** Phím 4 ô kỹ năng (hàng dưới bàn phím, gần WASD); hàng số dành cho ô tiện ích */
 export const SKILL_KEYS = ['Z', 'X', 'C', 'V'] as const
+
+/** Loại sát thương theo vũ khí / kỹ năng, so với điểm yếu của quái hầm ngục (dungeons.md 6.4) */
+export const WEAPON_DAMAGE: Record<WeaponKind, DamageType> = { sword: 'slash', bow: 'pierce', staff: 'arcane', dagger: 'pierce', mace: 'crush', tome: 'arcane', holy: 'light' }
+export const SKILL_DAMAGE: Record<string, DamageType | undefined> = { fireball: 'fire', frost: 'ice', storm: 'lightning', venom: 'poison', knives: 'poison' }

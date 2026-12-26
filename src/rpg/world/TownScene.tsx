@@ -19,6 +19,7 @@ import { Town } from './Town'
 import { GATE_SPOT, townRuntime } from './townRuntime'
 import { runtime } from './runtime'
 import { setMapProvider, townLayer } from './mapData'
+import { FORESTS, campSpawn } from '../data/dungeons/forest'
 import { travelTo } from './travel'
 
 /** Hiệu ứng kỹ năng nằm trên tầng người chơi đang đứng (hội mạo hiểm có nhiều tầng) */
@@ -51,7 +52,13 @@ export function TownScene() {
     return onInteract('exit', (t) => {
       if (t.kind !== 'exit') return
       const st = useRpg.getState()
-      if (t.id === 'dungeon') st.openPanel('dungeon')
+      if (t.id !== 'dungeon') return
+      // thành đã có rừng hầm ngục: cổng đá dẫn ra đường mòn (đã biết trại thì tới thẳng trại)
+      const city = st.game.city
+      const f = FORESTS[city]
+      if (!f) return st.openPanel('dungeon')
+      const start = f.trails[0].pts[0]
+      travelTo('world', st.game.camps.includes(city) ? campSpawn(city)! : { x: start.x, z: start.z + 3, facing: 0 }, f.name)
     })
   }, [])
   return (

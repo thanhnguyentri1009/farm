@@ -36,3 +36,13 @@ export function weighted<T>(r: Rng, items: readonly T[], weights: readonly numbe
   }
   return items[items.length - 1]
 }
+
+/** Xáo trộn (bản sao) */
+export function shuffle<T>(r: Rng, list: readonly T[]): T[] {
+  const out = [...list]
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1))
+    ;[out[i], out[j]] = [out[j], out[i]]
+  }
+  return out
+}

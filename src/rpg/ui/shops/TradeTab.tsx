@@ -1,6 +1,6 @@
 import { useMemo, useState, type KeyboardEvent } from 'react'
 import { itemDef, type ArmorKind } from '../../data/items'
-import { buy, buyBack, buyPrice, cannotSell, junkIndexes, needsConfirm, sell, sellMany, sellPrice } from '../../systems/economy'
+import { type PriceKind, buy, buyBack, buyPrice, cannotSell, junkIndexes, needsConfirm, sell, sellMany, sellPrice } from '../../systems/economy'
 import { canAddAll } from '../../systems/inventory'
 import { equip } from '../../systems/character'
 import { useRpg } from '../../systems/rpgStore'
@@ -43,7 +43,7 @@ function Toolbar({ q, setQ, sort, setSort, extra }: { q: string; setQ: (s: strin
 
 const SLOT_LABEL: Record<ArmorKind, string> = { head: '⛑️ Helm', body: '🥋 Armor', feet: '🥾 Boots' }
 
-export function BuyTab({ stock, trader = false, armorDoll = false, quick }: { stock: string[]; trader?: boolean; armorDoll?: boolean; quick?: number[] }) {
+export function BuyTab({ stock, trader = false, armorDoll = false, quick }: { stock: string[]; trader?: PriceKind; armorDoll?: boolean; quick?: number[] }) {
   const game = useRpg((s) => s.game)
   const act = useRpg((s) => s.act)
   const [q, setQ] = useState('')

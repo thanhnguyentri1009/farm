@@ -11,7 +11,7 @@ import { MONSTERS, zoneMonsters } from './monsters'
 export const RANKS = ['F', 'E', 'D', 'C', 'B', 'A', 'S'] as const
 export const RANK_INFO = [
   { points: 0, level: 1, trial: '', trialText: '', xp: 40, gold: 50, gp: 10 },
-  { points: 50, level: 3, trial: 'grotto-1', trialText: 'Clear floor 1 of the Slime Grotto', xp: 150, gold: 120, gp: 20 },
+  { points: 50, level: 3, trial: 'grotto-1', trialText: 'Clear floor 3 of the Slime Grotto', xp: 150, gold: 120, gp: 20 },
   { points: 150, level: 6, trial: 'boss-slime-king', trialText: 'Defeat the Slime King', xp: 400, gold: 250, gp: 35 },
   { points: 350, level: 12, trial: 'boss-goblin-chief', trialText: 'Defeat the Goblin Chieftain', xp: 800, gold: 500, gp: 55 },
   { points: 700, level: 17, trial: 'boss-golem', trialText: 'Defeat the Ancient Stone Golem', xp: 1500, gold: 900, gp: 80 },

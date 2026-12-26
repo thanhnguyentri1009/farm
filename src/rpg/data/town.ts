@@ -154,7 +154,7 @@ export const NPCS: Npc[] = [
     lines: ['Halt. The outskirts are crawling with slimes this season.', 'The gate opens once the guild clears you for field work. Check with the receptionist.'] },
   { id: 'dungeon-guard', name: 'Warden Ysolde', role: 'Dungeon Warden', x: DUNGEON_GATE.x + 2.4, z: DUNGEON_GATE.z + 2.4, rotY: 0,
     talk: { x: DUNGEON_GATE.x + 2.4, z: DUNGEON_GATE.z + 4.2 }, model: 'traveler',
-    lines: ['Beyond this arch lies the Slime Grotto — three floors deep.', 'Recommended level 3 and up. Nobody goes down without a guild card.'] },
+    lines: ['This arch opens on the dungeon road out of town.', 'Follow the painted posts: one blue stripe for the first dungeon, two red stripes for the second.', 'Pack potions and a Return Scroll. Every floor keeps a chest you can open only once.'] },
 ]
 
 // ─── Dân thường đi theo tuyến định sẵn ─────────────────────────────────────

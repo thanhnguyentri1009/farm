@@ -5,7 +5,7 @@ import { SAVES_TABLE, supabase, type SaveRow } from './supabase'
 // thay đổi được gom lại rồi mới đẩy lên server để không gọi mạng mỗi lần set().
 // Luôn giữ một bản sao trong localStorage: mất mạng vẫn chơi tiếp, lần sau vào sẽ đẩy lên.
 
-/** Key của các store được persist (farm: farmStore, placement, guildQuestStore; rpg: 3 ô lưu trong saveSlots.ts) */
+/** Key có thể còn trong bản lưu cũ trước khi có tài khoản (farm: farmStore, placement, guildQuestStore; rpg: saveSlots.ts) */
 const SAVE_KEYS = ['farm-save-v4', 'farm-buildings-v1', 'farm-guild-v1', 'rpg-save-v1', 'rpg-save-2', 'rpg-save-3']
 /** Gom thay đổi trong khoảng này rồi mới gửi một lần */
 const FLUSH_DELAY = 10_000
@@ -39,7 +39,8 @@ function writeBackup(synced: boolean) {
 }
 
 function fillFromRow(data: Record<string, unknown>) {
-  for (const key of SAVE_KEYS) if (data[key] !== undefined) cache[key] = JSON.stringify(data[key])
+  // nạp mọi key: lần gửi sau ghi đè cả dòng, key nào bỏ sót ở đây sẽ mất trên server
+  for (const [key, value] of Object.entries(data)) cache[key] = JSON.stringify(value)
 }
 
 /** Bản lưu cũ trong trình duyệt: ưu tiên tài khoản cục bộ trùng tên, sau đó là bản lưu không tên */

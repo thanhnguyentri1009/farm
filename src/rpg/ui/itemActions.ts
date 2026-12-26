@@ -4,7 +4,10 @@ import { NPCS } from '../data/town'
 import { sfx } from '../core/audio'
 import { consumeItem, equip, holdHand } from '../systems/character'
 import { readReturnScroll } from '../systems/dungeon'
+import { countOf } from '../systems/inventory'
 import { useRpg } from '../systems/rpgStore'
+import { castHook, startCast } from '../world/dungeons/caveRooms'
+import { leaveCave } from '../world/dungeons/caveRun'
 import { leaveDungeon } from '../world/dungeonRun'
 import { travelTo, useWorld } from '../world/travel'
 
@@ -33,6 +36,16 @@ export function drinkItem(id: string) {
 /** Cuộn giấy về thành: về nhà trọ của thành phố hiện tại */
 export function returnHome() {
   const st = useRpg.getState()
+  if (useWorld.getState().scene === 'cave') {
+    // trong hầm mới: niệm 4 giây, chỉ tốn cuộn khi niệm xong
+    if (countOf(st.game.bag, 'scroll-return') < 1) return st.notify('No return scroll left', true)
+    castHook.done = () => {
+      if (useRpg.getState().act(readReturnScroll, { save: true }).ok) leaveCave('plaza')
+    }
+    st.openPanel(null)
+    const why = startCast()
+    return why ? st.notify(why, true) : undefined
+  }
   const r = st.act(readReturnScroll, { save: true })
   if (!r.ok) return
   st.openPanel(null)

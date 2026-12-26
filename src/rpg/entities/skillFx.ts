@@ -40,6 +40,7 @@ const C = {
   volt: new THREE.Color('#8f7bff'), white: new THREE.Color('#ffffff'), leaf: new THREE.Color('#57ff7a'), venom: new THREE.Color('#9dff2e'),
   gold: new THREE.Color('#ffc53d'), wind: new THREE.Color('#6ff5e0'), moon: new THREE.Color('#a98bff'), arcane: new THREE.Color('#4f8dff'),
   steel: new THREE.Color('#cfe0f2'), rage: new THREE.Color('#ff4a3a'), earth: new THREE.Color('#9a7448'), dust: new THREE.Color('#d8c3a0'),
+  shade: new THREE.Color('#9a4dff'), blood: new THREE.Color('#ff3f7a'),
 }
 export const FX_COLORS = C
 
@@ -132,6 +133,32 @@ export function hitFx(x: number, z: number, size: number, crit: boolean, poison:
   const c = poison ? C.venom : C.gold
   flash(x, y, z, crit ? 1.8 : 1, c)
   burst(x, y, z, crit ? 12 : 6, 4, 0.22, c)
+}
+
+/** Khói tím bùng ở một chỗ (rời đi / hiện ra khi Bước Bóng, Ẩn Thân) */
+export function blinkFx(x: number, z: number) {
+  const y = groundY()
+  flash(x, y + 0.9, z, 2, C.shade)
+  burst(x, y + 0.5, z, 16, 3, 0.4, C.shade, 0, 1)
+}
+
+/** Vệt khói thấp dọc đường lướt */
+export function glideFx(x: number, z: number, dx: number, dz: number) {
+  const y = groundY()
+  for (let i = 0; i < 10 * Q; i++) {
+    const d = (i / (10 * Q)) * 3
+    spark(x + dx * d + rnd(-0.2, 0.2), y + rnd(0.1, 0.6), z + dz * d + rnd(-0.2, 0.2), -dx, rnd(0.2, 0.7), -dz, 0, 0.35, 0.3, C.shade, d / 10)
+  }
+}
+
+/** Một nhát trong chuỗi Death Blossom: lưỡi chém đổi góc liên tục như cánh hoa */
+export function flurryFx(x: number, z: number, facing: number, r: number, i: number) {
+  const y = groundY() + 0.5 + (i % 3) * 0.3
+  const a = facing + i * 2.4
+  const f = slash(x, y, z, r, 0.25, a, i % 2 ? C.white : C.blood)
+  f.spin = 9
+  f.tilt = ((i % 3) - 1) * 0.3
+  burst(x + Math.sin(a) * r * 0.6, y, z + Math.cos(a) * r * 0.6, 5, 3, 0.25, C.blood, 0, -3)
 }
 
 /** Hiệu ứng lúc tung chiêu, theo hướng `facing` của người chơi */
@@ -311,6 +338,31 @@ export function castFx(sk: Skill, x: number, z: number, facing: number) {
       sfx('boom')
       break
     }
+    // ─── Sát thủ ───
+    case 'shadowstep':
+      // hiện ra sau lưng mục tiêu, chém ngay
+      blinkFx(x, z)
+      slash(x + dx * 0.8, y + 0.9, z + dz * 0.8, 1.6, 0.3, facing, C.blood, 0.04)
+      sfx('zap')
+      break
+    case 'knives':
+      flash(x + dx * 0.6, y + 1.1, z + dz * 0.6, 1.4, C.venom)
+      burst(x + dx * 0.6, y + 1, z + dz * 0.6, 12, 3, 0.25, C.venom, 0, -1)
+      sfx('pew')
+      break
+    case 'vanish':
+      blinkFx(x, z)
+      ring(x, y, z, 1.8, 0.5, C.shade)
+      swirl(x, y, z, 0.7, 28, C.shade)
+      sfx('magic')
+      break
+    case 'blossom':
+      // cánh hoa đỏ bung ra; từng nhát chém vẽ ở flurryFx
+      rune(x, y, z, r, 0.9, C.blood)
+      ring(x, y, z, r * 1.1, 0.5, C.blood)
+      burst(x, y + 0.6, z, 24, 5, 0.35, C.blood, 0, -2)
+      sfx('crit')
+      break
   }
 }
 

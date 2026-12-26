@@ -25,8 +25,8 @@ export function SocketTab() {
   const [gem, setGem] = useState<number>(-1)
   const [confirm, setConfirm] = useState<Confirm>(null)
   const gear: { key: string; ref: ItemRef }[] = [
-    ...(Object.keys(game.equip) as EquipSlot[]).filter((k) => game.equip[k]).map((k) => ({ key: `e-${k}`, ref: { equip: k } as ItemRef })),
-    ...game.bag.map((it, i) => ({ it, i })).filter((x) => x.it && itemDef(x.it.id).kind === 'equipment').map((x) => ({ key: `b-${x.i}`, ref: { bag: x.i } as ItemRef })),
+    ...(Object.keys(game.equip) as EquipSlot[]).filter((k) => game.equip[k] && k !== 'relic').map((k) => ({ key: `e-${k}`, ref: { equip: k } as ItemRef })),
+    ...game.bag.map((it, i) => ({ it, i })).filter((x) => x.it && itemDef(x.it.id).kind === 'equipment' && itemDef(x.it.id).slot !== 'relic').map((x) => ({ key: `b-${x.i}`, ref: { bag: x.i } as ItemRef })),
   ]
   const gems = game.bag.map((it, i) => ({ it, i })).filter((x) => x.it && itemDef(x.it.id).kind === 'gem')
   const g = gear.find((x) => x.key === gearKey) ?? null

@@ -1,7 +1,10 @@
 import { resolveCollisions } from '../../shared/engine/colliders'
 import { MONSTERS } from '../data/monsters'
 import { addMark, addShot, battle, hurtPlayer, mobLeash, spawnMob, type Mob } from './battle'
+import { stepBrain } from './dungeons/roleAI'
+import { moveToward } from './mobMove'
 import { player } from './playerState'
+import { hidden, stealth } from './stealth'
 
 /*
  * AI quái (đặc tả mục 13): tuần tra → phát hiện → đuổi → báo đòn (≥ 0.6 s, có dấu trên đất) → đánh → hồi → quay về.
@@ -10,23 +13,6 @@ import { player } from './playerState'
 
 const DETECT = 9
 const DETECT_BOSS = 18
-
-function moveToward(m: Mob, tx: number, tz: number, speed: number, dt: number, stopAt = 0) {
-  const dx = tx - m.x
-  const dz = tz - m.z
-  const d = Math.hypot(dx, dz)
-  if (d <= stopAt || d < 1e-3) return d
-  const step = Math.min(d - stopAt, speed * dt)
-  m.x += (dx / d) * step
-  m.z += (dz / d) * step
-  const want = Math.atan2(dx, dz)
-  m.facing += Math.atan2(Math.sin(want - m.facing), Math.cos(want - m.facing)) * Math.min(1, dt * 8)
-  const r = resolveCollisions(m.x, m.z, 0.35 * MONSTERS[m.id].size, 0)
-  const pushed = Math.abs(r.x - m.x) + Math.abs(r.z - m.z) > 0.01
-  m.x = r.x
-  m.z = r.z
-  return pushed ? -1 : d
-}
 
 /** Bắt đầu báo đòn: cận chiến đánh vào vùng trước mặt, đánh xa bắn đạn khi hết báo đòn */
 function startWindup(m: Mob, scale = 1) {
@@ -218,6 +204,7 @@ function bossStep(m: Mob, dt: number, dist: number): boolean {
 /** Một bước AI cho mọi quái còn sống */
 export function stepMobs(dt: number) {
   const t = battle.time
+  const unseen = hidden()
   for (const m of battle.mobs) {
     if (m.state === 'dead') continue
     const def = MONSTERS[m.id]
@@ -229,12 +216,16 @@ export function stepMobs(dt: number) {
         m.poisonUntil = 0
       }
     }
-    if (m.stunUntil > t) {
+    if (m.stunUntil > t && !m.boss) {
       // choáng: huỷ đòn đang báo, đứng yên tới hết choáng
       if (m.state === 'windup') {
         m.state = 'recover'
         m.timer = 0.3
       }
+      continue
+    }
+    if (m.brain) {
+      stepBrain(m, m.brain, dt, unseen)
       continue
     }
     const taunted = m.tauntUntil > t
@@ -248,7 +239,7 @@ export function stepMobs(dt: number) {
       case 'idle':
       case 'patrol': {
         m.timer -= dt
-        if (dist < (def.boss ? DETECT_BOSS : DETECT)) {
+        if ((!unseen || def.boss) && dist < (def.boss ? DETECT_BOSS : DETECT)) {
           m.state = 'chase'
           break
         }
@@ -266,6 +257,11 @@ export function stepMobs(dt: number) {
         break
       }
       case 'chase': {
+        // ẩn thân: quái thường mất mục tiêu, trùm thì không
+        if (unseen && !def.boss) {
+          m.state = 'search'
+          break
+        }
         if (fromHome > mobLeash && !m.minion && !taunted) {
           m.state = 'return'
           break
@@ -275,6 +271,11 @@ export function stepMobs(dt: number) {
         else moveToward(m, player.x, player.z, speed, dt, reach * 0.9)
         break
       }
+      case 'search':
+        if (unseen) moveToward(m, stealth.seenX, stealth.seenZ, speed, dt, 0.6)
+        // hết ẩn thân: thấy lại thì đuổi tiếp; trong hầm ngục cửa phòng đang khoá nên không bỏ cuộc
+        else m.state = battle.inDungeon || m.minion || dist < DETECT ? 'chase' : 'return'
+        break
       case 'windup':
         m.timer -= dt
         if (m.timer <= 0) strike(m)

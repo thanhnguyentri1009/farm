@@ -23,6 +23,9 @@ import { travelTo } from '../travel'
 import { GATES, activeSpots, gateLock, nearFields } from './fieldQuery'
 import { CityWalls } from './CityWalls'
 import { WorldFields } from './WorldFields'
+import { DungeonWoods } from './DungeonWoods'
+import { activateWoods, discoverCamp, woodsNear } from './woodsQuery'
+import { FORESTS } from '../../data/dungeons/forest'
 import { WorldForest } from './WorldForest'
 import { WorldTerrain } from './WorldTerrain'
 import { worldMapLayer } from './worldMap'
@@ -43,6 +46,8 @@ const BIOME_NAME: Record<Biome, string> = { meadow: 'Meadows', forest: 'Old Fore
 function findNear(): Interactable | null {
   const { x, z } = player
   const game = useRpg.getState().game
+  const wood = woodsNear()
+  if (wood) return wood
   for (const f of nearFields()) {
     for (const h of f.herbs) if (nodeReady(game, h.key) && Math.hypot(h.x - x, h.z - z) < 1.5) return { kind: 'node', id: h.key, label: `Pick ${itemDef(h.herb).name}` }
     for (const s of activeSpots(f)) if (Math.hypot(s.x - x, s.z - z) < 1.8) return { kind: 'node', id: `spot:${s.id}`, label: s.label }
@@ -55,6 +60,7 @@ const worldRuntime: SceneRuntime = {
   floorAt,
   findNear,
   area: (x, _y, z) => {
+    for (const f of Object.values(FORESTS)) if (Math.hypot(x - f.wood.x, z - f.wood.z) < f.wood.r) return f.name
     const { site, dist } = nearestCity(x, z)
     const name = cityOf(site.id).name
     return dist < site.r ? name : `${name} ${BIOME_NAME[biomeAt(x, z)]}`
@@ -107,6 +113,10 @@ function CityEntry() {
 /** Sinh / gỡ quái theo vị trí người chơi (đặt sau BattleDriver: trận đã reset) */
 function WorldMobs() {
   useEffect(() => resetWorldMobs(), [])
+  useEffect(() => {
+    const t = setInterval(discoverCamp, 700)
+    return () => clearInterval(t)
+  }, [])
   useFrame((_, dt) => stepWorldMobs(Math.min(dt, 0.1)))
   return null
 }
@@ -118,7 +128,7 @@ export function WorldScene() {
     // dấu ! của điểm nhiệm vụ đang nhận (ở mọi cánh đồng)
     setMapProvider(() => ({ ...layer, marks: Object.values(CITY_FIELDS).flatMap((f) => activeSpots(f).map((s) => ({ x: s.x, z: s.z, text: '!' as const }))) }))
     const offNode = onInteract('node', (t) => {
-      if (t.kind !== 'node') return
+      if (t.kind !== 'node' || activateWoods(t.id)) return
       if (t.id.startsWith('spot:')) {
         const r = useRpg.getState().act((g) => explore(g, t.id.slice(5)), { save: true })
         if (r.ok) sfx('success')
@@ -147,6 +157,7 @@ export function WorldScene() {
       <WorldTerrain />
       <WorldForest />
       <WorldFields />
+      <DungeonWoods />
       <CityWalls />
       <CityEntry />
       <MobViews floorAt={floorAt} />

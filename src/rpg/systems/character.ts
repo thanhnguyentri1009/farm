@@ -133,3 +133,19 @@ export function setHotkey(state: GameState, key: 'q' | 'r', id: string | null): 
   s.hotkeys[key] = id
   return { ok: true, state: s, msg: id ? `${itemDef(id).name} set to ${key.toUpperCase()}` : undefined }
 }
+
+/** Hồi một phần HP và MP (suối trong hầm ngục) */
+export function healPlayer(state: GameState, pct: number): Result {
+  const s = clone(state)
+  const st = playerStats(s)
+  s.hp = Math.min(st.maxHp, s.hp + Math.round(st.maxHp * pct))
+  s.mp = Math.min(st.maxMp, s.mp + Math.round(st.maxMp * pct))
+  return { ok: true, state: s, msg: `The spring restores ${Math.round(pct * 100)}% HP and MP.` }
+}
+
+/** Đứng dậy với nửa máu (đánh lại trùm cuối ngay tại cửa) */
+export function reviveHalf(state: GameState): Result {
+  const s = clone(state)
+  s.hp = Math.round(playerStats(s).maxHp / 2)
+  return { ok: true, state: s }
+}

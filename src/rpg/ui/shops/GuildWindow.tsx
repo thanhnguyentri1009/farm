@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { RANKS, RANK_COLORS, RANK_INFO, questReward } from '../../data/quests'
 import { MAX_ACTIVE, questDef } from '../../data/quests'
 import { abandon, accept, board, claim, promote, promoteBlockers, refreshDaily } from '../../systems/quests'
+import { takeGifts } from '../../systems/dungeons/chestService'
 import { useRpg } from '../../systems/rpgStore'
 import { clone } from '../../systems/state'
 import { sfx } from '../../core/audio'
@@ -79,6 +80,14 @@ function Desk() {
           </>
         )}
       </div>
+      {game.dungeon.giftBox.length > 0 && (
+        <div className="rpg-card">
+          <b>🎁 Gift box</b>
+          <p>{game.dungeon.giftBox.length} dungeon reward(s) are waiting because your bag and storage were full.</p>
+          <MainButton label="Take what fits" onClick={() => sfx(act((s) => { const g = clone(s); const n = takeGifts(g); return n ? { ok: true, state: g, msg: `Took ${n} item(s)` } : { ok: false, reason: 'Your bag is full' } }, { save: true }).ok ? 'success' : 'error')} />
+        </div>
+      )}
+      <button className="rpg-btn" onClick={() => { useRpg.getState().openShop(null); useRpg.getState().openPanel('codex') }}>📖 Dungeon codex</button>
       <h3>Turn in</h3>
       {!ready.length && <p className="rpg-empty">No finished quests yet. Check the quest board on the east wall to take one.</p>}
       {ready.map((p) => (

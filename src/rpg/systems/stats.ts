@@ -1,5 +1,6 @@
 import { CLASSES } from '../data/classes'
 import { RARITY, itemDef, type EquipSlot, type StatKey } from '../data/items'
+import { relicOf } from '../data/dungeons'
 import { baseStats } from '../data/progression'
 import type { GameState, Item } from './state'
 
@@ -44,6 +45,9 @@ export function itemValue(it: Item) {
 
 export type PlayerStats = { maxHp: number; maxMp: number; atk: number; matk: number; def: number; crit: number; aspd: number }
 
+/** Hiệu ứng bảo vật đang đeo (null = không đeo) */
+export const relicEffect = (s: Pick<GameState, 'equip'>) => relicOf(s.equip.relic?.id)?.effect ?? null
+
 /** Chỉ số nhân vật: gốc theo cấp + điểm phân bổ + trang bị + món ăn */
 export function playerStats(s: Pick<GameState, 'level' | 'alloc' | 'equip' | 'meal' | 'classId'>, equip = s.equip): PlayerStats {
   const b = baseStats(s.level)
@@ -56,12 +60,13 @@ export function playerStats(s: Pick<GameState, 'level' | 'alloc' | 'equip' | 'me
   }
   const a = s.alloc
   const meal = s.meal ? MEAL_BONUS[s.meal.id] ?? {} : {}
+  const relic = relicOf(equip.relic?.id)?.effect
   return {
-    maxHp: Math.round(b.hp + (c.hp ?? 0) + a.vit * 6 + gear.hp + (meal.hp ?? 0)),
+    maxHp: Math.round((b.hp + (c.hp ?? 0) + a.vit * 6 + gear.hp + (meal.hp ?? 0)) * (relic?.type === 'dragon' ? 1 + relic.hp : 1)),
     maxMp: Math.round(b.mp + (c.mp ?? 0) + a.int * 3 + gear.mp + (meal.mp ?? 0)),
     atk: Math.round(b.atk + (c.atk ?? 0) + a.str + gear.atk + (meal.atk ?? 0)),
     matk: Math.round(b.matk + (c.matk ?? 0) + a.int + gear.matk + (meal.matk ?? 0)),
-    def: Math.round(b.def + (c.def ?? 0) + a.vit * 0.5 + gear.def + (meal.def ?? 0)),
+    def: Math.round((b.def + (c.def ?? 0) + a.vit * 0.5 + gear.def + (meal.def ?? 0)) * (relic?.type === 'core' ? 1 + relic.def : 1)),
     crit: Math.min(MAX_CRIT, BASE_CRIT + (c.critChance ?? 0) * 100 + a.agi * 0.4 + gear.crit),
     aspd: Math.min(MAX_ASPD, a.agi * 0.3 + gear.aspd),
   }

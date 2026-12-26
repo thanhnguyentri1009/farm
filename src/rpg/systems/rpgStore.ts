@@ -19,12 +19,12 @@ export type Interactable =
   | { kind: 'citizen'; index: number; label: string }
   | { kind: 'door'; label: string }
   | { kind: 'ladder'; label: string }
-  | { kind: 'node'; id: string; label: string }
+  | { kind: 'node'; id: string; label: string; /** phải giữ phím HOLD_MS mới làm */ hold?: boolean }
   | { kind: 'exit'; id: string; label: string }
   | { kind: 'pickup'; id: number; label: string }
 
 export type Dialogue = { speaker: string; role?: string; lines: string[]; index: number; then?: () => void }
-export type Panel = 'inventory' | 'character' | 'quests' | 'map' | 'menu' | 'dev' | 'dungeon' | null
+export type Panel = 'inventory' | 'character' | 'quests' | 'map' | 'menu' | 'dev' | 'dungeon' | 'cave-enter' | 'cave-chest' | 'cave-floor' | 'cave-defeat' | 'cave-summary' | 'cave-conquest' | 'codex' | null
 
 type RpgStore = {
   game: GameState
@@ -36,7 +36,7 @@ type RpgStore = {
   near: Interactable | null
   area: string
   dialogue: Dialogue | null
-  shop: ServiceId | 'guild' | null
+  shop: ServiceId | 'guild' | 'camp' | null
   panel: Panel
   toast: { text: string; id: number; bad?: boolean } | null
   /** chạy một thao tác trên game; `save` = lưu ngay (giao dịch, trả nhiệm vụ, nghỉ, đổi scene) */
@@ -46,7 +46,7 @@ type RpgStore = {
   openDialogue: (speaker: string, lines: string[], role?: string, then?: () => void) => void
   advanceDialogue: () => void
   closeDialogue: () => void
-  openShop: (s: ServiceId | 'guild' | null) => void
+  openShop: (s: ServiceId | 'guild' | 'camp' | null) => void
   openPanel: (p: Panel) => void
   notify: (text: string, bad?: boolean) => void
 }

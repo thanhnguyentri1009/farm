@@ -98,12 +98,6 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
     weaponNoun: 'twin daggers',
     role: 'Burst, mobility',
     passive: { name: 'Backstab', desc: '+30% damage when striking from behind the target.' },
-    upcoming: [
-      { name: 'Shadow Step', icon: '👤', level: 3, desc: 'Appear behind a target within 8 m and strike for 150%.' },
-      { name: 'Venom Knives', icon: '🔪', level: 8, desc: 'Throw 3 knives for 50% each that poison for 5 seconds.' },
-      { name: 'Vanish', icon: '🌫️', level: 15, desc: 'Turn invisible for 4 seconds. Your next hit is a sure critical.' },
-      { name: 'Death Blossom', icon: '🌸', level: 22, desc: '8 rapid strikes for 45% each while briefly untouchable.' },
-    ],
   }),
   guardian: def({
     id: 'guardian',

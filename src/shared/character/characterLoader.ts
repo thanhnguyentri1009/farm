@@ -5,7 +5,7 @@ import { Builder, warpChibi } from './rig/geo'
 import { buildBody } from './rig/body'
 import { buildHair } from './rig/hair'
 import { faceGeometry, faceTexture } from './rig/face'
-import { RIG_MATERIAL, faceMaterial } from './rig/material'
+import { GHOST_OPACITY, RIG_GHOST_MATERIAL, RIG_MATERIAL, faceMaterial } from './rig/material'
 import { rigClips } from './rig/clips'
 import { makeBones, BONE_INDEX } from './rig/skeleton'
 import { LOOKS, type LookId } from './rig/looks'
@@ -100,6 +100,8 @@ export type CharacterInstance = {
   setHeld: (obj: THREE.Object3D | null) => void
   /** Kiểu động tác theo đồ cầm (thủ kiếm, cầm gậy, bổ cúp…); null = theo vũ khí đang gắn */
   setStyle: (style: AnimStyle) => void
+  /** Hiện mờ khi ẩn thân (người, mặt, vũ khí); đổi vật liệu chung nên không nhân bản gì */
+  setGhost: (on: boolean) => void
   dispose: () => void
 }
 
@@ -168,6 +170,17 @@ export function createCharacter(id: LookId, opts: { weapon?: WeaponKind | null; 
   const showRight = () => {
     for (const a of attached) a.obj.visible = !held
   }
+  let ghost = false
+  const applyGhost = () => {
+    const from = ghost ? RIG_MATERIAL : RIG_GHOST_MATERIAL
+    const to = ghost ? RIG_GHOST_MATERIAL : RIG_MATERIAL
+    body.material = to
+    face.material.opacity = ghost ? GHOST_OPACITY : 1
+    for (const a of attached)
+      a.obj.traverse((o) => {
+        if (o instanceof THREE.Mesh && o.material === from) o.material = to
+      })
+  }
   const setWeapon = (kind: WeaponKind | null) => {
     for (const a of attached) {
       a.obj.removeFromParent()
@@ -182,6 +195,7 @@ export function createCharacter(id: LookId, opts: { weapon?: WeaponKind | null; 
         attached.push(p)
         if (p.bow) bow = p.bow
       }
+    if (ghost) applyGhost()
     showRight()
   }
   const setHeld = (obj: THREE.Object3D | null) => {
@@ -197,6 +211,11 @@ export function createCharacter(id: LookId, opts: { weapon?: WeaponKind | null; 
     animator,
     setWeapon,
     setHeld,
+    setGhost: (on) => {
+      if (on === ghost) return
+      ghost = on
+      applyGhost()
+    },
     // vũ khí mới mượn bộ hoạt ảnh gần nhất (song dao / chùy như kiếm, sách / thánh trượng như gậy)
     setStyle: (style) => {
       const st = style ?? weaponKind

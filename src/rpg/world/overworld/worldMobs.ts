@@ -1,6 +1,7 @@
 import { RESPAWN_SECONDS } from '../../data/monsters'
 import { ROAMERS, WORLD_CAMPS, roamerAt } from '../../data/worldSpawns'
-import { removeMobs, spawnMob, type Mob } from '../../entities/battle'
+import { inSafeZone } from '../../data/dungeons/forest'
+import { battle, removeMobs, spawnMob, type Mob } from '../../entities/battle'
 import { player } from '../../entities/playerState'
 
 /*
@@ -15,7 +16,7 @@ const ROAMER_RESPAWN = 180
 const TICK = 0.5
 
 const now = () => performance.now() / 1000
-const busy = (m: Mob) => m.state === 'chase' || m.state === 'windup' || m.state === 'recover'
+const busy = (m: Mob) => m.state === 'chase' || m.state === 'windup' || m.state === 'recover' || m.state === 'search'
 
 const camps = new Map<number, Mob[]>()
 const cleared = new Map<number, number>()
@@ -43,6 +44,8 @@ export function stepWorldMobs(dt: number) {
   if (acc < TICK) return
   acc = 0
   const gone = new Set<Mob>()
+  // trại và cửa hầm là vùng an toàn: quái đuổi tới mép thì quay về
+  for (const m of battle.mobs) if (busy(m) && inSafeZone(m.x, m.z)) m.state = 'return'
 
   for (const c of WORLD_CAMPS) {
     const d = Math.hypot(c.x - player.x, c.z - player.z)

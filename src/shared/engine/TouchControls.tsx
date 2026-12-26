@@ -4,7 +4,7 @@ import { input, look } from './input'
 const RADIUS = 55 // bán kính vùng kéo của joystick (px)
 
 /** Điều khiển cảm ứng: joystick bên trái để đi, vuốt nửa phải để nhìn, nút cuốc đất */
-export function TouchControls() {
+export function TouchControls({ action = 'Use' }: { action?: string }) {
   const [knob, setKnob] = useState<{ ox: number; oy: number; x: number; y: number } | null>(null)
   const joyId = useRef<number | null>(null)
   const joyOrigin = useRef({ x: 0, y: 0 })
@@ -78,7 +78,7 @@ export function TouchControls() {
         onTouchEnd={() => (input.actionHeld = false)}
         onTouchCancel={() => (input.actionHeld = false)}
       >
-        Use
+        {action}
       </button>
     </>
   )

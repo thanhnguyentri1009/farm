@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { CLASSES } from '../data/classes'
-import { BLOCKS } from '../data/skills'
+import { BACKSTABS, BLOCKS } from '../data/skills'
+import { useWorld } from '../world/travel'
 import { useRpg } from '../systems/rpgStore'
 import { countOf } from '../systems/inventory'
 import { clone, type GameState } from '../systems/state'
@@ -24,11 +25,13 @@ const TIPS: Tip[] = [
   { id: 'turnin', text: 'A quest is ready! Turn it in at any guild reception.', when: (g) => g.quests.active.some((p) => p.status === 'ready') },
   // class có phản đòn: nhắc cách giơ khiên đúng lúc (lấy từ dữ liệu class, không so classId)
   { id: 'parry', text: (g) => `${CLASSES[g.classId].passive?.name}: hold right click (or 🛡️) to block. Raise it just before a melee hit to parry and strike back. Purple warnings cannot be blocked.`, when: (g) => !!g.equip.weapon && !!BLOCKS[CLASSES[g.classId].weaponType]?.parry },
+  { id: 'backstab', text: (g) => `${CLASSES[g.classId].passive?.name}: strikes from behind a monster deal more damage. Right click (or ⚡) to dash around it.`, when: (g) => !!g.equip.weapon && !!BACKSTABS[CLASSES[g.classId].weaponType] },
   { id: 'points', text: 'You have stat points to spend. Press P to open your character sheet.', when: (g) => g.points > 0 },
 ]
 
 export function Tips() {
   const game = useRpg((s) => s.game)
+  const scene = useWorld((s) => s.scene)
   const setGame = useRpg((s) => s.setGame)
   const tip = useMemo(() => TIPS.find((t) => !game.tips.includes(t.id) && t.when(game)) ?? null, [game])
   const dismiss = (id: string) => {
@@ -36,7 +39,8 @@ export function Tips() {
     g.tips.push(id)
     setGame(g)
   }
-  if (!tip) return null
+  // trong hầm, chỗ này là tên tầng và thanh trùm: hoãn mẹo tới khi ra ngoài
+  if (!tip || scene === 'cave') return null
   return (
     <div className="rpg-tip">
       💡 {typeof tip.text === 'function' ? tip.text(game) : tip.text}

@@ -73,7 +73,7 @@ export function TitleScreen() {
   )
 }
 
-/** Cả 3 ô đều có nhân vật: chọn ô để ghi đè (phải xác nhận) */
+/** Mọi ô đều có nhân vật: chọn ô để ghi đè (phải xác nhận) */
 export function SlotPicker() {
   const go = useFlow((f) => f.go)
   const slots = useMemo(() => slotSummaries(), [])

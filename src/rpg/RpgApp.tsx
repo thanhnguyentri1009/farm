@@ -9,6 +9,7 @@ import type { LookId } from '../shared/character/rig/looks'
 import { CLASSES } from './data/classes'
 import { NPCS } from './data/town'
 import { useRpg } from './systems/rpgStore'
+import { useWorld } from './world/travel'
 import { RpgScene } from './RpgScene'
 import { RpgHud } from './ui/RpgHud'
 import { LobbyScene } from './ui/start/LobbyScene'
@@ -18,7 +19,9 @@ import './ui/rpg.css'
 
 function Loader() {
   const { active, progress } = useProgress()
-  if (!active) return null
+  // đang chuyển cảnh thì màn chờ của RPG lo phần hiển thị
+  const fading = useWorld((s) => s.fading)
+  if (!active || fading) return null
   return (
     <div className="loader">
       <p>Travelling to Deerbrook… {Math.round(progress)}%</p>
@@ -108,7 +111,7 @@ function Game() {
           <RpgScene />
         </Suspense>
       </Canvas>
-      {IS_MOBILE && <TouchControls />}
+      {IS_MOBILE && <TouchControls action="⚔" />}
       <RpgHud />
       <Loader />
     </>

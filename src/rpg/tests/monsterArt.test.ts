@@ -21,7 +21,8 @@ describe('monster models', () => {
       flying: ['Flying_Idle', 'Fast_Flying', 'Headbutt', 'HitReact', 'Death'],
       animal: ['Idle', 'Walk', 'Gallop', 'Attack', 'Idle_HitReact_Left', 'Death'],
     }
-    for (const id of Object.keys(MONSTERS)) {
+    // quái hầm ngục mới dựng hình riêng bằng instancing, không dùng model xương
+    for (const id of Object.keys(MONSTERS).filter((k) => !MONSTERS[k].lair)) {
       const art = MONSTER_ART[id]
       expect(art, id).toBeDefined()
       expect(existsSync(disk(art.url)), art.url).toBe(true)

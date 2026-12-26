@@ -1,3 +1,4 @@
+import type { DungeonId } from '../data/dungeons/types'
 import { between, rng, seedOf, type Rng } from '../core/rng'
 import { MONSTERS, ELITE } from '../data/monsters'
 import { itemDef, RARITY, TIERS, WEAPONS, WEAPON_KINDS, equipId, type Tier, type WeaponKind, type ArmorKind } from '../data/items'
@@ -68,7 +69,7 @@ const ARMORS: ArmorKind[] = ['body', 'head', 'feet']
 export const OWN_WEAPON_DROP = 0.6
 
 /** Một nửa là vũ khí, một nửa là giáp; vũ khí ưu tiên loại của class (`own`) */
-function dropKind(r: Rng, own?: WeaponKind): WeaponKind | ArmorKind {
+export function rollKind(r: Rng, own?: WeaponKind): WeaponKind | ArmorKind {
   if (r() < 0.5) return ARMORS[Math.floor(r() * ARMORS.length)]
   if (!own) return WEAPON_KINDS[Math.floor(r() * WEAPON_KINDS.length)]
   if (r() < OWN_WEAPON_DROP) return own
@@ -78,7 +79,7 @@ function dropKind(r: Rng, own?: WeaponKind): WeaponKind | ArmorKind {
 
 export function rollEquipment(r: Rng, zone: number, table: 'drop' | 'boss', ringChance = 0, own?: WeaponKind): Omit<Item, 'uid'> {
   const tier = dropTier(zone, r)
-  const id = ringChance && r() < ringChance ? `ring-${tier}` : equipId(tier, dropKind(r, own))
+  const id = ringChance && r() < ringChance ? `ring-${tier}` : equipId(tier, rollKind(r, own))
   const rarity = rollRarity(r, table)
   return { id, qty: 1, rarity, plus: 0, affixes: rollAffixes(r, RARITY[rarity].affixes + (id.startsWith('ring') ? 1 : 0), TIERS.indexOf(tier)) }
 }
@@ -109,16 +110,32 @@ export function rollLoot(monster: string, elite: boolean, seed: number, inDungeo
   return out
 }
 
+/** Trùm của từng bài thi hạng */
+const BOSS_TRIAL: Record<string, string> = { 'slime-king': 'boss-slime-king', 'goblin-chief': 'boss-goblin-chief', golem: 'boss-golem', 'swamp-witch': 'boss-swamp-witch', 'abyss-dragon': 'boss-abyss-dragon' }
+
 /** Ghi nhận hạ quái: XP, nhiệm vụ, bài thi thăng hạng. Trả về số cấp lên */
 export function onKill(s: GameState, monster: string, elite: boolean, inAbyss = false): number {
   const st = monsterStats(monster, elite)
   recordKill(s, monster)
-  if (MONSTERS[monster].boss) recordTrial(s, { 'slime-king': 'boss-slime-king', 'goblin-chief': 'boss-goblin-chief', golem: 'boss-golem', 'swamp-witch': 'boss-swamp-witch', 'abyss-dragon': 'boss-abyss-dragon' }[monster] ?? '')
+  if (MONSTERS[monster].boss) recordTrial(s, BOSS_TRIAL[monster] ?? '')
   if (elite && inAbyss) {
     s.kills['elite-abyss'] = (s.kills['elite-abyss'] ?? 0) + 1
     if (s.kills['elite-abyss'] >= 3) recordTrial(s, 'elites-abyss-3')
   }
   return gainXp(s, st.xp)
+}
+
+/** Hạ quái trong hầm ngục mới: nhiệm vụ săn quái, bài thi hạng, sổ quái (XP tính riêng theo cấp tầng) */
+export function recordDungeonKill(s: GameState, monster: string, codex: string, elite: boolean, dungeon: DungeonId) {
+  recordKill(s, monster)
+  if (BOSS_TRIAL[monster]) recordTrial(s, BOSS_TRIAL[monster])
+  if (elite && dungeon === 'dragonfire_abyss') {
+    s.kills['elite-abyss'] = (s.kills['elite-abyss'] ?? 0) + 1
+    if (s.kills['elite-abyss'] >= 3) recordTrial(s, 'elites-abyss-3')
+  }
+  const c = (s.dungeon.codex[codex] ??= { seen: true, kills: 0 })
+  c.seen = true
+  c.kills++
 }
 
 /** Nhặt đồ vào túi (trang bị có uid mới); false nếu túi đầy */

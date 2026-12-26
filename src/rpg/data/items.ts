@@ -1,3 +1,7 @@
+import { DUNGEONS } from './dungeons'
+import { GEM_COLORS, gemId } from './dungeons/build'
+import { RELICS } from './dungeons/relics'
+
 /*
  * Bảng vật phẩm (đặc tả mục 9). Dữ liệu thuần: giá trị, chồng, bậc, chỉ số gốc. Logic đọc từ đây, không viết số thẳng vào code.
  */
@@ -25,7 +29,7 @@ export const TIER: Record<Tier, { name: string; armorName: string; level: number
 
 export type WeaponKind = 'sword' | 'bow' | 'staff' | 'dagger' | 'mace' | 'tome' | 'holy'
 export type ArmorKind = 'body' | 'head' | 'feet'
-export type EquipSlot = 'weapon' | ArmorKind | 'ring'
+export type EquipSlot = 'weapon' | ArmorKind | 'ring' | 'relic'
 export const ARMOR_SHARE: Record<ArmorKind, number> = { body: 0.5, head: 0.25, feet: 0.25 }
 
 export type ItemKind = 'material' | 'consumable' | 'tool' | 'equipment' | 'gem' | 'quest' | 'misc'
@@ -52,6 +56,8 @@ export type ItemDef = {
   pick?: number // cúp: bậc khoáng đào được (0 = đồng)
   gem?: Partial<Record<StatKey, number>>
   zone?: number // nguyên liệu quái: khu vực
+  /** không bán, không ký gửi được (bảo vật) */
+  bound?: boolean
   /** vẽ bằng SVG thay cho emoji (ItemIcon); `icon` vẫn dùng cho chữ thường (nhãn bay, canvas) */
   art?: PotionArt
 }
@@ -142,6 +148,31 @@ export const GEMS = [
   { id: 'gem-onyx', name: 'Onyx', icon: '⚫', gem: { def: 3 } },
 ] as const
 for (const g of GEMS) add({ id: g.id, name: g.name, kind: 'gem', icon: g.icon, value: 250, gem: g.gem, desc: 'Can be socketed into gear at the Arcane Shop.' })
+
+/** Ngọc hầm ngục có 3 cỡ (dungeons.md 7.5); Garnet tăng cả ATK và MATK nên class nào cũng dùng được */
+const SIZED_GEMS: Record<(typeof GEM_COLORS)[number], { name: string; icon: string; stat: (n: 0 | 1 | 2) => Partial<Record<StatKey, number>> }> = {
+  garnet: { name: 'Garnet', icon: '🔴', stat: (n) => ({ atk: [3, 8, 16][n], matk: [3, 8, 16][n] }) },
+  jade: { name: 'Jade', icon: '🟢', stat: (n) => ({ hp: [20, 60, 120][n] }) },
+  citrine: { name: 'Citrine', icon: '🟡', stat: (n) => ({ def: [3, 8, 16][n] }) },
+  aquamarine: { name: 'Aquamarine', icon: '🔵', stat: (n) => ({ mp: [15, 40, 80][n] }) },
+  amethyst: { name: 'Amethyst', icon: '🟣', stat: (n) => ({ crit: n + 1 }) },
+}
+for (const c of GEM_COLORS)
+  (['s', 'm', 'l'] as const).forEach((size, n) => {
+    const g = SIZED_GEMS[c]
+    add({ id: gemId(c, size), name: `${['Small', 'Medium', 'Large'][n]} ${g.name}`, kind: 'gem', icon: g.icon, value: [120, 320, 750][n], gem: g.stat(n as 0 | 1 | 2), noShop: true, desc: 'A dungeon gem. Can be socketed into gear at the Arcane Shop.' })
+  })
+add({ id: 'lucky-stone', name: 'Lucky Stone', kind: 'misc', icon: '🍀', value: 400, noShop: true, desc: 'Adds 10 percentage points to one upgrade attempt. Used up either way.' })
+
+// ─── Hầm ngục: nguyên liệu của 50 quái + chiến lợi phẩm trùm (món trùng khái niệm dùng lại id đã có), bảo vật ───
+const known = new Set(defs.map((d) => d.id))
+for (const d of DUNGEONS)
+  for (const m of [...d.roster.map((x) => x.mat), ...(d.finalBoss.mat ? [d.finalBoss.mat] : [])]) {
+    if (known.has(m.id)) continue
+    known.add(m.id)
+    add({ id: m.id, name: m.name, kind: 'material', icon: m.icon, value: m.value, desc: m === d.finalBoss.mat ? 'A trophy taken from a dungeon lord.' : `Dropped by monsters in the ${d.name}.` })
+  }
+for (const r of RELICS) add({ id: r.id, name: r.name, kind: 'equipment', icon: r.icon, value: 0, stack: 1, slot: 'relic', level: 1, stats: {}, noShop: true, bound: true, desc: r.desc })
 
 // ─── Trang bị ───
 /** Bảng loại vũ khí: tên, biểu tượng, chỉ số tấn công dùng (ATK / MATK), hệ số chỉ số theo bậc, mô tả */

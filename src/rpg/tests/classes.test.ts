@@ -4,7 +4,7 @@ import { ITEMS } from '../data/items'
 import { SKILLS } from '../data/skills'
 import { loadGame } from '../core/save'
 import { cannotEquip } from '../systems/character'
-import { newGame } from '../systems/state'
+import { SAVE_VERSION, newGame } from '../systems/state'
 import { playerStats } from '../systems/stats'
 
 describe('class definitions', () => {
@@ -75,7 +75,7 @@ describe('save v1 → v2 migration', () => {
     if (!r.ok) return
     expect(r.state.classId).toBe('warrior')
     expect(r.state.name).toBe('Adventurer')
-    expect(r.state.version).toBe(2)
+    expect(r.state.version).toBe(SAVE_VERSION)
     expect(r.state.equip.weapon?.id).toBe('eq-wood-sword')
     expect(r.state.gold).toBe(old.gold)
   })

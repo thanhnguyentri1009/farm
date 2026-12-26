@@ -20,6 +20,8 @@ export type MonsterDef = {
   speed: number // m/s khi đuổi
   range: number // tầm đánh (m); > 3 = đánh xa
   windup: number // thời gian báo đòn (giây, đòn mạnh ≥ 0.6)
+  /** chỉ sống trong hầm ngục mới: hình dựng riêng (entities/dungeons/DungeonMobs), không có model xương */
+  lair?: boolean
 }
 
 const M = (d: MonsterDef) => d
@@ -44,6 +46,23 @@ export const MONSTER_LIST: MonsterDef[] = [
   M({ id: 'horned-demon', name: 'Horned Demon', zone: 5, level: 25, hp: 950, atk: 98, def: 38, xp: 215, mat: 'mat-demon-horn', shape: 'humanoid', color: '#8a2a2a', size: 1.25, speed: 3.2, range: 2.0, windup: 0.7 }),
   M({ id: 'lava-warden', name: 'Lava Warden', zone: 5, level: 28, hp: 1300, atk: 115, def: 50, xp: 255, mat: 'mat-magma-heart', shape: 'golem', color: '#4a2a22', size: 1.5, speed: 2.4, range: 2.2, windup: 0.9 }),
   M({ id: 'abyss-dragon', name: 'Abyss Dragon', zone: 5, level: 30, hp: 14000, atk: 150, def: 60, xp: 4000, boss: true, mat: 'mat-abyss-scale', shape: 'dragon', color: '#2a1a2e', size: 3.2, speed: 3.0, range: 4, windup: 1.0 }),
+  // ─── Hang Nhầy (zone 0: không lẫn vào bảng quái ngoài trời; chỉ số tính theo cấp tầng ở data/dungeons/rules) ───
+  M({ id: 'slimeling', name: 'Slimeling', zone: 0, level: 1, hp: 22, atk: 5, def: 0, xp: 5, mat: 'mat-slime-drop', shape: 'slime', color: '#9be36a', size: 0.5, speed: 2.8, range: 1.2, windup: 0.5, lair: true }),
+  M({ id: 'moss-bat', name: 'Moss Bat', zone: 0, level: 2, hp: 38, atk: 13, def: 1, xp: 17, mat: 'mat-moss-wing', shape: 'flyer', color: '#4d5a38', size: 0.7, speed: 4.2, range: 1.5, windup: 0.55, lair: true }),
+  M({ id: 'acid-slime', name: 'Acid Slime', zone: 0, level: 3, hp: 54, atk: 13, def: 2, xp: 21, mat: 'mat-acid-core', shape: 'slime', color: '#d6d23a', size: 0.8, speed: 1.9, range: 9, windup: 0.75, lair: true }),
+  M({ id: 'stone-slime', name: 'Stone Slime', zone: 0, level: 4, hp: 145, atk: 14, def: 7, xp: 35, mat: 'mat-slime-shell', shape: 'golem', color: '#7d8a78', size: 1.15, speed: 1.6, range: 2, windup: 0.85, lair: true }),
+  M({ id: 'twin-red', name: 'Ruby Twin', zone: 0, level: 3, hp: 428, atk: 16, def: 4, xp: 117, boss: true, mat: 'mat-slime-gel', shape: 'slime', color: '#d8443c', size: 1.7, speed: 2.4, range: 2, windup: 0.7, lair: true }),
+  M({ id: 'twin-blue', name: 'Sapphire Twin', zone: 0, level: 3, hp: 428, atk: 16, def: 4, xp: 117, boss: true, mat: 'mat-slime-gel', shape: 'slime', color: '#3f7fe0', size: 1.7, speed: 2.2, range: 9, windup: 0.75, lair: true }),
+  M({ id: 'cocoon', name: 'Slime Cocoon', zone: 0, level: 4, hp: 128, atk: 0, def: 0, xp: 0, mat: 'mat-slime-drop', shape: 'golem', color: '#8fb86a', size: 1.2, speed: 0, range: 0, windup: 1, lair: true }),
+  // ─── Hầm Rễ Mục ───
+  M({ id: 'shroom-runner', name: 'Shroom Runner', zone: 0, level: 3, hp: 39, atk: 9, def: 1, xp: 10, mat: 'mat-shroom-cap', shape: 'beast', color: '#c98a4a', size: 0.75, speed: 3.1, range: 1.3, windup: 0.5, lair: true }),
+  M({ id: 'bark-beetle', name: 'Bark Beetle', zone: 0, level: 3, hp: 114, atk: 11, def: 5, xp: 27, mat: 'mat-bark-shell', shape: 'golem', color: '#6b4a2c', size: 1.05, speed: 1.7, range: 1.6, windup: 0.8, lair: true }),
+  M({ id: 'fang-squirrel', name: 'Fang Squirrel', zone: 0, level: 4, hp: 63, atk: 19, def: 2, xp: 28, mat: 'mat-squirrel-fang', shape: 'beast', color: '#a5562c', size: 0.8, speed: 4.3, range: 1.5, windup: 0.55, lair: true }),
+  M({ id: 'hunter-vine', name: 'Hunter Vine', zone: 0, level: 5, hp: 84, atk: 19, def: 4, xp: 32, mat: 'mat-tough-vine', shape: 'beast', color: '#4f7a34', size: 1.1, speed: 0, range: 9, windup: 0.8, lair: true }),
+  M({ id: 'rot-spirit', name: 'Rot Spirit', zone: 0, level: 6, hp: 108, atk: 16, def: 5, xp: 47, mat: 'mat-dark-sap', shape: 'ghost', color: '#8a9a5a', size: 0.95, speed: 1.9, range: 9, windup: 0.8, lair: true }),
+  M({ id: 'bark-boar', name: 'Barkhide Boar', zone: 0, level: 5, hp: 671, atk: 23, def: 6, xp: 182, boss: true, mat: 'mat-shroom-cap', shape: 'beast', color: '#5a3f28', size: 2.1, speed: 2.6, range: 3, windup: 0.9, lair: true }),
+  M({ id: 'rotten-treant', name: 'The Rotting Treant', zone: 0, level: 8, hp: 900, atk: 30, def: 12, xp: 240, boss: true, mat: 'mat-rot-heart', shape: 'golem', color: '#5b4127', size: 2.3, speed: 1.1, range: 5, windup: 0.8, lair: true }),
+  M({ id: 'heal-bud', name: 'Healing Bud', zone: 0, level: 8, hp: 72, atk: 0, def: 0, xp: 0, mat: 'mat-dark-sap', shape: 'golem', color: '#d9c45a', size: 1.1, speed: 0, range: 0, windup: 1, lair: true }),
 ]
 export const MONSTERS: Record<string, MonsterDef> = Object.fromEntries(MONSTER_LIST.map((m) => [m.id, m]))
 export const zoneMonsters = (zone: number) => MONSTER_LIST.filter((m) => m.zone === zone && !m.boss).map((m) => m.id)

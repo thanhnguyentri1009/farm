@@ -28,16 +28,20 @@ export function freshItem(s: GameState, id: string, qty = 1, extra: Partial<Item
 /** Hệ số giá sạp thu mua hôm nay cho một nguyên liệu (0.85..1.15) */
 export const traderFactor = (s: Pick<GameState, 'clock' | 'city'>, id: string) => 1 - TRADER_SWING + rng(seedOf(dayOf(s.clock), s.city, id))() * TRADER_SWING * 2
 
+/** Người bán ở trại rừng tính thêm 10% */
+const CAMP_RATE = 1.1
+export type PriceKind = boolean | 'camp'
 /** Giá NPC bán cho người chơi */
-export function buyPrice(id: string, trader = false) {
+export function buyPrice(id: string, trader: PriceKind = false) {
   const v = itemDef(id).value
+  if (trader === 'camp') return Math.ceil(v * CAMP_RATE)
   return trader ? Math.ceil(v * TRADER_SELL_RATE) : v
 }
 
 /** Giá NPC trả khi người chơi bán (0 = không bán được) */
 export function sellPrice(s: Pick<GameState, 'clock' | 'city'>, it: Item, trader = false) {
   const d = itemDef(it.id)
-  if (d.kind === 'quest' || it.locked) return 0
+  if (d.kind === 'quest' || d.bound || it.locked) return 0
   if (trader) return d.kind === 'material' ? Math.max(1, Math.round(d.value * TRADER_BUY_RATE * traderFactor(s, it.id))) : 0
   return Math.max(1, Math.floor(itemValue(it) * SHOP_BUYBACK_RATE))
 }
@@ -46,6 +50,7 @@ export function sellPrice(s: Pick<GameState, 'clock' | 'city'>, it: Item, trader
 export function cannotSell(it: Item, trader = false): string {
   const d = itemDef(it.id)
   if (d.kind === 'quest') return 'Quest items cannot be sold'
+  if (d.bound) return 'Relics cannot be sold'
   if (it.locked) return 'This item is locked'
   if (trader && d.kind !== 'material') return 'The trading post only buys materials'
   return ''
@@ -58,7 +63,7 @@ export function needsConfirm(s: GameState, it: Item | null, total: number, buyin
   return ['rare', 'epic', 'legendary'].includes(it.rarity ?? 'common') || (it.plus ?? 0) > 0 || total > s.gold * 0.5
 }
 
-export function buy(state: GameState, id: string, qty: number, trader = false): Result<Item> {
+export function buy(state: GameState, id: string, qty: number, trader: PriceKind = false): Result<Item> {
   if (!Number.isInteger(qty) || qty < 1) return fail('Choose a quantity')
   const d = itemDef(id)
   const total = buyPrice(id, trader) * qty

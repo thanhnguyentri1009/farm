@@ -1,4 +1,5 @@
 import { rng, seedOf } from '../core/rng'
+import { inSafeZone, trailDist } from './dungeons/forest'
 import { zoneMonsters, MONSTERS } from './monsters'
 import { CITY_SITES, WORLD_WALK, heightAt, roadDist, siteOf } from './world'
 
@@ -58,7 +59,8 @@ function buildCamps(): WorldCamp[] {
   return out
 }
 
-export const WORLD_CAMPS = buildCamps()
+// lọc SAU khi rải để trại ở nơi khác giữ nguyên chỗ
+export const WORLD_CAMPS = buildCamps().filter((c) => !inSafeZone(c.x, c.z, 8) && trailDist(c.x, c.z) > 10)
 
 /** Lộ trình vòng quanh một điểm neo (5–7 điểm, tránh thành / đường lớn) */
 function loop(r: () => number, ax: number, az: number, rad: number) {
@@ -108,7 +110,7 @@ function buildRoamers(): Roamer[] {
     const az = (r() * 2 - 1) * (WORLD_WALK - 80)
     if (blocked(ax, az)) continue
     const { pts, len } = loop(r, ax, az, 70 + r() * 70)
-    if (crossesCity(pts)) continue
+    if (crossesCity(pts) || pts.some((p) => inSafeZone(p.x, p.z, 10))) continue
     const local = tierAt(ax, az)
     const stray = local <= 2 && r() < STRAY_CHANCE
     const tier = stray ? Math.min(5, local + 2) : local

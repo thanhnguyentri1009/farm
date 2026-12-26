@@ -2,6 +2,7 @@ import { clampGuildCamera, guildDistance, guildLocal, guildSpotAt } from '../../
 import { doorNear, guildAim } from '../../shared/guild/doors'
 import { DUNGEON_GATE, GATE_Z, GUILD_FLOOR, NPCS, STREET } from '../data/town'
 import { cityOf } from '../data/cities'
+import { FORESTS } from '../data/dungeons/forest'
 import { citizenNear } from '../entities/citizenMotion'
 import { player } from '../entities/playerState'
 import { areaOf } from '../systems/areas'
@@ -33,7 +34,10 @@ function findNear(): Interactable | null {
     return null
   }
   const city = cityOf(useRpg.getState().game.city)
-  if (Math.hypot(x - DUNGEON_SPOT.x, z - DUNGEON_SPOT.z) < 2) return { kind: 'exit', id: 'dungeon', label: `Enter the ${city.dungeon}` }
+  if (Math.hypot(x - DUNGEON_SPOT.x, z - DUNGEON_SPOT.z) < 2) {
+    const f = FORESTS[city.id]
+    return { kind: 'exit', id: 'dungeon', label: f ? (useRpg.getState().game.camps.includes(city.id) ? `Go to the ${f.name} camp` : `Take the road to ${f.name} (${city.dungeon})`) : `Enter the ${city.dungeon}` }
+  }
   let best: Interactable | null = null
   let bestD = TALK_REACH
   for (const n of NPCS) {

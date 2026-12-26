@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { BIOMES, ROAD_HALF, biomeWeights, heightAt, roadDist } from '../../data/world'
+import { trailDist } from '../../data/dungeons/forest'
 import { treeDensity } from './cells'
 
 /*
@@ -82,7 +83,7 @@ export function stepTile(job: TileJob, budgetMs: number): boolean {
         job.col[k * 3 + 2] = c.b
         const noise = Math.sin(x * 0.21 + z * 0.13) * 0.06 + Math.sin(x * 0.07 - z * 0.19) * 0.08
         job.mix[k * 3] = smooth(0.18, 0.55, treeDensity(x, z, w) + noise)
-        job.mix[k * 3 + 1] = 1 - smooth(ROAD_HALF - 0.8 + noise * 3, ROAD_HALF + 1.2 + noise * 4, roadDist(x, z))
+        job.mix[k * 3 + 1] = 1 - smooth(ROAD_HALF - 0.8 + noise * 3, ROAD_HALF + 1.2 + noise * 4, Math.min(roadDist(x, z), trailDist(x, z) + 1.1))
       }
     }
     job.row++

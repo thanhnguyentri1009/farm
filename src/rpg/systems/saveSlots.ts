@@ -3,14 +3,14 @@ import { CLASSES, DEFAULT_CLASS, type ClassId } from '../data/classes'
 import { cityOf } from '../data/cities'
 import { dailyRefresh } from './character'
 import { newGame, type CityId } from './state'
+import { slotCount } from './perks'
 
 /*
- * Ba ô lưu nhân vật (đồng bộ Supabase như bản lưu nông trại). Ô 1 giữ key cũ 'rpg-save-v1' để bản lưu cũ còn nguyên.
+ * Các ô lưu nhân vật, số ô theo tài khoản (perks.ts), đồng bộ Supabase như bản lưu nông trại. Ô 1 giữ key cũ 'rpg-save-v1' để bản lưu cũ còn nguyên.
  * Ô đang chơi nhớ trong trình duyệt. Chỉ ghi bản lưu khi người chơi đã vào game (Tiếp tục / Bắt đầu hành trình).
  */
 
-export const SLOT_KEYS = ['rpg-save-v1', 'rpg-save-2', 'rpg-save-3'] as const
-export const SLOT_COUNT = SLOT_KEYS.length
+const slotKey = (i: number) => (i === 0 ? 'rpg-save-v1' : `rpg-save-${i + 1}`)
 const ACTIVE_KEY = 'rpg-active-slot'
 
 export type SlotSummary = { slot: number; name: string; classId: ClassId; className: string; level: number; city: string }
@@ -20,15 +20,15 @@ export const slot = { active: readActive(), writes: false }
 function readActive() {
   // Node (test) không có localStorage
   const n = typeof localStorage === 'undefined' ? 0 : Number(localStorage.getItem(ACTIVE_KEY))
-  return Number.isInteger(n) && n >= 0 && n < SLOT_COUNT ? n : 0
+  return Number.isInteger(n) && n >= 0 && n < slotCount() ? n : 0
 }
 
-export const activeKey = () => SLOT_KEYS[slot.active]
+export const activeKey = () => slotKey(slot.active)
 
 /** Thông tin hiển thị của từng ô (null = trống). Bản lưu cũ chưa có class tính là Kiếm sĩ */
 export function slotSummaries(): (SlotSummary | null)[] {
-  return SLOT_KEYS.map((key, i) => {
-    const raw = cloudStorage.getItem(key) as string | null
+  return Array.from({ length: slotCount() }, (_, i) => {
+    const raw = cloudStorage.getItem(slotKey(i)) as string | null
     if (!raw) return null
     try {
       const g = (JSON.parse(raw) as { state?: { game?: Record<string, unknown> } }).state?.game

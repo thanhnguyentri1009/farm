@@ -9,9 +9,10 @@ import { useRpg } from '../systems/rpgStore'
 import { clone } from '../systems/state'
 import { travelTo } from '../world/travel'
 import { sfx } from '../core/audio'
-import { addNum, addPickup, battle, resetBattle, run } from './battle'
+import { addNum, addPickup, battle, resetBattle, run, type Mob } from './battle'
 import { guardFactor, resetPlayerCombat } from './playerCombat'
 import { absorbShield } from './guard'
+import { resetRelicGuard, stepRelicRegen, wardFactor } from './relicGuard'
 import { player } from './playerState'
 import { playerFx } from './playerFx'
 import { CLASSES } from '../data/classes'
@@ -22,6 +23,8 @@ import { CLASSES } from '../data/classes'
  */
 
 const PICK_RADIUS = 2
+const CALM = new Set(['idle', 'patrol', 'dead', 'return'])
+const hunting = (m: Mob) => !CALM.has(m.state)
 
 const innSpawn = () => {
   const k = NPCS.find((n) => n.service === 'inn')!
@@ -32,6 +35,7 @@ let dead = false
 
 function knockOut() {
   if (dead) return
+  if (battle.onDown?.()) return
   dead = true
   playerFx.dead = true
   const st = useRpg.getState()
@@ -51,9 +55,11 @@ function knockOut() {
 export function BattleDriver({ zone, inDungeon, seed }: { zone: number; inDungeon: boolean; seed: number }) {
   useEffect(() => {
     resetBattle(zone, inDungeon, seed)
+    resetRelicGuard()
     resetPlayerCombat()
     dead = false
     battle.onKill = (m) => {
+      if (battle.reward?.(m)) return
       const st = useRpg.getState()
       const g = clone(st.game)
       const lv = onKill(g, m.id, m.elite, zone === 5 && inDungeon)
@@ -72,7 +78,7 @@ export function BattleDriver({ zone, inDungeon, seed }: { zone: number; inDungeo
       if (dead) return
       if (endlessVitals()) return sfx('hurt')
       // lá chắn hấp thụ trước, phần còn lại trừ HP
-      const rest = absorbShield(Math.max(1, Math.round(amount * guardFactor())))
+      const rest = absorbShield(Math.max(1, Math.round(amount * guardFactor() * wardFactor())))
       if (rest <= 0) return sfx('hit')
       const g = clone(st.game)
       g.hp = Math.max(0, g.hp - rest)
@@ -84,12 +90,14 @@ export function BattleDriver({ zone, inDungeon, seed }: { zone: number; inDungeo
       battle.active = false
       battle.onKill = null
       battle.onHurt = null
+      battle.pace = 1
       battle.mobs = []
     }
   }, [zone, inDungeon, seed])
 
   // nhặt đồ: 5 lần / giây là đủ
   useFrame((_, dt) => {
+    stepRelicRegen(dt, battle.mobs.some(hunting))
     battle.pickupTimer += dt
     if (battle.pickupTimer < 0.2) return
     battle.pickupTimer = 0
@@ -100,7 +108,8 @@ export function BattleDriver({ zone, inDungeon, seed }: { zone: number; inDungeo
       g ??= clone(useRpg.getState().game)
       if (pickUp(g, d.drop.item)) {
         const def = itemDef(d.drop.item.id)
-        addNum(player.x, 2.2, player.z, `${def.icon} ${def.name}`, '#f3e6c8')
+        if (battle.onPick) battle.onPick(def.id, d.drop.item.qty)
+        else addNum(player.x, 2.2, player.z, `${def.icon} ${def.name}`, '#f3e6c8')
         if (run.loot && def.kind === 'material') run.loot[def.id] = (run.loot[def.id] ?? 0) + d.drop.item.qty
         d.alive = false
       } else full = true

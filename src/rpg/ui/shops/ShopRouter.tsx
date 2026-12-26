@@ -1,6 +1,6 @@
 import { cityOf } from '../../data/cities'
 import { SERVICES, type ServiceId } from '../../data/town'
-import { POTION_QUICK, shopStock } from '../../data/shops'
+import { CAMP_STOCK, POTION_QUICK, shopStock } from '../../data/shops'
 import { useRpg } from '../../systems/rpgStore'
 import { ShopFrame, type Tab } from './ShopFrame'
 import { BuyTab, SellTab } from './TradeTab'
@@ -53,6 +53,7 @@ export function ShopRouter() {
   const city = useRpg((s) => s.game.city)
   if (!shop) return null
   if (shop === 'guild') return <GuildWindow />
+  if (shop === 'camp') return <ShopFrame key="camp" icon="🏕️" name="Camp merchant" color="#7a5a2a" keeper="Tobin, Peddler" line="Out here it costs a little more. Worth it, though." tabs={[{ id: 'buy', label: 'Buy', render: () => <BuyTab stock={CAMP_STOCK} trader="camp" quick={POTION_QUICK} /> }, { id: 'sell', label: 'Sell', render: () => <SellTab /> }]} />
   const svc = SERVICES[shop]
   const c = cityOf(city)
   return <ShopFrame key={shop} icon={svc.icon} name={`${svc.name} · ${c.name}`} color={svc.color} keeper={svc.keeper} line={svc.greeting[1]} tabs={tabsFor(shop, (s) => shopStock(s, c))} />

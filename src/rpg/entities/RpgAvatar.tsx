@@ -14,6 +14,9 @@ import { buildHandItem, hasHandModel } from './handItems'
 import { pc } from './playerCombat'
 import { blockDef, guarding } from './guard'
 import { playerFx } from './playerFx'
+import { hidden } from './stealth'
+import { PLAYER } from '../../shared/engine/config'
+import { SKILLS } from '../data/skills'
 
 /*
  * Hình người chơi: nhân vật tự dựng (rig/). Tay phải cầm đúng món ở ô tiện ích đang chọn (cuốc, bình thuốc…);
@@ -29,6 +32,7 @@ export function RpgAvatar({ model, motion }: { model: LookId; motion: React.RefO
   const seen = useRef({ attack: playerFx.attack, hit: playerFx.hit, interact: playerFx.interact, cheer: playerFx.cheer, rolling: false, dead: false })
   // đồ đang hiện trên tay: so sánh chuỗi id (không cấp phát) để chỉ đổi khi thật sự khác
   const hand = useRef<{ weapon: WeaponKind | null | undefined; item: string | null | undefined; token: number }>({ weapon: undefined, item: undefined, token: 0 })
+  const warmed = useRef<typeof ch | null>(null)
 
   // model mới (đổi class / StrictMode) → buộc gắn lại vũ khí và đồ cầm tay
   useEffect(() => {
@@ -36,17 +40,18 @@ export function RpgAvatar({ model, motion }: { model: LookId; motion: React.RefO
     hand.current.item = undefined
   }, [ch])
 
-  useFrame((_, dt) => {
+  useFrame(({ gl, scene, camera }, dt) => {
     const a = ch.animator
     const s = seen.current
-    const speed = motion.current.speed
-    a.setMotion(speed, input.run && speed > 2.6)
+    // đang lướt: chạy hết tốc độ thay vì lăn
+    const speed = pc.gliding ? PLAYER.runSpeed : motion.current.speed
+    a.setMotion(speed, pc.gliding || (input.run && speed > 2.6))
     if (playerFx.dead !== s.dead) {
       s.dead = playerFx.dead
       if (s.dead) a.play('death')
       else a.revive()
     }
-    const rolling = pc.dodgeT > 0
+    const rolling = pc.dodgeT > 0 && !pc.gliding
     if (rolling && !s.rolling) a.play('roll')
     s.rolling = rolling
     if (playerFx.hit !== s.hit) a.play('hit')
@@ -88,6 +93,13 @@ export function RpgAvatar({ model, motion }: { model: LookId; motion: React.RefO
     const shield = !item && guarding() && blockDef()?.shieldPose
     const style: AnimStyle = item ? (item.startsWith('pick-') ? 'pick' : 'none') : shield ? 'guard' : (weapon ?? 'none')
     ch.setStyle(style)
+    // ẩn thân: hiện mờ. Dựng sẵn shader trong suốt sau khi vũ khí đã gắn để lần ẩn đầu tiên không khựng
+    if (warmed.current !== ch && weapon && SKILLS[weapon].some((k) => k.effect.type === 'stealth')) {
+      warmed.current = ch
+      ch.setGhost(true)
+      gl.compile(ch.root, camera, scene)
+    }
+    ch.setGhost(hidden())
 
     a.update(Math.min(dt, 0.1))
   })

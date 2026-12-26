@@ -198,7 +198,7 @@ export function listItem(state: GameState, bagIndex: number, rate: number): Resu
   const it = state.bag[bagIndex]
   if (!it) return fail('Choose an item to list')
   const d = itemDef(it.id)
-  if (d.kind === 'quest' || it.locked) return fail('This item cannot be listed')
+  if (d.kind === 'quest' || d.bound || it.locked) return fail('This item cannot be listed')
   if (state.listings.filter((l) => l.status === 'selling').length >= CONSIGN_MAX) return fail(`You can list at most ${CONSIGN_MAX} items`)
   const r = Math.min(1, Math.max(CONSIGN_MIN_RATE, rate))
   const s = clone(state)

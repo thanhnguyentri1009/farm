@@ -2,6 +2,7 @@ import type { Collider } from '../../../shared/engine/colliders'
 import { rng, seedOf } from '../../core/rng'
 import { BIOMES, CITY_SITES, biomeWeights, heightAt, noise2, roadDist, slopeAt, type Biome } from '../../data/world'
 import { FIELD_CLEAR } from '../../data/cityFields'
+import { FOREST_CLEAR, trailDist, woodAt } from '../../data/dungeons/forest'
 
 /*
  * Nội dung một ô 32 m của thế giới lớn (cây, bụi, đá, dương xỉ / cỏ cao, va chạm): sinh theo seed của ô khi ô
@@ -61,7 +62,7 @@ function cityGap(x: number, z: number) {
 /** Lưới băm các điểm cần chừa trống (mỏ, thảo dược, điểm nhiệm vụ, cối xay gió quanh thành) */
 const CLEAR_CELL = 16
 const clearGrid = new Map<string, typeof FIELD_CLEAR>()
-for (const p of FIELD_CLEAR)
+for (const p of [...FIELD_CLEAR, ...FOREST_CLEAR])
   for (let ix = Math.floor((p.x - p.r) / CLEAR_CELL); ix <= Math.floor((p.x + p.r) / CLEAR_CELL); ix++)
     for (let iz = Math.floor((p.z - p.r) / CLEAR_CELL); iz <= Math.floor((p.z + p.r) / CLEAR_CELL); iz++) {
       const k = `${ix},${iz}`
@@ -78,12 +79,15 @@ const keptClear = (x: number, z: number) => clearGrid.get(`${Math.floor(x / CLEA
 export function treeDensity(x: number, z: number, w = biomeWeights(x, z, w5)) {
   let base = 0
   for (let i = 0; i < 5; i++) base += w[i] * DENSITY[BIOMES[i]]
+  // rừng hầm ngục dày hơn đồng cỏ xung quanh
+  base += woodAt(x, z) * 0.13
   const clump = noise2(x / 46, z / 46, 21)
   const d = base * (0.35 + 1.3 * Math.max(0, clump - 0.2))
   const road = Math.min(1, Math.max(0, (roadDist(x, z) - 6) / 8))
   const city = Math.min(1, Math.max(0, (cityGap(x, z) - 15) / 25))
   if (keptClear(x, z)) return 0
-  return Math.min(0.95, d * road * city)
+  const trail = Math.min(1, Math.max(0, (trailDist(x, z) - 3) / 3))
+  return Math.min(0.95, d * road * city * trail)
 }
 
 const cache = new Map<string, CellData>()
@@ -127,7 +131,7 @@ export function cellData(ix: number, iz: number): CellData {
 
   const wc = biomeWeights(x0 + CELL / 2, z0 + CELL / 2, w5)
   const biome = BIOMES[dominant(wc)]
-  const free = (x: number, z: number, d: number) => roadDist(x, z) > 3.2 && cityGap(x, z) > 8 && taken.every((t) => Math.abs(t.x - x) > d || Math.abs(t.z - z) > d)
+  const free = (x: number, z: number, d: number) => roadDist(x, z) > 3.2 && trailDist(x, z) > 2.2 && !keptClear(x, z) && cityGap(x, z) > 8 && taken.every((t) => Math.abs(t.x - x) > d || Math.abs(t.z - z) > d)
 
   // bụi cây: quanh mép rừng (mật độ vừa phải), không trên đường
   const bushN = Math.round(4 + treeDensity(x0 + 16, z0 + 16) * 8)
@@ -158,7 +162,7 @@ export function cellData(ix: number, iz: number): CellData {
   for (let i = 0; i < nUnder; i++) {
     const x = x0 + r() * CELL
     const z = z0 + r() * CELL
-    if (roadDist(x, z) < 2.6 || cityGap(x, z) < 4) continue
+    if (roadDist(x, z) < 2.6 || trailDist(x, z) < 1.8 || cityGap(x, z) < 4) continue
     const fern = r() < 0.15 + treeDensity(x, z) * 0.8
     const s = fern ? 0.75 + r() * 0.7 : 0.7 + r() * 0.6
     ;(fern ? ferns : grass).push({ x, y: heightAt(x, z), z, h: s, rot: r() * Math.PI, sy: 0.85 + r() * 0.3, tint: 0 })

@@ -58,9 +58,11 @@ describe('dungeon generator', () => {
     expect(startFloors(s, 'deerbrook')).toEqual([1])
   })
 
-  it('reaching grotto floor 1 counts for the F→E trial', () => {
+  it('grotto floor 3 counts for the F→E trial', () => {
     const s = newGame()
-    reachFloor(s, 'deerbrook', 1)
+    reachFloor(s, 'deerbrook', 2)
+    expect(s.guild.trials).not.toContain('grotto-1')
+    reachFloor(s, 'deerbrook', 3)
     expect(s.guild.trials).toContain('grotto-1')
   })
 

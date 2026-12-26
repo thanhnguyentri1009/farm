@@ -19,27 +19,20 @@ import { freshItem } from '../systems/economy'
 import { settings, saveSettings } from '../core/settings'
 import { ItemDetail, ItemSlot, MainButton } from './components'
 import { clockText, itemLabel } from './labels'
+import { Window } from './Window'
+import { CaveEnter } from './dungeons/CaveEnter'
+import { CaveChest, CaveConquest } from './dungeons/CaveChest'
+import { CaveDefeat, CaveFloorDone, CaveSummary } from './dungeons/CavePanels'
+import { Codex } from './dungeons/Codex'
+import { DUNGEONS } from '../data/dungeons'
+import './dungeons/cave.css'
+import { enterCave } from '../world/dungeons/caveRun'
 
 /*
  * Cửa sổ của người chơi: túi đồ, nhân vật, nhiệm vụ, menu, bảng dev.
  */
 
-function Window({ title, children, wide }: { title: string; children: React.ReactNode; wide?: boolean }) {
-  const open = useRpg((s) => s.openPanel)
-  return (
-    <div className="rpg-window-back" onClick={() => open(null)}>
-      <div className={`rpg-panel${wide ? ' wide' : ''}`} onClick={(e) => e.stopPropagation()}>
-        <header className="rpg-shop-head">
-          <h2>{title}</h2>
-          <button className="rpg-btn close" onClick={() => open(null)}>Close ✕</button>
-        </header>
-        <div className="rpg-panel-body">{children}</div>
-      </div>
-    </div>
-  )
-}
-
-const SLOTS: [EquipSlot, string][] = [['weapon', '🗡️ Weapon'], ['head', '⛑️ Head'], ['body', '🥋 Body'], ['feet', '🥾 Feet'], ['ring', '💍 Ring']]
+const SLOTS: [EquipSlot, string][] = [['weapon', '🗡️ Weapon'], ['head', '⛑️ Head'], ['body', '🥋 Body'], ['feet', '🥾 Feet'], ['ring', '💍 Ring'], ['relic', '🏺 Relic']]
 
 /** 5 ô tiện ích (phím 1–5): bấm ô khi đang chọn một món trong túi = đặt món đó vào; bấm ô có món = chọn để xem / bỏ ra */
 function HandRow({ selId, onPick }: { selId: string | null; onPick: (i: number) => void }) {
@@ -261,6 +254,12 @@ function DevPanel() {
         </select>
         <button className="rpg-btn" onClick={() => run((s) => void addAll(s.bag, [freshItem(s, id, itemDef(id).stack > 1 ? 10 : 1)]), `Added ${itemDef(id).name}`)}>Add</button>
       </div>
+      {DUNGEONS.filter((d) => d.open).map((d) => (
+        <div key={d.id} className="rpg-row wrap">
+          <b>{d.name}:</b>
+          {Array.from({ length: 10 }, (_, i) => <button key={i} className="rpg-btn small" onClick={() => enterCave(d.id, i + 1)}>{i + 1}</button>)}
+        </div>
+      ))}
       <p className="rpg-muted">{clockText(game.clock)} · level {game.level} · {game.gold} gold</p>
     </Window>
   )
@@ -325,6 +324,13 @@ const PANELS: Record<Exclude<Panel, null | 'map'>, () => React.ReactNode> = {
   quests: () => <QuestPanel />,
   menu: () => <MenuPanel />,
   dev: () => <DevPanel />,
+  'cave-enter': () => <CaveEnter />,
+  'cave-chest': () => <CaveChest />,
+  'cave-conquest': () => <CaveConquest />,
+  'cave-floor': () => <CaveFloorDone />,
+  'cave-defeat': () => <CaveDefeat />,
+  'cave-summary': () => <CaveSummary />,
+  codex: () => <Codex />,
 }
 
 export function PanelRouter() {

@@ -34,5 +34,8 @@ export function shopStock(service: ServiceId, c: City): string[] {
   }
 }
 
+/** Hàng của người bán ở trại rừng (đắt hơn 10%) */
+export const CAMP_STOCK = ['pot-hp-s', 'pot-mp-s', 'antidote', 'scroll-return', 'food-bread', 'food-jerky', 'pick-wood']
+
 /** Nút mua nhanh ở tiệm thuốc */
 export const POTION_QUICK = [1, 5, 10]

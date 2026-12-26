@@ -1,3 +1,4 @@
+import { create } from 'zustand'
 import { guildAim, toggleDoor } from '../../shared/guild/doors'
 import { ladderTarget } from '../../shared/guild/layout'
 import { CITIZEN_LINES, GUILD_FLOOR, NPCS } from '../data/town'
@@ -33,6 +34,31 @@ function talkTo(npc: string) {
     st.notify(note)
     sfx('success')
   }
+}
+
+/** Thời gian giữ để mở rương */
+export const HOLD_MS = 400
+export const useHold = create<{ on: boolean }>()(() => ({ on: false }))
+let holdTimer = 0
+
+/** Nhấn xuống (phím E hoặc nút): việc thường làm ngay, việc cần giữ thì chờ đủ HOLD_MS */
+export function pressInteract() {
+  const st = useRpg.getState()
+  const near = st.near
+  if (st.dialogue || near?.kind !== 'node' || !near.hold) return interact()
+  if (useHold.getState().on) return
+  useHold.setState({ on: true })
+  holdTimer = window.setTimeout(() => {
+    useHold.setState({ on: false })
+    // đã bước đi chỗ khác hoặc mở cửa sổ thì thôi
+    const now = useRpg.getState()
+    if (now.near?.kind === 'node' && now.near.id === near.id && !now.panel) interact()
+  }, HOLD_MS)
+}
+export function releaseInteract() {
+  if (!useHold.getState().on) return
+  clearTimeout(holdTimer)
+  useHold.setState({ on: false })
 }
 
 export function interact() {

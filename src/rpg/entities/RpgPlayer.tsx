@@ -73,7 +73,7 @@ function step(dt: number, m: { speed: number }) {
   st.stam.value = st.stamina
   let speedK = 1
   if (!blocked) {
-    speedK = stepPlayerCombat(dt, st.stam, dirX, dirZ)
+    speedK = stepPlayerCombat(dt, st.stam, dirX, dirZ) * battle.pace
     battle.time += dt
     if (rt.combat) {
       const g = rpg.game
@@ -83,6 +83,7 @@ function step(dt: number, m: { speed: number }) {
       // quái ngoài trời chết thì hồi lại ở trại sau RESPAWN_SECONDS (trước đây chưa được gọi)
       if (!battle.inDungeon) stepRespawn(battle.zone)
       stepShots(dt, attackPower(g), ps.crit)
+      battle.step?.(dt)
     } else {
       // thị trấn không có quái: chỉ cho đạn bay và vùng kỹ năng tan dần, khỏi tính chỉ số mỗi bước
       stepMobs(dt)
@@ -97,7 +98,7 @@ function step(dt: number, m: { speed: number }) {
     player.facing = Math.atan2(pc.dodgeX, pc.dodgeZ)
   } else {
     const sprint = input.run && len > 0.05 && st.stamina > 1 && !combatInput.block
-    st.stamina = Math.max(0, Math.min(MAX_STAMINA, st.stamina + (sprint ? -SPRINT_COST : STAMINA_REGEN) * dt))
+    st.stamina = Math.max(0, Math.min(MAX_STAMINA, st.stamina + (sprint ? -SPRINT_COST : STAMINA_REGEN * battle.breath) * dt))
     const target = len > 0.05 ? (sprint ? PLAYER.runSpeed : PLAYER.walkSpeed * 1.25) * len * speedK : 0
     // tăng tốc tới tối đa trong ~0.15 s, dừng trong ~0.12 s (tuyến tính, không trôi)
     const rate = target > m.speed ? PLAYER.runSpeed / 0.15 : PLAYER.runSpeed / 0.12

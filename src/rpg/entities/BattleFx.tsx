@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { MONSTERS } from '../data/monsters'
 import { RARITY, itemDef } from '../data/items'
-import { battle } from './battle'
+import { CONE_ARC, battle } from './battle'
 import { MONSTER_ART } from './monsterRig'
 import { sim } from './playerState'
 import { useRpg } from '../systems/rpgStore'
@@ -19,14 +19,15 @@ import type { SceneRuntime } from '../world/runtime'
 
 const SHOT_GEO = new THREE.SphereGeometry(0.13, 8, 6)
 const SHOT_MAT = new THREE.MeshBasicMaterial({ toneMapped: false })
+/** Tô một màu theo đỉnh, bỏ index để gộp được */
+const paint = (g: THREE.BufferGeometry, hex: string) => {
+  const c = new THREE.Color(hex)
+  const n = g.getAttribute('position').count
+  g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => [c.r, c.g, c.b][i % 3]), 3))
+  return g.toNonIndexed()
+}
 /** Mũi tên (đạn kind 1) dọc +Z: thân gỗ, đầu sắt, lông đuôi; màu theo đỉnh để gộp một mesh */
 const ARROW_GEO = (() => {
-  const paint = (g: THREE.BufferGeometry, hex: string) => {
-    const c = new THREE.Color(hex)
-    const n = g.getAttribute('position').count
-    g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => [c.r, c.g, c.b][i % 3]), 3))
-    return g.toNonIndexed()
-  }
   const shaft = paint(new THREE.CylinderGeometry(0.011, 0.011, 0.68, 5).rotateX(Math.PI / 2), '#a07a4a')
   const head = paint(new THREE.ConeGeometry(0.028, 0.09, 5).rotateX(Math.PI / 2).translate(0, 0, 0.38), '#c8ccd2')
   const f1 = paint(new THREE.PlaneGeometry(0.05, 0.12).rotateX(Math.PI / 2).translate(0, 0, -0.27), '#efe6d2')
@@ -34,13 +35,22 @@ const ARROW_GEO = (() => {
   for (const g of [shaft, head, f1, f2]) g.deleteAttribute('uv')
   return mergeGeometries([shaft, head, f1, f2])!
 })()
+/** Dao ném (đạn kind 7) dọc +Z: lưỡi dẹt dính độc, chuôi tối */
+const KNIFE_GEO = (() => {
+  const blade = paint(new THREE.ConeGeometry(0.05, 0.3, 4).rotateX(Math.PI / 2).scale(1, 0.35, 1).translate(0, 0, 0.13), '#a9e07a')
+  const grip = paint(new THREE.CylinderGeometry(0.018, 0.018, 0.14, 5).rotateX(Math.PI / 2).translate(0, 0, -0.09), '#2a2024')
+  for (const g of [blade, grip]) g.deleteAttribute('uv')
+  return mergeGeometries([blade, grip])!
+})()
 const ARROW_MAT = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
-// 0 · 1 tên · 2 cầu phép · 3 đạn phép của quái · 4 cầu lửa (to) · 5 tia sáng thánh · 6 cầu linh hồn (sách phép)
-const SHOT_COLORS = ['#ffffff', '#e8d8a8', '#8fd0ff', '#b86bff', '#ff8a2e', '#ffe27a', '#d9c2ff'].map((c) => new THREE.Color(c))
+// 0 · 1 tên · 2 cầu phép · 3 đạn phép của quái · 4 cầu lửa (to) · 5 tia sáng thánh · 6 cầu linh hồn (sách phép) · 7 dao ném · 8 axit
+const SHOT_COLORS = ['#ffffff', '#e8d8a8', '#8fd0ff', '#b86bff', '#ff8a2e', '#ffe27a', '#d9c2ff', '#a9e07a', '#c6e03a'].map((c) => new THREE.Color(c))
 const DISC_GEO = new THREE.CircleGeometry(1, 32).rotateX(-Math.PI / 2)
+/** Quạt CONE_ARC mở về +Z */
+const CONE_GEO = new THREE.CircleGeometry(1, 28, -Math.PI / 2 - CONE_ARC / 2, CONE_ARC).rotateX(-Math.PI / 2)
 const LINE_GEO = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
 // màu dấu báo đòn theo instanceColor: đỏ thường, tím = không đỡ được
-const MARK_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.35, depthWrite: false, toneMapped: false })
+const MARK_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.35, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -200 })
 const MARK_RED = new THREE.Color('#ff3b2e')
 const MARK_UNBLOCK = new THREE.Color('#b04cff')
 /** Biểu tượng khiên vỡ giữa dấu đòn không đỡ được (một InstancedMesh, nằm phẳng trên đất) */
@@ -85,14 +95,16 @@ const PILLAR_MAT = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.5
 export function BattleFx({ floorAt }: { floorAt: SceneRuntime['floorAt'] }) {
   const shots = useRef<THREE.InstancedMesh>(null)
   const arrows = useRef<THREE.InstancedMesh>(null)
+  const knives = useRef<THREE.InstancedMesh>(null)
   const discs = useRef<THREE.InstancedMesh>(null)
+  const cones = useRef<THREE.InstancedMesh>(null)
   const poison = useRef<THREE.InstancedMesh>(null)
   const lines = useRef<THREE.InstancedMesh>(null)
   const pillars = useRef<THREE.InstancedMesh>(null)
   const broken = useRef<THREE.InstancedMesh>(null)
   // tạo sẵn bộ màu theo instance cho dấu báo đòn (tránh dựng lại shader khi dấu đầu tiên xuất hiện)
   useEffect(() => {
-    for (const mesh of [discs.current, lines.current]) mesh?.setColorAt(0, MARK_RED)
+    for (const mesh of [discs.current, lines.current, cones.current]) mesh?.setColorAt(0, MARK_RED)
   }, [])
   const tmp = useMemo(() => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), p: new THREE.Vector3(), s: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), c: new THREE.Color() }), [])
 
@@ -100,17 +112,20 @@ export function BattleFx({ floorAt }: { floorAt: SceneRuntime['floorAt'] }) {
     const { m, q, p, s, up, c } = tmp
     const sh = shots.current
     const ar = arrows.current
-    if (sh && ar) {
+    const kn = knives.current
+    if (sh && ar && kn) {
       let n = 0
       let na = 0
+      let nk = 0
       for (const b of battle.shots) {
         if (!b.alive) continue
         p.set(b.x, floorAt(b.x, b.z, 0) + b.y, b.z)
-        if (b.kind === 1) {
-          // mũi tên: xoay theo hướng bay
+        if (b.kind === 1 || b.kind === 7) {
+          // mũi tên, dao ném: xoay theo hướng bay
           q.setFromAxisAngle(up, Math.atan2(b.dx, b.dz))
           m.compose(p, q, s.setScalar(1))
-          ar.setMatrixAt(na++, m)
+          if (b.kind === 1) ar.setMatrixAt(na++, m)
+          else kn.setMatrixAt(nk++, m)
           continue
         }
         s.setScalar(b.kind === 4 ? 2 : 1)
@@ -122,19 +137,26 @@ export function BattleFx({ floorAt }: { floorAt: SceneRuntime['floorAt'] }) {
       sh.count = n
       ar.count = na
       ar.instanceMatrix.needsUpdate = true
+      kn.count = nk
+      kn.instanceMatrix.needsUpdate = true
       sh.instanceMatrix.needsUpdate = true
       if (sh.instanceColor) sh.instanceColor.needsUpdate = true
     }
     let nd = 0
     let np = 0
     let nl = 0
+    let nc = 0
     let nb = 0
     for (const k of battle.marks) {
       if (!k.alive) continue
       // vùng báo đòn lớn dần tới kích thước thật khi sắp đánh
       const u = Math.min(1, k.t / Math.max(0.05, k.dur))
       const y = floorAt(k.x, k.z, 0) + 0.05
-      if (k.line) {
+      if (k.line < 0) {
+        m.compose(p.set(k.x, y, k.z), q.setFromAxisAngle(up, k.angle), s.setScalar(k.r * (0.35 + 0.65 * u)))
+        cones.current?.setColorAt(nc, k.unblockable ? MARK_UNBLOCK : MARK_RED)
+        cones.current?.setMatrixAt(nc++, m)
+      } else if (k.line) {
         p.set(k.x, y, k.z)
         q.setFromAxisAngle(up, k.angle)
         s.set(k.r * 2, 1, k.line * (0.3 + 0.7 * u))
@@ -158,7 +180,7 @@ export function BattleFx({ floorAt }: { floorAt: SceneRuntime['floorAt'] }) {
         broken.current?.setMatrixAt(nb++, m)
       }
     }
-    for (const [mesh, n] of [[discs.current, nd], [poison.current, np], [lines.current, nl], [broken.current, nb]] as const) {
+    for (const [mesh, n] of [[discs.current, nd], [poison.current, np], [lines.current, nl], [cones.current, nc], [broken.current, nb]] as const) {
       if (!mesh) continue
       mesh.count = n
       mesh.instanceMatrix.needsUpdate = true
@@ -188,8 +210,10 @@ export function BattleFx({ floorAt }: { floorAt: SceneRuntime['floorAt'] }) {
     <>
       <instancedMesh ref={shots} args={[SHOT_GEO, SHOT_MAT, battle.shots.length]} frustumCulled={false} />
       <instancedMesh ref={arrows} args={[ARROW_GEO, ARROW_MAT, battle.shots.length]} frustumCulled={false} />
+      <instancedMesh ref={knives} args={[KNIFE_GEO, ARROW_MAT, battle.shots.length]} frustumCulled={false} />
       <instancedMesh ref={discs} args={[DISC_GEO, MARK_MAT, battle.marks.length]} frustumCulled={false} renderOrder={1} />
       <instancedMesh ref={poison} args={[DISC_GEO, POISON_MAT, battle.marks.length]} frustumCulled={false} renderOrder={1} />
+      <instancedMesh ref={cones} args={[CONE_GEO, MARK_MAT, 6]} frustumCulled={false} renderOrder={1} />
       <instancedMesh ref={lines} args={[LINE_GEO, MARK_MAT, battle.marks.length]} frustumCulled={false} renderOrder={1} />
       <instancedMesh ref={broken} args={[BROKEN_GEO, BROKEN_MAT, battle.marks.length]} frustumCulled={false} renderOrder={2} />
       <instancedMesh ref={pillars} args={[PILLAR_GEO, PILLAR_MAT, battle.pickups.length]} frustumCulled={false} />
@@ -274,7 +298,7 @@ export function WorldLabels({ floorAt, nodes }: { floorAt: SceneRuntime['floorAt
       const x = m.px + (m.x - m.px) * sim.alpha
       const z = m.pz + (m.z - m.pz) * sim.alpha
       if (Math.hypot(x - camera.position.x, z - camera.position.z) > BAR_RANGE) continue
-      const size = def.size * (m.elite ? 1.25 : 1)
+      const size = def.size * m.scale * (m.elite ? 1.25 : 1)
       const head = (MONSTER_ART[m.id]?.h ?? 1.2) * size + (def.shape === 'flyer' || def.shape === 'ghost' ? 0.55 : 0.25)
       if (!project(x, floorAt(x, z, 0) + m.y + head, z)) continue
       const b = layer.bars[k++]
@@ -283,8 +307,8 @@ export function WorldLabels({ floorAt, nodes }: { floorAt: SceneRuntime['floorAt
         // chỉ ghi chữ / màu khi đổi con quái hoặc người chơi lên cấp
         b.key = key
         b.name.textContent = m.elite ? `Elite ${def.name}` : def.name
-        b.lv.textContent = `Lv ${def.level}`
-        const gap = def.level - plv
+        b.lv.textContent = `Lv ${m.level}`
+        const gap = m.level - plv
         b.lv.className = gap >= 5 ? 'hard' : gap >= 2 ? 'tough' : gap <= -5 ? 'easy' : ''
         b.tag.classList.toggle('elite', m.elite)
       }

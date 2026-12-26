@@ -1,13 +1,14 @@
 import type { EquipSlot, Rarity, StatKey } from '../data/items'
 import { START_GOLD, baseStats } from '../data/progression'
 import { CLASSES, DEFAULT_CLASS, type ClassId } from '../data/classes'
+import type { Difficulty, DungeonId } from '../data/dungeons/types'
 
 /*
  * Toàn bộ trạng thái lưu của game RPG: một object thuần (JSON được), không phụ thuộc React / Three.js.
  * Mọi thao tác là hàm thuần (state cũ → kết quả mới) trong các file systems/*, nên giao dịch luôn trọn vẹn và test được.
  */
 
-export const SAVE_VERSION = 2
+export const SAVE_VERSION = 3
 /** Số ô tiện ích; phím chọn là 1..HAND_SLOTS (kỹ năng dùng Z X C V) */
 export const HAND_SLOTS = 5
 export const HAND_FIRST_KEY = 1
@@ -48,6 +49,29 @@ export type QuestState = {
   daily: { day: number; ids: string[] }
 }
 
+/** Tiến độ một hầm. `claimed` = rương đã nhận: mỗi nhân vật một lần duy nhất, độ khó không mở lại */
+export type DungeonProgress = {
+  completed: number[]
+  claimed: number[]
+  /** thời gian nhanh nhất mỗi tầng (giây) */
+  best: Record<number, number>
+  /** ngày trùm cuối có mặt trở lại */
+  bossDay: number
+  clears: number
+  deaths: number
+  /** tổng giây đã ở trong hầm */
+  seconds: number
+  farm?: { difficulty: Difficulty; skipPuzzles: boolean; focus: string | null }
+}
+export type DungeonSave = {
+  progress: Partial<Record<DungeonId, DungeonProgress>>
+  /** sổ quái: đã gặp, số lần hạ, đã đánh trúng điểm yếu */
+  codex: Record<string, { seen: boolean; kills: number; weak?: boolean }>
+  /** hòm quà guild: thưởng rương không vừa túi lẫn kho; không giới hạn, không hết hạn */
+  giftBox: Item[]
+  pity: number
+}
+
 export type GameState = {
   version: number
   gold: number
@@ -86,6 +110,12 @@ export type GameState = {
   /** số lần hạ từng loại quái, tầng hầm ngục đã dọn, điểm dịch chuyển đã chạm, trùm đã hạ (ngày) */
   kills: Record<string, number>
   dungeons: Record<string, { cleared: number; waypoints: number[]; bossDay: number }>
+  /** hầm ngục mới (10 hầm × 10 tầng); `dungeons` ở trên là hầm cũ của các thành chưa làm lại */
+  dungeon: DungeonSave
+  /** danh hiệu đang đeo (id), null = không */
+  title: string | null
+  /** đã tới trại rừng của thành nào (mở đi nhanh) */
+  camps: CityId[]
   /** mỏ / thảo dược đã khai thác: id → đồng hồ lúc hồi lại */
   nodes: Record<string, number>
   talked: string[]
@@ -95,6 +125,8 @@ export type GameState = {
 
 export const dayOf = (clock: number) => Math.floor((clock - DAY_START) / MINUTES_PER_DAY) + 1
 export const timeOfDay = (clock: number) => ((clock % MINUTES_PER_DAY) + MINUTES_PER_DAY) % MINUTES_PER_DAY
+
+export const newDungeonSave = (): DungeonSave => ({ progress: {}, codex: {}, giftBox: [], pity: 0 })
 
 export function newGame(classId: ClassId = DEFAULT_CLASS, name = 'Adventurer'): GameState {
   const bonus = CLASSES[classId].baseBonus
@@ -113,6 +145,7 @@ export function newGame(classId: ClassId = DEFAULT_CLASS, name = 'Adventurer'): 
       head: null,
       feet: null,
       ring: null,
+      relic: null,
     },
     hotkeys: { q: 'pot-hp-s', r: null },
     hand: ['pot-hp-s', 'pick-wood', null, null, null],
@@ -140,6 +173,9 @@ export function newGame(classId: ClassId = DEFAULT_CLASS, name = 'Adventurer'): 
     guild: { rank: 0, points: 0, trials: [] },
     kills: {},
     dungeons: {},
+    dungeon: newDungeonSave(),
+    title: null,
+    camps: [],
     nodes: {},
     talked: [],
     tips: [],

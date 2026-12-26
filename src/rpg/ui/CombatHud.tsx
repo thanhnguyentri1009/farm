@@ -1,8 +1,10 @@
 import { CLASSES } from '../data/classes'
 import { useEffect, useState } from 'react'
 import { IS_MOBILE } from '../../shared/engine/config'
+import { DUNGEONS } from '../data/dungeons'
+import { phasesOf } from '../data/dungeons/rules'
 import { MONSTERS } from '../data/monsters'
-import { BLOCKS, SKILLS, SKILL_KEYS } from '../data/skills'
+import { BLOCKS, GLIDES, SKILLS, SKILL_KEYS } from '../data/skills'
 import { battle } from '../entities/battle'
 import { combatInput, pc } from '../entities/playerCombat'
 import { weaponKind } from '../systems/combat'
@@ -15,7 +17,7 @@ import { useWorld } from '../world/travel'
  * Hồi chiêu đọc từ biến module 10 lần / giây, không qua store; trong thị trấn chỉ vẽ lại khi đang hồi chiêu.
  */
 
-type Boss = { name: string; hp: number; max: number } | null
+type Boss = { name: string; title: string; hp: number; max: number; open: boolean; shield: number; ticks: number[] } | null
 
 function useTicker(always: boolean) {
   const [, set] = useState(0)
@@ -30,20 +32,29 @@ function useTicker(always: boolean) {
   }, [always])
 }
 
+const BOSSES = DUNGEONS.flatMap((d) => [d.midBoss, d.finalBoss])
+const bossTitle = (name: string) => BOSSES.find((b) => b.name === name)?.title ?? ''
+
 /** Thanh máu trùm (giữa phía trên); cập nhật theo nhịp của thanh kỹ năng */
 export function BossBar() {
   const scene = useWorld((s) => s.scene)
   useTicker(scene !== 'town')
+  // về thành thì nhịp vẽ lại dừng, phải tự ẩn chứ không chờ danh sách quái trống
+  if (scene === 'town') return null
   let boss: Boss = null
-  for (const m of battle.mobs) if (MONSTERS[m.id].boss && m.state !== 'dead' && m.state !== 'idle') boss = { name: MONSTERS[m.id].name, hp: Math.max(0, m.hp), max: m.max }
+  for (const m of battle.mobs) if (MONSTERS[m.id].boss && m.state !== 'dead' && m.state !== 'idle') boss = { name: m.brain?.title ?? MONSTERS[m.id].name, title: m.brain ? bossTitle(m.brain.title) : '', hp: Math.max(0, m.hp), max: m.max, open: !!m.brain && m.brain.openUntil > battle.time, shield: (m.brain?.shield ?? 0) / m.max, ticks: m.brain?.kind === 'final' ? phasesOf(m.id) : [] }
   if (!boss) return null
   return (
-    <div className="rpg-boss">
+    <div className={`rpg-boss${boss.open ? ' open' : ''}`}>
       <b>{boss.name}</b>
+      {boss.title && <small>{boss.title}</small>}
       <div className="rpg-bar rpg-bar-hp">
+        <div className="trail" style={{ width: `${(boss.hp / boss.max) * 100}%` }} />
         <div className="rpg-bar-fill" style={{ width: `${(boss.hp / boss.max) * 100}%` }} />
+        {boss.ticks.map((t) => <i key={t} className="tick" style={{ left: `${t * 100}%` }} />)}
         <span>{Math.ceil(boss.hp)} / {boss.max}</span>
       </div>
+      {boss.shield > 0 && <div className="guard" style={{ width: `${Math.min(100, boss.shield * 100)}%` }} />}
     </div>
   )
 }
@@ -95,8 +106,8 @@ export function SkillBar() {
               <small>Dodge</small>
             </button>
             <button className="rpg-skill" onPointerDown={() => (combatInput.block = true)} onPointerUp={() => (combatInput.block = false)} onPointerLeave={() => (combatInput.block = false)}>
-              <span className="icon">🛡️</span>
-              <small>{BLOCKS[kind] ? 'Block' : 'Aim'}</small>
+              <span className="icon">{GLIDES[kind] ? '⚡' : '🛡️'}</span>
+              <small>{GLIDES[kind] ? 'Dash' : BLOCKS[kind] ? 'Block' : 'Aim'}</small>
             </button>
           </>
         )}

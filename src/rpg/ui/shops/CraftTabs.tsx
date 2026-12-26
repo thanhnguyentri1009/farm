@@ -2,7 +2,7 @@ import { ItemIcon } from '../ItemIcon'
 import { useEffect, useMemo, useState } from 'react'
 import { ORES, RARITY, SMELT_ORE, itemDef, needsCoal, type OreId } from '../../data/items'
 import { RECIPES, recipeName, type Recipe } from '../../data/recipes'
-import { cannotUpgrade, craft, itemAt, missingFor, smelt, smeltPreview, upgrade, upgradeCost, type ItemRef } from '../../systems/crafting'
+import { LUCKY_STONE, upgradeChance, cannotUpgrade, craft, itemAt, missingFor, smelt, smeltPreview, upgrade, upgradeCost, type ItemRef } from '../../systems/crafting'
 import { countOf } from '../../systems/inventory'
 import { mainStats } from '../../systems/stats'
 import { useRpg } from '../../systems/rpgStore'
@@ -120,12 +120,12 @@ function upgradables(game: ReturnType<typeof useRpg.getState>['game'], armorOnly
   const out: { ref: ItemRef; key: string }[] = []
   for (const slot of Object.keys(game.equip) as EquipSlot[]) {
     const it = game.equip[slot]
-    if (it && (!armorOnly || slot !== 'weapon') && slot !== 'ring') out.push({ ref: { equip: slot }, key: `e-${slot}` })
+    if (it && (!armorOnly || slot !== 'weapon') && slot !== 'ring' && slot !== 'relic') out.push({ ref: { equip: slot }, key: `e-${slot}` })
   }
   game.bag.forEach((it, i) => {
     if (!it) return
     const d = itemDef(it.id)
-    if (d.kind === 'equipment' && d.slot !== 'ring' && (!armorOnly || d.slot !== 'weapon')) out.push({ ref: { bag: i }, key: `b-${i}` })
+    if (d.kind === 'equipment' && d.slot !== 'ring' && d.slot !== 'relic' && (!armorOnly || d.slot !== 'weapon')) out.push({ ref: { bag: i }, key: `b-${i}` })
   })
   return out
 }
@@ -137,6 +137,7 @@ export function UpgradeTab({ armorOnly = false }: { armorOnly?: boolean }) {
   const [key, setKey] = useState<string | null>(null)
   const [anim, setAnim] = useState<{ text: string; good: boolean } | null>(null)
   const [busy, setBusy] = useState(false)
+  const [lucky, setLucky] = useState(false)
   const pickd = list.find((x) => x.key === key) ?? null
   const it = pickd ? itemAt(game, pickd.ref) : null
   const why = busy ? 'Working…' : cannotUpgrade(game, it)
@@ -146,10 +147,11 @@ export function UpgradeTab({ armorOnly = false }: { armorOnly?: boolean }) {
     return () => clearTimeout(t)
   }, [busy])
 
+  const useLucky = lucky && countOf(game.bag, LUCKY_STONE.id) > 0
   const hammer = () => {
     if (!pickd) return
     sfx('hammer')
-    const r = act((g) => upgrade(g, pickd.ref), { save: true, quiet: true })
+    const r = act((g) => upgrade(g, pickd.ref, useLucky), { save: true, quiet: true })
     if (!r.ok) return
     setBusy(true)
     setAnim({ text: r.msg ?? '', good: !!r.data?.success })
@@ -160,6 +162,7 @@ export function UpgradeTab({ armorOnly = false }: { armorOnly?: boolean }) {
   }, [busy, anim])
 
   const cost = it ? upgradeCost(it) : null
+  const stones = countOf(game.bag, LUCKY_STONE.id)
   const before = it ? mainStats(it) : null
   const after = it ? mainStats({ ...it, plus: (it.plus ?? 0) + 1 }) : null
   return (
@@ -175,7 +178,8 @@ export function UpgradeTab({ armorOnly = false }: { armorOnly?: boolean }) {
         {it && <b>{itemLabel(it)}</b>}
         {cost && before && after && (
           <>
-            <div className="rpg-chance">{cost.chance}%</div>
+            <div className="rpg-chance">{upgradeChance(game, it!, useLucky)}%</div>
+            {stones > 0 && <label className="rpg-check"><input type="checkbox" checked={lucky} onChange={(e) => setLucky(e.target.checked)} /> <ItemIcon id={LUCKY_STONE.id} /> Use a Lucky Stone ({stones} owned)</label>}
             <ul className="rpg-stats">
               {(Object.keys(before) as (keyof typeof before)[]).filter((k) => before[k]).map((k) => (
                 <li key={k}>

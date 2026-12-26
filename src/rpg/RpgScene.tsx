@@ -5,6 +5,7 @@ import { RpgPlayer } from './entities/RpgPlayer'
 import { TownScene } from './world/TownScene'
 import { Outskirts } from './world/Outskirts'
 import { DungeonScene } from './world/DungeonScene'
+import { CaveScene } from './world/dungeons/CaveScene'
 import { WorldScene } from './world/overworld/WorldScene'
 import { useWorld } from './world/travel'
 import { DayNight } from './world/DayNight'
@@ -15,7 +16,7 @@ const PERF = new URLSearchParams(location.search).has('perf')
 export function RpgScene() {
   const scene = useWorld((s) => s.scene)
   const epoch = useWorld((s) => s.epoch)
-  const outdoor = scene !== 'dungeon'
+  const outdoor = scene !== 'dungeon' && scene !== 'cave'
   return (
     <>
       {outdoor && <Environment files={SKY_HDRI} background backgroundIntensity={0.45} environmentIntensity={0.6} />}
@@ -28,6 +29,7 @@ export function RpgScene() {
       {scene === 'town' && <TownScene key={epoch} />}
       {scene === 'outskirts' && <Outskirts key={epoch} />}
       {scene === 'dungeon' && <DungeonScene key={epoch} />}
+      {scene === 'cave' && <CaveScene key={epoch} />}
       {scene === 'world' && <WorldScene key={epoch} />}
     </>
   )

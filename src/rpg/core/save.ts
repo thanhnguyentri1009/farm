@@ -1,4 +1,4 @@
-import { SAVE_VERSION, newGame, type GameState, type Slot } from '../systems/state'
+import { SAVE_VERSION, newDungeonSave, newGame, type DungeonSave, type GameState, type Slot } from '../systems/state'
 import { CLASSES } from '../data/classes'
 import { ITEMS } from '../data/items'
 
@@ -39,6 +39,17 @@ const MIGRATIONS: Record<number, (s: Record<string, unknown>) => Record<string, 
     }
     out.equip = equip
     return out
+  },
+  // v2 → v3: 10 hầm ngục mới + ô bảo vật. Hang Nhầy cũ (Deerbrook) giữ các tầng đã qua; rương mới đều chưa nhận.
+  // Bốn thành còn lại vẫn dùng hầm cũ (`dungeons`) nên để nguyên.
+  2: (s) => {
+    const dungeon: DungeonSave = newDungeonSave()
+    const old = (s.dungeons as GameState['dungeons'] | undefined)?.deerbrook
+    if (old && old.cleared > 0) {
+      const n = Math.min(10, Math.floor(old.cleared))
+      dungeon.progress.slime_cave = { completed: Array.from({ length: n }, (_, i) => i + 1), claimed: [], best: {}, bossDay: 0, clears: 0, deaths: 0, seconds: 0 }
+    }
+    return { ...s, dungeon, equip: { ...(s.equip as object), relic: null } }
   },
 }
 

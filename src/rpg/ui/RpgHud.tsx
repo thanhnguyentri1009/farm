@@ -5,13 +5,12 @@ import { itemDef } from '../data/items'
 import { MAX_STAMINA, xpToNext } from '../data/progression'
 import { CLASSES } from '../data/classes'
 import { questDef } from '../data/quests'
-import { interact } from '../systems/interact'
+import { pressInteract } from '../systems/interact'
 import { useRpg, type Panel } from '../systems/rpgStore'
 import { advanceClock } from '../systems/character'
 import { TICK_MS, clockTick } from '../systems/dayNight'
 import { countOf } from '../systems/inventory'
 import { playerStats } from '../systems/stats'
-import { useWorld } from '../world/travel'
 import { BossBar, SkillBar } from './CombatHud'
 import { applyHeld, drinkItem, pressHand } from './itemActions'
 import { HAND_FIRST_KEY } from '../systems/state'
@@ -20,8 +19,11 @@ import { GoldCounter } from './components'
 import { ShopRouter } from './shops/ShopRouter'
 import { PanelRouter, RunSummary } from './Panels'
 import { MiniMap } from './MiniMap'
+import { SceneFade } from './LoadScreen'
+import { Prompt } from './Prompt'
 import { Tips } from './Tips'
 import { clockText } from './labels'
+import { CaveCast, CaveObjective, CavePicks, CaveTitle, LowHp } from './dungeons/CaveHud'
 
 /** Thanh chỉ số có nhãn số */
 function Bar({ kind, value, max, shield = 0 }: { kind: 'hp' | 'mp' | 'sp' | 'xp'; value: number; max: number; shield?: number }) {
@@ -190,17 +192,6 @@ function HandBar() {
 /** Phím 1–5 (hàng số hoặc numpad) chọn ô tiện ích; bộ gõ có thể không gửi code nên xét thêm e.key */
 const HAND_KEY = /^(?:Digit|Numpad)([1-5])$/
 
-function Prompt() {
-  const near = useRpg((s) => s.near)
-  const busy = useRpg((s) => s.dialogue !== null || s.shop !== null)
-  if (!near || busy) return null
-  return (
-    <button className="rpg-prompt" onClick={interact}>
-      <kbd>{IS_MOBILE ? 'Use' : 'E'}</kbd> {near.label}
-    </button>
-  )
-}
-
 function DialogueBox() {
   const d = useRpg((s) => s.dialogue)
   const advance = useRpg((s) => s.advanceDialogue)
@@ -229,12 +220,6 @@ function Toast() {
   )
 }
 
-function SceneFade() {
-  const fading = useWorld((s) => s.fading)
-  const label = useWorld((s) => s.label)
-  return <div className={`rpg-scene-fade${fading ? ' on' : ''}`}>{fading && label && <p>{label}</p>}</div>
-}
-
 // C là kỹ năng thứ 3 (Z X C V) nên bảng nhân vật dùng P (Profile)
 const PANEL_KEYS: Record<string, Panel> = { KeyI: 'inventory', KeyP: 'character', KeyJ: 'quests', KeyM: 'map' }
 
@@ -247,12 +232,13 @@ export function RpgHud() {
       if (e.code === 'Escape') {
         if (st.dialogue) st.closeDialogue()
         else if (st.shop) st.openShop(null)
+        else if (st.panel === 'cave-defeat') return // phải chọn: về quán trọ hoặc đánh lại
         else st.openPanel(st.panel ? null : 'menu')
         return
       }
       if (e.code === 'KeyE' || (e.code === 'Space' && st.dialogue)) {
         e.preventDefault()
-        if (!st.shop) interact()
+        if (!st.shop) pressInteract()
         return
       }
       if (st.shop || st.dialogue) return
@@ -298,15 +284,22 @@ export function RpgHud() {
         </div>
         <div className="rpg-cell-tc">
           <AreaLabel />
+          <CaveTitle />
+          <BossBar />
         </div>
         <div className="rpg-right">
           <MiniMap />
+          <div className="cave-side">
+            <CaveObjective />
+            <CavePicks />
+          </div>
           <QuestTracker />
         </div>
         <div className="rpg-cell-bl">
           <SkillBar />
         </div>
         <div className="rpg-cell-bc">
+          <CaveCast />
           <HandBar />
         </div>
         <div className="rpg-cell-br">
@@ -314,7 +307,7 @@ export function RpgHud() {
           <Vitals />
         </div>
       </div>
-      <BossBar />
+      <LowHp />
       <Prompt />
       <DialogueBox />
       <Tips />

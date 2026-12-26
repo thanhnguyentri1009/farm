@@ -4,6 +4,7 @@ import { BIOMES, CITY_SITES, ROAD_LINES, WORLD_WALK, biomeWeights, noise2 } from
 import { WORLD_CAMPS } from '../../data/worldSpawns'
 import type { MapLayer, MapPlace, MapTree, TreeIcon } from '../mapData'
 import { treeDensity } from './cells'
+import { WOODS_PATHS, WOODS_PLACES } from './woodsQuery'
 
 /*
  * Lớp bản đồ của thế giới lớn: nền, rừng (sinh theo khung đang xem, cache theo khối), đường lớn,
@@ -87,11 +88,13 @@ export function worldMapLayer(): MapLayer {
     paths: [
       ...ROAD_LINES.map((pts) => ({ pts, width: 7, color: '#a98d5c' })),
       ...ROAD_LINES.map((pts) => ({ pts, width: 5, color: '#d2b985' })),
+      ...WOODS_PATHS,
     ],
     trees: [],
     forest: worldForest,
     places: [
       ...CAMP_PLACES,
+      ...WOODS_PLACES,
       ...CITY_SITES.map((c) => {
         const city = cityOf(c.id)
         return { x: c.x, z: c.z, icon: c.start ? '🏰' : '⛰️', label: `${city.name}${c.start ? '' : ` (Lv ${city.levels[0]}+)`}`, color: city.palette.awning }
@@ -101,6 +104,8 @@ export function worldMapLayer(): MapLayer {
     legend: [
       { icon: '🏰', label: 'Starting city' },
       { icon: '⛰️', label: 'High-tier city' },
+      { icon: '🕳️', label: 'Dungeon entrance' },
+      { icon: '🏕️', label: 'Safe camp' },
       { icon: '⚔️', label: 'Monster camp' },
       { icon: '👹', label: 'Elite camp' },
       { icon: '', label: 'Easy area', color: TIER_COLOR[1] },

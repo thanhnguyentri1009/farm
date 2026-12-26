@@ -28,6 +28,13 @@ function pbrMaterial() {
 /** Vật liệu thân (SkinnedMesh) và vũ khí (Mesh thường) dùng chung một đối tượng */
 export const RIG_MATERIAL = pbrMaterial()
 
+/** Độ đậm của nhân vật khi ẩn thân */
+export const GHOST_OPACITY = 0.45
+/** Bản trong suốt của RIG_MATERIAL (ẩn thân), dùng chung mọi nhân vật */
+export const RIG_GHOST_MATERIAL = pbrMaterial()
+RIG_GHOST_MATERIAL.transparent = true
+RIG_GHOST_MATERIAL.opacity = GHOST_OPACITY
+
 /** Vật liệu mặt mẫu: mỗi nhân vật clone (để chớp mắt riêng) */
 export function faceMaterial(map: THREE.Texture) {
   return new THREE.MeshStandardMaterial({

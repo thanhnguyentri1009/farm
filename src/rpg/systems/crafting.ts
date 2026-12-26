@@ -3,7 +3,7 @@ import { ORES, RARITIES, RARITY, SMELT_ORE, itemDef, needsCoal, type OreId, type
 import { RESPEC_PER_LEVEL, UPGRADE_CHANCE, UPGRADE_FEE_RATE, recipeOf } from '../data/recipes'
 import { freshItem } from './economy'
 import { addAll, countOf, removeQty } from './inventory'
-import { MAX_PLUS, itemValue } from './stats'
+import { MAX_PLUS, itemValue, relicEffect } from './stats'
 import { clone, fail, type Affix, type GameState, type Item, type Result } from './state'
 import type { EquipSlot } from '../data/items'
 
@@ -99,7 +99,7 @@ export function upgradeCost(it: Item) {
 export function cannotUpgrade(s: GameState, it: Item | null): string {
   if (!it) return 'Place a piece of gear here'
   const d = itemDef(it.id)
-  if (d.kind !== 'equipment' || d.slot === 'ring') return 'Only weapons and armor can be upgraded'
+  if (d.kind !== 'equipment' || d.slot === 'ring' || d.slot === 'relic') return 'Only weapons and armor can be upgraded'
   if (d.tier === 'wood') return 'Wooden and cloth gear cannot be upgraded'
   if ((it.plus ?? 0) >= MAX_PLUS) return 'Already at +10'
   const c = upgradeCost(it)
@@ -108,17 +108,28 @@ export function cannotUpgrade(s: GameState, it: Item | null): string {
   return ''
 }
 
-export function upgrade(state: GameState, ref: ItemRef): Result<{ success: boolean }> {
+/** Đá May Mắn: +10 điểm phần trăm cho một lần đập, tối đa một viên mỗi lần */
+export const LUCKY_STONE = { id: 'lucky-stone', chance: 10 }
+/** Tỉ lệ thật của lần đập này: gốc + bảo vật Búa Nguội + Đá May Mắn, không vượt 100 */
+export function upgradeChance(s: GameState, it: Item, lucky: boolean) {
+  const e = relicEffect(s)
+  return Math.min(100, upgradeCost(it).chance + (e?.type === 'forge' ? e.chance : 0) + (lucky ? LUCKY_STONE.chance : 0))
+}
+
+export function upgrade(state: GameState, ref: ItemRef, lucky = false): Result<{ success: boolean }> {
   const it = itemAt(state, ref)
   const why = cannotUpgrade(state, it)
   if (why) return fail(why)
+  if (lucky && countOf(state.bag, LUCKY_STONE.id) < 1) return fail('You have no Lucky Stone')
   const s = clone(state)
   const cur = itemAt(s, ref)!
   const c = upgradeCost(cur)
   s.gold -= c.gold
   removeQty(s.bag, c.ingot, 1)
+  if (lucky) removeQty(s.bag, LUCKY_STONE.id, 1)
+  const chance = upgradeChance(state, cur, lucky)
   const roll = rng(seedOf(s.nextUid++, s.clock, cur.uid ?? 0, 'upgrade'))() * 100
-  const success = roll < c.chance
+  const success = roll < chance
   if (success) setAt(s, ref, { ...cur, plus: c.next })
   return {
     ok: true,
@@ -133,6 +144,7 @@ export function socket(state: GameState, ref: ItemRef, gemIndex: number): Result
   const it = itemAt(state, ref)
   const gem = state.bag[gemIndex]
   if (!it || itemDef(it.id).kind !== 'equipment') return fail('Choose a piece of gear')
+  if (itemDef(it.id).slot === 'relic') return fail('Relics have no gem socket')
   if (!gem || itemDef(gem.id).kind !== 'gem') return fail('Choose a gem')
   const s = clone(state)
   removeQty(s.bag, gem.id, 1)

@@ -25,6 +25,7 @@ describe('skills in town (no monsters)', () => {
   it('every skill of every class casts, costs MP, cools down and leaves nothing behind', () => {
     for (const id of CLASS_ORDER)
       SKILLS[CLASSES[id].weaponType].forEach((sk, i) => {
+        if (sk.effect.type === 'blink') return // cần mục tiêu: thử ở assassin.test.ts
         resetPlayerCombat()
         clearFx()
         const g = armedGame(id)
